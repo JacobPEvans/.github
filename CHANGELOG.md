@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.69.0](https://github.com/JacobPEvans/.github/compare/v1.68.0...v1.69.0) (2026-11-28)
+
+
+### Features
+
+* **release:** promote a branch pinned at the release commit instead of freezing develop ([#303](https://github.com/JacobPEvans/.github/issues/303)) ([62a5e38](https://github.com/JacobPEvans/.github/commit/62a5e385ae043e169486a55f4c5ced3c50de4b33))
+
 ## [1.68.0](https://github.com/JacobPEvans/.github/compare/v1.67.0...v1.68.0) (2026-11-28)
 
 
