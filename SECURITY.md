@@ -72,3 +72,6 @@ vulnerabilities.
 Enterprise repos may reference this repo's reusable workflows by full commit
 SHA with a release tag comment, or by `@vN`. To audit a specific workflow run, the resolved commit SHA is logged in the GitHub
 Actions UI for that run.
+
+## Reporting Window
+Reports get an acknowledgement within five business days.
