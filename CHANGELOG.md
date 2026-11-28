@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.70.1](https://github.com/JacobPEvans/.github/compare/v1.70.0...v1.70.1) (2026-11-28)
+
+
+### CI
+
+* **ci-fix:** run the CI failure agent as OpenHands on the local medium role ([#306](https://github.com/JacobPEvans/.github/issues/306)) ([04f7832](https://github.com/JacobPEvans/.github/commit/04f7832438de21f192117705d923125593e7adcd))
+
 ## [1.70.0](https://github.com/JacobPEvans/.github/compare/v1.69.0...v1.70.0) (2026-11-28)
 
 
