@@ -14,7 +14,7 @@ Every pull request description follows the [pull request template](.github/PULL_
 | --- | --- | --- |
 | [`_flake-lock-fresh.yml`](.github/workflows/_flake-lock-fresh.yml) | Owned flake-input pins; optional GitHub input age. | `runner_label`, `max_age_days`. |
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
-| [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | At most one commit-pinned promotion PR from a short-lived `promote/<version>` branch at the newest release commit on `develop` not yet in `main`. | None. |
+| [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | One promotion PR at a time, from `promote/<version>` pinned at the newest release commit. | None. |
 
 `visibility_scope` accepts `public` or `all`; `output_path` defaults to
 `profile/README.md`.
