@@ -160,12 +160,8 @@
   description: "Model - Qwen3.5 9B, served locally, did agent work on this pull request"
 
 # =============================================================================
-# RELEASE COORDINATION LABEL
+# CI SCOPE LABEL
 # =============================================================================
-- name: "release:in-progress"
-  color: "0D9488"
-  description: "Promotion PR in flight; develop is frozen"
-
 - name: "fast-path"
   color: "0e8a16"
   description: "Opt-in: skip heavy suites when the diff is under 15 lines and 5 files."

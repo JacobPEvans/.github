@@ -32,10 +32,10 @@ jobs:
 
           if [[ "$BASE_REF" == main &&
             "$HEAD_REPOSITORY" == "$BASE_REPOSITORY" &&
-            ("$HEAD_REF" == develop || "$HEAD_REF" =~ ^hotfix/[A-Za-z0-9._-]+$) ]]; then
+            ("$HEAD_REF" == develop || "$HEAD_REF" =~ ^hotfix/[A-Za-z0-9._-]+$ || "$HEAD_REF" =~ ^promote/[0-9A-Za-z._-]+$) ]]; then
             printf 'Main Source Gate passed.\n'
             exit 0
           fi
 
-          printf 'Main Source Gate requires pull requests targeting main to come from the same repository and use exactly develop or hotfix/<name> (letters, numbers, dots, underscores, and hyphens only). Head ref: %s\n' "$HEAD_REF" >&2
+          printf 'Main Source Gate requires pull requests targeting main to come from the same repository and use exactly develop, hotfix/<name> or promote/<version> (letters, numbers, dots, underscores, and hyphens only). Head ref: %s\n' "$HEAD_REF" >&2
           exit 1
