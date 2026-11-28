@@ -23,9 +23,11 @@ jobs:
       repo_context: This repository provides reusable GitHub workflows for generic CI, releases, linting, validation, and repository policy.
       ci_structure: The CI Gate workflow runs reusable checks for workflow linting, Nix validation, and repository tests, while separate workflows cover linting, validation, and release policy.
       daily_run_limit: "5"
-      local_only: true
-      local_model: review-local
+      # OpenHands on the router's local medium role; the org key reaches local models only.
+      agent: openhands
+      local_model: medium
       dry_run: ${{ vars.AI_AGENT_CI_FIX_DRY_RUN != 'false' }}
     secrets:
       LLM_ROUTER_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
+      LLM_ROUTER_API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
       OPENBAO_ADDR: ${{ secrets.OPENBAO_ADDR }}
