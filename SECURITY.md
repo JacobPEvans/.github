@@ -74,4 +74,5 @@ SHA with a release tag comment, or by `@vN`. To audit a specific workflow run, t
 Actions UI for that run.
 
 ## Reporting Window
+
 Reports get an acknowledgement within five business days.
