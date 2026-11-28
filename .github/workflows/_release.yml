@@ -20,7 +20,7 @@ on:
         default: ubuntu-24.04
       auto-merge:
         description: >-
-          Deprecated and ignored. Every release PR is set to auto-merge. The input
+          Deprecated and ignored. The PR Reconcile sweep merges release PRs. The input
           stays declared so callers that still pass it keep running.
         type: boolean
         default: false

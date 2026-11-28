@@ -85,17 +85,16 @@ test('the cross-target App token is repository-scoped without workflow writes', 
   );
 });
 
-test('Release Please and the existing merge step use the effective repository', () => {
+test('Release Please uses the effective repository', () => {
   assert.match(reusable, /^          repo-url: \$\{\{ env\.RELEASE_TARGET_REPOSITORY \}\}$/m);
   assert.match(
     reusable,
     /^          target-branch: \$\{\{ inputs\.target-owner != '' && 'main' \|\| steps\.flow\.outputs\.target_branch \}\}$/m,
   );
-  assert.match(reusable, /^          GH_REPO: \$\{\{ env\.RELEASE_TARGET_REPOSITORY \}\}$/m);
   assert.match(reusable, /GH_REPO: \$\{\{ github\.repository \}\}/);
 });
 
-test('tag, git-flow release freeze, and release outputs remain protected', () => {
+test('tag, git-flow tag guard, and release outputs remain protected', () => {
   assert.match(reusable, /if: \$\{\{ steps\.flow\.outputs\.flow == 'gitflow' && github\.ref_name == 'main' \}\}/);
   assert.match(reusable, /steps\.tag-guard\.outputs\.safe != 'true'/);
   assert.match(reusable, /skip-github-pull-request: \$\{\{ steps\.flow\.outputs\.flow == 'gitflow' && github\.ref_name == 'main' \}\}/);
