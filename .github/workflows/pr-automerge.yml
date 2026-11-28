@@ -6,6 +6,8 @@
 # Pull requests from any other author, including agent Apps, are never armed;
 # Renovate pull requests follow the Renovate preset's own automerge rules.
 #
+# Release-please PRs (head release-please--) are never armed: the PR Reconcile
+# sweep merges each one after it has been open four hours, so releases batch.
 # Auto-merge is not enabled for draft PRs, PRs from forks, promotions (develop
 # into main, which merge by merge commit through their own flow), agent
 # sandbox PRs (head branches under agent/zcode/, merged by hand after review)
@@ -52,7 +54,8 @@ jobs:
       ${{ github.event.action != 'labeled'
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
-      && !startsWith(github.event.pull_request.head.ref, 'agent/zcode/') }}
+      && !startsWith(github.event.pull_request.head.ref, 'agent/zcode/')
+      && !startsWith(github.event.pull_request.head.ref, 'release-please--') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     permissions:

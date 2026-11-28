@@ -28,6 +28,14 @@ test('PR Auto-Merge never arms agent sandbox pull requests', () => {
   assert.ok(expression.includes("!startsWith(github.event.pull_request.head.ref, 'agent/zcode/')"));
 });
 
+test('PR Auto-Merge never arms release-please pull requests, so the sweep batches them', () => {
+  assert.ok(automergeJob, 'automerge job exists');
+  const condition = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m);
+  const expression = condition[1].replace(/\s+/g, ' ');
+  assert.ok(expression.includes("!startsWith(github.event.pull_request.head.ref, 'release-please--')"));
+  assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing');
+});
+
 test('PR Auto-Merge skips develop-to-main promotions on git-flow repos', () => {
   const promotionGuard = "!(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')";
   const guards = workflow.replace(/\s+/g, ' ').split(promotionGuard).length - 1;
