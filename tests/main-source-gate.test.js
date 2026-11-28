@@ -65,8 +65,11 @@ test('organization .github repositories are skipped by the job-level guard', () 
 const decisions = [
   ['develop passes', {}, 0],
   ['hotfix/foo passes', { HEAD_REF: 'hotfix/foo' }, 0],
+  ['promote/1.3.0 passes', { HEAD_REF: 'promote/1.3.0' }, 0],
   ['empty hotfix name fails', { HEAD_REF: 'hotfix/' }, 1],
   ['nested hotfix path fails', { HEAD_REF: 'hotfix/a/b' }, 1],
+  ['nested promote path fails', { HEAD_REF: 'promote/a/b' }, 1],
+  ['empty promote name fails', { HEAD_REF: 'promote/' }, 1],
   ['feature branch fails', { HEAD_REF: 'feature/x' }, 1],
   ['release-please branch fails', { HEAD_REF: 'release-please--branches--develop' }, 1],
   ['Renovate branch fails', { HEAD_REF: 'renovate/x' }, 1],
@@ -82,7 +85,7 @@ for (const [description, overrides, expectedStatus] of decisions) {
     if (expectedStatus === 0) {
       assert.match(result.stdout, /Main Source Gate passed/);
     } else {
-      assert.match(result.stderr, /same repository and use exactly develop or hotfix/);
+      assert.match(result.stderr, /same repository and use exactly develop, hotfix\/<name> or promote\/<version>/);
       assert.match(result.stderr, /Head ref:/);
     }
   });

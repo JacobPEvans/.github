@@ -1,5 +1,5 @@
-# Reusable release entry point: release-please, major-tag promotion and the
-# release-freeze status share one caller workflow.
+# Reusable release entry point: release-please, major-tag promotion and
+# commit-pinned develop-to-main promotion share one caller workflow.
 name: _release
 
 on:
@@ -14,9 +14,7 @@ on:
         default: ubuntu-24.04
       freeze_runner_label:
         description: >-
-          Runner label for the release-freeze status job, which only calls the
-          GitHub API. Defaults to the GitHub-hosted ubuntu-24.04 image even when
-          runner_label selects a self-hosted pool.
+          Deprecated and ignored. The release-freeze job was removed; the input stays declared so callers that still pass it keep running.
         type: string
         required: false
         default: ubuntu-24.04
@@ -54,7 +52,7 @@ on:
         type: string
         default: ''
     secrets:
-      # Optional here so the pull request freeze job runs without it; release-please still requires it.
+      # Optional here because the release-please job only runs on push events.
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
         required: false
     outputs:
@@ -96,25 +94,16 @@ jobs:
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
 
-  # A release-please commit landing on develop opens the develop-to-main
-  # promotion pull request at once, instead of waiting for the weekly caller.
-  # _promotion-pr.yml labels it release:in-progress and sets auto-merge by merge commit.
+  # A release commit on develop, or a push to main (the previous promotion
+  # merged), opens the next promotion. Git-flow repositories only.
   promotion-pr:
     if: >-
       ${{ github.event_name == 'push'
-          && github.ref == 'refs/heads/develop'
-          && startsWith(github.event.head_commit.message, 'chore(develop): release') }}
+          && github.event.repository.default_branch == 'develop'
+          && (github.ref == 'refs/heads/main'
+              || (github.ref == 'refs/heads/develop'
+                  && startsWith(github.event.head_commit.message, 'chore(develop): release'))) }}
     uses: JacobPEvans/.github/.github/workflows/_promotion-pr.yml@v1
     permissions: {}
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
-
-  release-freeze:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    uses: JacobPEvans/.github/.github/workflows/_release-freeze.yml@v1
-    with:
-      runner_label: ${{ inputs.freeze_runner_label }}
-    permissions:
-      contents: read
-      pull-requests: read
-      statuses: write

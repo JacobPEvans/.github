@@ -14,7 +14,7 @@ Every pull request description follows the [pull request template](.github/PULL_
 | --- | --- | --- |
 | [`_flake-lock-fresh.yml`](.github/workflows/_flake-lock-fresh.yml) | Owned flake-input pins; optional GitHub input age. | `runner_label`, `max_age_days`. |
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
-| [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | Weekly `develop` to `main` promotion pull request. | None. |
+| [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | At most one commit-pinned promotion PR from a short-lived `promote/<version>` branch at the newest release commit on `develop` not yet in `main`. | None. |
 
 `visibility_scope` accepts `public` or `all`; `output_path` defaults to
 `profile/README.md`.
@@ -49,9 +49,8 @@ jobs:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
 ```
 
-`_promotion-pr.yml` opens a pull request from `develop` into `main` on a git-flow repository when `develop` has
-commits that `main` lacks and no promotion pull request is open. The pull request is titled
-`chore: promote develop to main`, carries the `release:in-progress` label, and is set to auto-merge by merge commit.
+`_promotion-pr.yml` opens at most one pull request on a git-flow repository from a short-lived `promote/<version>` branch
+at the newest release commit on `develop` that is not yet in `main`. It is set to auto-merge by merge commit.
 
 The caller needs the `GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY` secret and the `GH_ACTION_RELEASE_PLEASE_APP_ID`
 organization variable. The App needs contents write and pull request write on the caller repository. Callers
