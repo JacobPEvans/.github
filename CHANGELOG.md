@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.70.0](https://github.com/JacobPEvans/.github/compare/v1.69.0...v1.70.0) (2026-11-28)
+
+
+### Features
+
+* **release:** stop arming auto-merge on release PRs so releases batch ([#305](https://github.com/JacobPEvans/.github/issues/305)) ([e56b532](https://github.com/JacobPEvans/.github/commit/e56b5320e05c13ad094314beedaa3a68f6e2eb59))
+
 ## [1.69.0](https://github.com/JacobPEvans/.github/compare/v1.68.0...v1.69.0) (2026-11-28)
 
 
