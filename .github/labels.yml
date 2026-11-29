@@ -9,7 +9,7 @@
 #   priority:* - Urgency level
 #   size:*     - Effort estimation
 #   ai:*       - AI workflow state
-#   openhands:* - Pull requests the OpenHands agent took part in
+#   openhands, openhands:* - OpenHands trigger, run state and pull requests it took part in
 #   model:*    - Local model that did agent work
 #   (ungrouped) - Triage/admin labels
 #
@@ -150,6 +150,24 @@
 - name: "openhands:assisted"
   color: "F0ABFC"
   description: "OpenHands assisted - the OpenHands agent pushed a commit or a reply on this pull request"
+
+# OpenHands task trigger and its run states. A person sets openhands; the agent swaps the openhands:* state labels.
+# The Vikunja trigger project uses the same names, so tasks and pull requests read alike.
+- name: "openhands"
+  color: "D946EF"
+  description: "OpenHands - ask the OpenHands agent to do this work"
+
+- name: "openhands:running"
+  color: "7DD3FC"
+  description: "OpenHands running - the agent is working on this now"
+
+- name: "openhands:done"
+  color: "4ADE80"
+  description: "OpenHands done - the agent finished and linked its pull request"
+
+- name: "openhands:failed"
+  color: "F87171"
+  description: "OpenHands failed - the agent stopped; its comment says why"
 
 - name: "model:qwen3.8-27b"
   color: "6366F1"
