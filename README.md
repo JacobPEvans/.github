@@ -99,7 +99,7 @@ add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`)
 | Dependency Review | on | public-repo PRs only (needs Advanced Security) |
 | Workflow Security (zizmor) | on | every PR (not filter-gated) |
 | Agent Patch Guard | on | every PR (not filter-gated); fails only agent-authored PRs |
-| Uses Resolve | always | every event; a broken reusable-workflow reference cannot merge |
+| Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 | Workflow Lint | off | once enabled; actionlint over the caller's workflows |
 | Queue Watchdog | always | cancels the run if a job waits on a runner too long |
