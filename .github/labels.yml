@@ -1,8 +1,8 @@
 # =============================================================================
-# dryvist Standard Labels
+# Standard Labels
 # =============================================================================
-# Canonical label set for all repositories.
-# Applied to every unarchived org repository by dryvist/tofu-github.
+# Canonical label set for all repositories in every organization.
+# JacobPEvans/tofu-github applies this file to every unarchived repository in each organization it manages.
 #
 # Categories:
 #   type:*     - What kind of change (aligns with semantic versioning)
