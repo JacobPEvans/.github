@@ -64,9 +64,11 @@ jobs:
             printf 'prs=["%s"]\n' "$DISPATCHED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          prs=$(gh pr list --repo "$REPO" --state open --limit 50 \
+          # jq -c keeps the array on one line, as GITHUB_OUTPUT's name=value form needs.
+          prs=$(gh pr list --repo "$REPO" --state open --limit 100 \
             --json number,mergeable,isCrossRepository \
-            --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not)) | .number | tostring] | .[0:3]')
+            --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not)) | .number | tostring] | .[0:3]' \
+            | jq -c .)
           printf 'prs=%s\n' "$prs" >> "$GITHUB_OUTPUT"
 
   conflict-fix:
