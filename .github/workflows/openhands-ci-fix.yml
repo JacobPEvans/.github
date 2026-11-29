@@ -1,16 +1,26 @@
 ---
 name: Local CI Failure Agent
 
+# A failed CI Gate run starts the CI fix. A push to main (which can leave open pull requests conflicted)
+# or a dispatch with conflict_pr starts the conflict fix for each conflicted same-repository pull request.
 on:
   workflow_run:
     workflows: ["CI Gate"]
     types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      conflict_pr:
+        description: Number of a conflicted pull request
+        type: string
+        default: ""
 
 permissions: {}
 
 jobs:
   ci-fix:
-    if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
     permissions:
       actions: read
       contents: write
@@ -26,6 +36,58 @@ jobs:
       # OpenHands on the router's local medium role; the org key reaches local models only.
       agent: openhands
       local_model: medium
+      dry_run: ${{ vars.AI_AGENT_CI_FIX_DRY_RUN != 'false' }}
+    secrets:
+      LLM_ROUTER_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
+      LLM_ROUTER_API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
+      OPENBAO_ADDR: ${{ secrets.OPENBAO_ADDR }}
+
+  # Lists open same-repository pull requests GitHub reports as CONFLICTING, at most three per run.
+  find-conflicts:
+    if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event_name != 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - name: List conflicted pull requests
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DISPATCHED: ${{ inputs.conflict_pr }}
+        run: |
+          if [ -n "$DISPATCHED" ]; then
+            printf 'prs=["%s"]\n' "$DISPATCHED" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prs=$(gh pr list --repo "$REPO" --state open --limit 50 \
+            --json number,mergeable,isCrossRepository \
+            --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not)) | .number | tostring] | .[0:3]')
+          printf 'prs=%s\n' "$prs" >> "$GITHUB_OUTPUT"
+
+  conflict-fix:
+    needs: find-conflicts
+    if: needs.find-conflicts.outputs.prs != '' && needs.find-conflicts.outputs.prs != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        pr: ${{ fromJSON(needs.find-conflicts.outputs.prs) }}
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: JacobPEvans/.github-ai/.github/workflows/cc-conflict-fix.yml@v2
+    with:
+      conflict_pr: ${{ matrix.pr }}
+      runner_label: review
+      agent: openhands
+      local_model: medium
+      repo_context: This repository provides reusable GitHub workflows for generic CI, releases, linting, validation, and repository policy.
+      ci_structure: The CI Gate workflow runs reusable checks for workflow linting, Nix validation, and repository tests, while separate workflows cover linting, validation, and release policy.
       dry_run: ${{ vars.AI_AGENT_CI_FIX_DRY_RUN != 'false' }}
     secrets:
       LLM_ROUTER_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
