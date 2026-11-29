@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.71.0](https://github.com/JacobPEvans/.github/compare/v1.70.1...v1.71.0) (2026-11-29)
+
+
+### Features
+
+* **ci-gate:** run the uses-resolve check inside Detect Changes ([00a5af7](https://github.com/JacobPEvans/.github/commit/00a5af7bad793cf29f151b140c70791288c81a3b))
+* **ci-gate:** run the uses-resolve check inside Detect Changes ([#313](https://github.com/JacobPEvans/.github/issues/313)) ([5cd0920](https://github.com/JacobPEvans/.github/commit/5cd0920568364faf028b36935f3747000e19acbe))
+* **disclosure-gate:** run both scans in one job ([6901691](https://github.com/JacobPEvans/.github/commit/690169127eb568ac3f878afac23f7e840d73b18e))
+* **disclosure-gate:** run both scans in one job ([#314](https://github.com/JacobPEvans/.github/issues/314)) ([df8c134](https://github.com/JacobPEvans/.github/commit/df8c134ec9d85d92365ea93fcf3da1ca5cfc5fee))
+* **labels:** define the openhands trigger label and its openhands:* run states ([#311](https://github.com/JacobPEvans/.github/issues/311)) ([ce6584e](https://github.com/JacobPEvans/.github/commit/ce6584ee80849c0a6d08617ddd92b7ede33cd293))
+
 ## [1.70.1](https://github.com/JacobPEvans/.github/compare/v1.70.0...v1.70.1) (2026-11-28)
 
 
