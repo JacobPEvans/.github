@@ -751,6 +751,7 @@ jobs:
           sparse-checkout: |
             scripts/ci-gate-detect-deps-only.sh
             scripts/ci-gate-unmapped.sh
+            scripts/ci-gate-uses-resolve.sh
           sparse-checkout-cone-mode: false
 
       # A profile must never skip a path it does not map: a changed file (docs
@@ -779,6 +780,15 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           COMMIT_MSG: ${{ github.event.pull_request.title }}
         run: bash .gh-shared/scripts/ci-gate-detect-deps-only.sh
+
+      # Every reusable-workflow `uses:` in the caller must resolve: a missing local
+      # file, or a dryvist ref absent at its ref, fails the gate. Not filter-gated
+      # and never skipped, so a broken reference cannot merge green. Last, so every
+      # output above is set before it can fail; a step here saves a billed job.
+      - name: Check every reusable workflow reference resolves
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .gh-shared/scripts/ci-gate-uses-resolve.sh
 
   # ============================================================================
   # CONDITIONAL CHECKS
@@ -1024,30 +1034,6 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-watchdog.sh
 
-  # Every reusable-workflow `uses:` in the caller must resolve: a missing local
-  # file, or a dryvist ref absent at its ref, fails the gate. Not filter-gated
-  # and never skipped, so a broken reference cannot merge green.
-  uses-resolve:
-    name: Uses Resolve
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Sparse-checkout the uses checker from this repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: JacobPEvans/.github
-          ref: ${{ job.workflow_sha }}
-          path: .gh-shared
-          sparse-checkout: scripts/ci-gate-uses-resolve.sh
-          sparse-checkout-cone-mode: false
-      - name: Check every reusable workflow reference resolves
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .gh-shared/scripts/ci-gate-uses-resolve.sh
-
   # The caller's own unit tests, run as one gate check so they can block a
   # merge. Set `test_command` to the exact command the repo runs locally. Not
   # filter-gated: when set, it runs on every event, like renovate-annotations.
@@ -1112,7 +1098,7 @@ jobs:
   # ============================================================================
   gate:
     name: Merge Gate
-    needs: [changes, scope, watchdog, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, uses-resolve, repo-tests, workflow-lint]
+    needs: [changes, scope, watchdog, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
