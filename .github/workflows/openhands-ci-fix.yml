@@ -60,6 +60,7 @@ jobs:
           DISPATCHED: ${{ inputs.conflict_pr }}
         run: |
           if [ -n "$DISPATCHED" ]; then
+            [[ "$DISPATCHED" =~ ^[0-9]+$ ]] || { echo "conflict_pr must be a number" >&2; exit 1; }
             printf 'prs=["%s"]\n' "$DISPATCHED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
