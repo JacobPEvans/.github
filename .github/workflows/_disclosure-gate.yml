@@ -1,14 +1,16 @@
 # Reusable: Disclosure Gate
 #
-# Two independent checks that keep sensitive values out of a public repo:
+# Two independent checks, run as steps of one job ("Disclosure scan") so they
+# bill one runner minute, not two. The denylist steps run even when a gitleaks
+# step fails, so both results always appear:
 #
-#   - "gitleaks (redacted)" — two gitleaks-action scans: a public base ruleset
+#   - gitleaks — two gitleaks-action scans: a public base ruleset
 #     written inline (built-in rules minus generic-api-key), then the org
 #     GITLEAKS_PRIVATE_CONFIG materialized to a runner-local file, failing by
 #     name when that secret arrives empty. PR comments, the SARIF artifact and the
 #     job summary are all disabled, and the action runs gitleaks with
 #     --redact — a catch never echoes the matched secret.
-#   - "disclosure-denylist" — a fixed-string scan against the org
+#   - disclosure denylist — a fixed-string scan against the org
 #     DISCLOSURE_DENYLIST secret (one term per line), run by
 #     scripts/disclosure-denylist-scan.sh over the PR diff plus the PR title
 #     and body. Identifiers listed in scripts/disclosure-denylist-allowlist.txt
@@ -17,7 +19,7 @@
 #     term or line content — the denylist itself is sensitive, so a verbose
 #     catch would re-leak exactly what it caught.
 #
-# Kept separate from _ci-gate.yml so the two secrets these jobs need stay
+# Kept separate from _ci-gate.yml so the secrets this job needs stay
 # scoped to this workflow, not the whole gate surface.
 name: _disclosure-gate
 
@@ -52,8 +54,8 @@ permissions:
   pull-requests: read
 
 jobs:
-  gitleaks:
-    name: gitleaks (redacted)
+  scan:
+    name: Disclosure scan
     runs-on: ${{ inputs.runner_label }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
     steps:
@@ -132,18 +134,10 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: "false"
           GITLEAKS_ENABLE_SUMMARY: "false"
 
-  disclosure-denylist:
-    name: disclosure-denylist
-    runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
-    steps:
-      - name: Checkout caller repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
+      # The denylist steps below run even after a gitleaks failure, as the separate
+      # job did; the checkout above (full history) serves both scans.
       - name: Sparse-checkout the shared scanner from this repo
+        if: ${{ !cancelled() }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: JacobPEvans/.github
@@ -156,6 +150,7 @@ jobs:
           persist-credentials: false
 
       - name: Materialize the org denylist into a file
+        if: ${{ !cancelled() }}
         # An empty/unset secret writes an empty file; the scanner below
         # (scripts/disclosure-denylist-scan.sh) already treats an
         # empty/missing denylist file as an instrument error (exit 2 with
@@ -165,6 +160,7 @@ jobs:
         run: printf '%s' "$DISCLOSURE_DENYLIST" > "$RUNNER_TEMP/denylist.txt"
 
       - name: Scan diff, title and body
+        if: ${{ !cancelled() }}
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
