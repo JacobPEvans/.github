@@ -75,4 +75,4 @@ Actions UI for that run.
 
 ## Reporting Window
 
-Reports get an acknowledgement within five business days.   
+Reports get an acknowledgement within five business days.
