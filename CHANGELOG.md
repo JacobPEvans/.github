@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.72.0](https://github.com/JacobPEvans/.github/compare/v1.71.0...v1.72.0) (2026-12-01)
+
+
+### Features
+
+* **ci-fix:** hand conflicted pull requests to the shared conflict fix after a push to main ([#310](https://github.com/JacobPEvans/.github/issues/310)) ([54871fb](https://github.com/JacobPEvans/.github/commit/54871fb9fdb5170ffc1d2f6c4ee5d0ae78e8dc14))
+
 ## [1.71.0](https://github.com/JacobPEvans/.github/compare/v1.70.1...v1.71.0) (2026-11-29)
 
 
