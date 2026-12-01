@@ -65,6 +65,7 @@ jobs:
             exit 0
           fi
           # jq -c keeps the array on one line, as GITHUB_OUTPUT's name=value form needs.
+          # The scan reads the 100 most recently created open pull requests; an older one is reached by dispatch.
           prs=$(gh pr list --repo "$REPO" --state open --limit 100 \
             --json number,mergeable,isCrossRepository \
             --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not)) | .number | tostring] | .[0:3]' \
