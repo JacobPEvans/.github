@@ -2,6 +2,8 @@
 
 Reusable GitHub workflows for generic CI, releases, linting, validation, and repository policy, with shared tooling and configuration.
 
+Report bugs and other issues by opening an issue on the repository; report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 AI review and agent automation workflows live in [JacobPEvans/.github-ai](https://github.com/JacobPEvans/.github-ai).
 
 ## Pull request descriptions
