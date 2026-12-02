@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.73.0](https://github.com/JacobPEvans/.github/compare/v1.72.0...v1.73.0) (2026-12-02)
+
+
+### Features
+
+* **splunk-package-release:** attach the package to a draft release by tag ([#324](https://github.com/JacobPEvans/.github/issues/324)) ([374f088](https://github.com/JacobPEvans/.github/commit/374f0886ff138b2b02e54fcc63f59ff902779a09))
+
 ## [1.72.0](https://github.com/JacobPEvans/.github/compare/v1.71.0...v1.72.0) (2026-12-01)
 
 
