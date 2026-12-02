@@ -2,6 +2,14 @@ name: Splunk Package Release
 
 on:
   workflow_call:
+    inputs:
+      tag:
+        description: >-
+          Tag of a draft release to attach the package to. Empty uploads to the
+          published release that triggered the run.
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -14,7 +22,7 @@ jobs:
 
   release:
     name: Upload Splunk package
-    if: ${{ github.event_name == 'release' }}
+    if: ${{ inputs.tag != '' || github.event_name == 'release' }}
     needs: appinspect
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -36,7 +44,7 @@ jobs:
       - name: Upload package to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           set -euo pipefail
           shopt -s nullglob
