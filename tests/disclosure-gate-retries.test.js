@@ -30,6 +30,12 @@ test('gitleaks runs two scans, each retried once, with its redacted non-reportin
   assert.match(workflow, /timeout-minutes: \$\{\{ github\.event_name == 'pull_request' && 5 \|\| 30 \}\}/);
 });
 
+test('each gitleaks call downloads into its own TMPDIR under runner.temp', () => {
+  const dirs = [...workflow.matchAll(/^\s+TMPDIR: \$\{\{ runner\.temp \}\}\/(\S+)$/gm)].map((m) => m[1]);
+  assert.equal(dirs.length, count(`uses: ${gitleaksAction}`));
+  assert.equal(new Set(dirs).size, dirs.length);
+});
+
 test('the public base keeps the built-in rules and disables only generic-api-key', () => {
   assert.match(workflow, /\[extend\]\n\s+useDefault = true\n\s+disabledRules = \["generic-api-key"\]\n/);
 });
