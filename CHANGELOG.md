@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.73.1](https://github.com/JacobPEvans/.github/compare/v1.73.0...v1.73.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **disclosure-gate:** give each gitleaks call its own TMPDIR ([#326](https://github.com/JacobPEvans/.github/issues/326)) ([11f2be5](https://github.com/JacobPEvans/.github/commit/11f2be5fde641e2c51c2972dd18dc7123ae4126b))
+
 ## [1.73.0](https://github.com/JacobPEvans/.github/compare/v1.72.0...v1.73.0) (2026-12-02)
 
 
