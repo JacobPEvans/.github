@@ -78,10 +78,15 @@ jobs:
           disabledRules = ["generic-api-key"]
           EOF
 
+      # gitleaks-action downloads its binary to $TMPDIR/gitleaks.tmp when the
+      # cache restore misses, and refuses to overwrite that file. Each call
+      # here gets its own TMPDIR under runner.temp, so a later call in this job
+      # never meets the file an earlier call left.
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         id: gitleaks-first
         continue-on-error: true
         env:
+          TMPDIR: ${{ runner.temp }}/gitleaks-base
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
           GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml
@@ -93,6 +98,7 @@ jobs:
         if: ${{ steps.gitleaks-first.outcome == 'failure' }}
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
+          TMPDIR: ${{ runner.temp }}/gitleaks-base-retry
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
           GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml
@@ -116,6 +122,7 @@ jobs:
         id: gitleaks-private-first
         continue-on-error: true
         env:
+          TMPDIR: ${{ runner.temp }}/gitleaks-private
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
           GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml
@@ -127,6 +134,7 @@ jobs:
         if: ${{ steps.gitleaks-private-first.outcome == 'failure' }}
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
+          TMPDIR: ${{ runner.temp }}/gitleaks-private-retry
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
           GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml
