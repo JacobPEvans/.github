@@ -265,13 +265,29 @@ test('the first-party rule matches only exact first-party owners', () => {
   }
 });
 
-test('the first-party rule preserves SHA pinning and manual-major repositories', () => {
-  for (const baseBranch of ['develop', 'main']) {
-    const digest = resolvePackagePolicy('dryvist/example', 'digest', 'github-actions', { baseBranch, datasource: 'github-digest' });
-    assert.equal(digest.pinDigests, true);
-    assert.equal(digest.automerge, true);
-    assert.equal(digest.minimumReleaseAge, '0 days');
+test('internal GitHub Actions refs ride their floating major tag and are not digest-pinned', () => {
+  for (const packageName of [
+    'JacobPEvans/.github',
+    'JacobPEvans-ai/.github-ai',
+    'JacobPEvans-personal/dotfiles',
+    'dryvist/example',
+    'jpe-nix/tool',
+    'jpe-cribl/.github',
+  ]) {
+    for (const updateType of ['digest', 'pin', 'pinDigest']) {
+      const policy = resolvePackagePolicy(packageName, updateType, 'github-actions', { datasource: 'github-digest' });
+      assert.equal(policy.pinDigests, false, packageName);
+      assert.equal(policy.automerge, true, packageName);
+      assert.equal(policy.minimumReleaseAge, '0 days', packageName);
+    }
   }
+  for (const packageName of ['actions/checkout', 'astral-sh/setup-uv', 'woodruffw/zizmor-action']) {
+    const policy = resolvePackagePolicy(packageName, 'digest', 'github-actions', { datasource: 'github-digest' });
+    assert.equal(policy.pinDigests, true, packageName);
+  }
+});
+
+test('the first-party rule preserves manual-major repositories', () => {
   for (const repository of ['dryvist/ansible-example', 'dryvist/nix-ai']) {
     for (const baseBranch of ['develop', 'main']) {
       const options = { baseBranch, datasource: 'github-tags', repository };
