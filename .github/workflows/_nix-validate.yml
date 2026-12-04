@@ -133,6 +133,9 @@ jobs:
       # Restore-only on PRs; saves on pushes to the default branch (branch-agnostic
       # so both trunk and git-flow callers save where their PRs can read).
       - name: Cache Nix Store
+        # On macOS runners the cache extract into /nix stalls until the job
+        # timeout, so macOS jobs substitute from the binary caches instead.
+        if: ${{ runner.os != 'macOS' }}
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
         with:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock') }}
