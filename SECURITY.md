@@ -29,13 +29,12 @@ one-day stabilization hold.
 | Trusted-org majors | 3 days | Auto-merge after required checks pass; the dep:review label adds the dependency review |
 | Other majors | 3 days | Manual merge after required checks pass; dep:review triggers the dependency review |
 
-First-party packages are the repositories of the owners `JacobPEvans`, `JacobPEvans-ai`,
-`dryvist`, `jpe-ai-agents`, `jpe-ansible`, `jpe-claude`, `jpe-cribl`, `jpe-nix`,
-`jpe-openbao-plugin-secrets`, `jpe-private` and `jpe-splunk`. Renovate hash-pins their GitHub Actions
-refs, with the release tag in a trailing comment such as `# v1.2.3`, except `JacobPEvans/**` and
-`JacobPEvans-personal/**` reusable workflows, which ride their `@vN` major tag. A
-new major such as `v1` to `v2` opens on Saturday and auto-merges after passing
-checks. Third-party actions remain SHA-pinned with a released-version comment.
+First-party packages are the repositories of the owners `JacobPEvans`, any
+`JacobPEvans-*` owner, `dryvist` and any `jpe-*` owner. Renovate lets their
+GitHub Actions refs ride their floating `@vN` major tag and does not digest-pin
+them. A new major such as `v1` to `v2` opens on Saturday and auto-merges after
+passing checks. Third-party actions remain SHA-pinned with a released-version
+comment.
 
 Nix repositories extend `github>JacobPEvans/.github:renovate-nix`. Renovate's
 Nix manager maintains `flake.lock` in one lock-refresh PR per repository. It opens
@@ -50,13 +49,13 @@ keep their stabilization period.
 
 | Source | Strategy |
 | --- | --- |
-| First-party GitHub Actions and reusable workflows | Full commit SHA with a release tag comment (`# vX.Y.Z`); `@vN` is also accepted |
+| Internal GitHub Actions and reusable workflows (`JacobPEvans`, `JacobPEvans-*`, `dryvist`, `jpe-*`) | Floating major tag (`@vN`), not digest-pinned |
 | Third-party GitHub Actions | Full commit SHA with a released-version comment (`# vX.Y.Z`) |
 | Nix flake locks | Maintained by Renovate's Nix manager; no age gate |
 | npm packages | Lower-bound (`^x.y.z`) in `package.json`; lockfile committed |
 
-The existing scanners remain in place. Renovate updates first-party and
-third-party action SHAs; zizmor checks action refs, CodeQL provides code
+The existing scanners remain in place. Renovate updates internal action major
+tags and third-party action SHAs; zizmor checks action refs, CodeQL provides code
 scanning on public repositories, and OSV-Scanner checks dependency
 vulnerabilities.
 

@@ -11,8 +11,10 @@
 # references). Everything else falls through to zizmor's implicit
 # `hash-pin` default.
 #
-# First-party owners (`dryvist/*`, `JacobPEvans/*`, `JacobPEvans-personal/*`)
+# First-party owners (`JacobPEvans`, `JacobPEvans-*`, `dryvist`, `jpe-*`)
 # float on major tags (`@v1`); pr-policy.yml enforces the `@v<major>` form.
+# Policy keys match owners literally (no prefix globs), so each current
+# owner is enumerated below; add new owners to the list when they appear.
 rules:
   # `secrets: inherit` from thin callers into first-party (dryvist/*)
   # reusable workflows is the org's standard delegation pattern: the callee
@@ -52,7 +54,16 @@ rules:
         # First-party: floating major tags, checked by pr-policy.yml.
         dryvist/*: ref-pin
         JacobPEvans/*: ref-pin
+        JacobPEvans-ai/*: ref-pin
         JacobPEvans-personal/*: ref-pin
+        jpe-ai-agents/*: ref-pin
+        jpe-ansible/*: ref-pin
+        jpe-claude/*: ref-pin
+        jpe-cribl/*: ref-pin
+        jpe-nix/*: ref-pin
+        jpe-openbao-plugin-secrets/*: ref-pin
+        jpe-private/*: ref-pin
+        jpe-splunk/*: ref-pin
         # google/* (osv-scanner-action) — same trusted-publisher family as googleapis/*.
         google/*: ref-pin
         googleapis/*: ref-pin
