@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.73.2](https://github.com/JacobPEvans/.github/compare/v1.73.1...v1.73.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **nix-validate:** skip the Nix store cache restore on macOS ([#328](https://github.com/JacobPEvans/.github/issues/328)) ([e69d48f](https://github.com/JacobPEvans/.github/commit/e69d48fc08ba8e40b822412e7b788b816216e866))
+
 ## [1.73.1](https://github.com/JacobPEvans/.github/compare/v1.73.0...v1.73.1) (2026-12-03)
 
 
