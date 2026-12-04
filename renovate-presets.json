@@ -335,25 +335,17 @@
       "semanticCommitScope": "deps"
     },
     {
-      "description": "JacobPEvans and JacobPEvans-personal reusable workflows ride their floating major tag (@v1) and are not digest-pinned. dryvist/** refs are covered by the next rule.",
+      "description": "Internal GitHub Actions refs (JacobPEvans, JacobPEvans-*, dryvist, jpe-*) ride their floating major tag (@vN) and are not digest-pinned.",
       "matchManagers": [
         "github-actions"
       ],
       "matchPackageNames": [
         "JacobPEvans/**",
-        "JacobPEvans-personal/**"
+        "JacobPEvans-*/**",
+        "dryvist/**",
+        "jpe-*/**"
       ],
       "pinDigests": false
-    },
-    {
-      "description": "dryvist/** GitHub Actions refs are pinned to a full 40-character commit SHA with the release tag in a trailing comment: uses: dryvist/<repo>/...@<sha> # vX.Y.Z. Renovate moves the SHA and the comment together.",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "dryvist/**"
-      ],
-      "pinDigests": true
     },
     {
       "description": "Auto-merge trusted-org updates after green checks with no release-age hold.",
