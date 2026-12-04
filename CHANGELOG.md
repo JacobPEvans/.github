@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.74.0](https://github.com/JacobPEvans/.github/compare/v1.73.2...v1.74.0) (2026-12-04)
+
+
+### Features
+
+* **renovate:** float all internal GitHub Actions refs on their major tag ([#331](https://github.com/JacobPEvans/.github/issues/331)) ([da80bb1](https://github.com/JacobPEvans/.github/commit/da80bb14267615f10701796fa8592d628be25d6a))
+
+
+### Bug Fixes
+
+* **ci-gate:** call the flake-lock freshness check from this repository ([#334](https://github.com/JacobPEvans/.github/issues/334)) ([a891dc3](https://github.com/JacobPEvans/.github/commit/a891dc3300eebf8ee5d58deb57011c917d060aa0))
+* **zizmor:** allow tag refs for every first-party owner ([#333](https://github.com/JacobPEvans/.github/issues/333)) ([9bd986b](https://github.com/JacobPEvans/.github/commit/9bd986b693cd1b3d3765139de93341244fa534e1))
+
 ## [1.73.2](https://github.com/JacobPEvans/.github/compare/v1.73.1...v1.73.2) (2026-12-04)
 
 
