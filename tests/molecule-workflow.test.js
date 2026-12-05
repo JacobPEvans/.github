@@ -51,7 +51,6 @@ test('the Molecule reusable declares the approved input contract with workflow-c
     'galaxy_retry_wait_seconds',
     'galaxy_step_timeout_minutes',
     'galaxy_server_timeout_seconds',
-    'galaxy_refresh_contracts_v5',
     'fail_fast',
     'max_parallel',
     'serialize_scenario',
@@ -118,14 +117,15 @@ test('scenario discovery, runner selection, matrix scheduling, and timeouts are 
   assert.match(workflow, /cancel-in-progress: false/);
 });
 
-test('Galaxy cache, installation, and refresh controls cover caller modes', () => {
+test('Galaxy cache and installation controls cover caller modes', () => {
   assert.match(workflow, /ansible-galaxy-v2-/);
-  assert.match(workflow, /galaxy_install_mode == 'collections_only'/);
+  assert.match(workflow, /collections_only\)/);
   assert.match(workflow, /GALAXY_INSTALL_MODE: \$\{\{ inputs\.galaxy_install_mode \}\}/);
   assert.match(workflow, /python3 "\$GALAXY_INSTALL_SCRIPT"/);
-  assert.match(workflow, /galaxy_refresh_contracts_v5 == 'on_cache_hit'/);
-  assert.match(workflow, /galaxy_refresh_contracts_v5 == 'always'/);
-  assert.match(workflow, /git\+https:\/\/github\.com\/dryvist\/homelab-contracts\.git#\/ansible\/,v5/);
+  assert.match(inputDeclaration('galaxy_refresh_contracts_v5'), /Ignored/);
+  assert.doesNotMatch(workflow, /homelab-contracts\.git#\/ansible\/,v5/);
+  assert.doesNotMatch(workflow, /- name: Install Ansible Galaxy requirements\n\s+if:/);
+  assert.match(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
   assert.match(inputDeclaration('galaxy_force_install'), /type: boolean[\s\S]*?default: false/);
   assert.match(workflow, /inputs\.galaxy_force_install/);
   assert.match(workflow, /GALAXY_FORCE_INSTALL: \$\{\{ inputs\.galaxy_force_install \}\}/);

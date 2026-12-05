@@ -175,7 +175,7 @@ on:
         required: false
         default: 60
       galaxy_refresh_contracts_v5:
-        description: "Refresh homelab-contracts v5 never, on_cache_hit, always, or handled_by_script."
+        description: "Ignored. Collections are force-installed on every run."
         type: string
         required: false
         default: never
@@ -400,7 +400,6 @@ jobs:
           ANSIBLE_HOME_MODE: ${{ inputs.ansible_home_mode }}
           GALAXY_INSTALL_MODE: ${{ inputs.galaxy_install_mode }}
           GALAXY_INSTALL_SCRIPT: ${{ inputs.galaxy_install_script }}
-          GALAXY_REFRESH_CONTRACTS_V5: ${{ inputs.galaxy_refresh_contracts_v5 }}
           MOLECULE_WORKDIR_MODE: ${{ inputs.molecule_workdir_mode }}
           MOLECULE_SCENARIO_ARG: ${{ inputs.molecule_scenario_arg }}
           GALAXY_CACHE_PREFIX: ${{ inputs.galaxy_cache_prefix }}
@@ -521,15 +520,6 @@ jobs:
               script = Path(os.environ["GALAXY_INSTALL_SCRIPT"])
               if script.is_absolute() or ".." in script.parts or not script.is_file():
                   fail("repo_script mode requires an existing relative galaxy_install_script")
-          if os.environ["GALAXY_REFRESH_CONTRACTS_V5"] not in {
-              "never", "on_cache_hit", "always", "handled_by_script"
-          }:
-              fail("unsupported galaxy_refresh_contracts_v5 mode")
-          if (
-              os.environ["GALAXY_REFRESH_CONTRACTS_V5"] == "handled_by_script"
-              and os.environ["GALAXY_INSTALL_MODE"] != "repo_script"
-          ):
-              fail("handled_by_script refresh mode requires galaxy_install_mode=repo_script")
           if os.environ["MOLECULE_WORKDIR_MODE"] not in {"repo_root", "scenario_directory"}:
               fail("molecule_workdir_mode must be repo_root or scenario_directory")
           scenario_arg = os.environ["MOLECULE_SCENARIO_ARG"]
@@ -657,8 +647,8 @@ jobs:
           key: ${{ inputs.galaxy_cache_prefix }}${{ runner.os }}-${{ hashFiles('requirements.yml') }}
           restore-keys: ${{ inputs.galaxy_cache_restore_prefix }}
 
+      # Runs on every run so collections pinned to a moved floating tag are refreshed.
       - name: Install Ansible Galaxy requirements
-        if: ${{ inputs.galaxy_install_mode == 'collections_only' || inputs.galaxy_force_install || !inputs.galaxy_cache_enabled || steps.galaxy-cache.outputs.cache-hit != 'true' }}
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
           max_attempts: ${{ inputs.galaxy_retry_attempts }}
@@ -676,6 +666,7 @@ jobs:
                     ansible-galaxy install -r requirements.yml --force
                   else
                     ansible-galaxy install -r requirements.yml
+                    ansible-galaxy collection install -r requirements.yml --force
                   fi
                 else
                   echo "::notice::no requirements.yml, nothing to install"
@@ -697,17 +688,6 @@ jobs:
           GALAXY_INSTALL_SCRIPT: ${{ inputs.galaxy_install_script }}
           GALAXY_FORCE_INSTALL: ${{ inputs.galaxy_force_install }}
           GALAXY_SERVER_TIMEOUT_SECONDS: ${{ inputs.galaxy_server_timeout_seconds }}
-
-      - name: Refresh homelab-contracts v5
-        if: ${{ inputs.galaxy_refresh_contracts_v5 == 'always' || (inputs.galaxy_refresh_contracts_v5 == 'on_cache_hit' && steps.galaxy-cache.outputs.cache-hit == 'true') }}
-        env:
-          GALAXY_SERVER_TIMEOUT_SECONDS: ${{ inputs.galaxy_server_timeout_seconds }}
-        run: |
-          if [[ "$GALAXY_SERVER_TIMEOUT_SECONDS" -gt 0 ]]; then
-            export ANSIBLE_GALAXY_SERVER_TIMEOUT="$GALAXY_SERVER_TIMEOUT_SECONDS"
-          fi
-          ansible-galaxy collection install \
-            'git+https://github.com/dryvist/homelab-contracts.git#/ansible/,v5' --force
 
       - name: Install Nix for selected scenarios
         if: ${{ contains(fromJSON(inputs.nix_scenarios), matrix.scenario) }}
