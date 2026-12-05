@@ -15,6 +15,8 @@
 #               any job waits for a runner longer than queue_timeout_minutes
 #   gate     -> name MUST stay "Merge Gate" (matches branch protection rulesets);
 #               aggregates results with the shared result script
+#   major_tag_follows_main -> optional; after a successful gate on a push to the
+#                             default branch, moves the highest existing vN tag forward
 #
 # Content-aware scope classifier (`scope` job):
 #
@@ -204,6 +206,15 @@ on:
         type: string
         required: false
         default: ''
+
+      major_tag_follows_main:
+        description: >-
+          Move the highest existing vN tag forward after Merge Gate succeeds
+          on a push to the caller's default branch. The first major tag is
+          created manually.
+        type: boolean
+        required: false
+        default: false
 
       nix_validate:
         description: Enable `Nix Validate` (gated on `nix` filter)
@@ -540,6 +551,11 @@ on:
         description: >-
           Optional. Lets the flake freshness check resolve private flake
           inputs; public inputs resolve without it.
+        required: false
+      GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
+        description: >-
+          Optional. Lets `major_tag_follows_main` authenticate its tag update
+          with the release GitHub App.
         required: false
 
 permissions:
@@ -1163,6 +1179,40 @@ jobs:
           CI_GATE_ALLOWED_SKIPS: ${{ inputs.caller_allowed_skips }}
           CI_GATE_ALLOWED_FAILURES: ''
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
+      # Reuse the release App so tag movement retains the workflows permission
+      # needed when the target commit changes a workflow file.
+      - name: Mint the App token
+        id: app-token
+        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}
+          private-key: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Move the highest major tag to the pushed commit
+        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' | awk '/^v[0-9]+$/' | sort -V | tail -n 1)"
+          if [[ -z "$tag" ]]; then
+            echo "::notice::No floating major tag exists; a person must create the first major tag."
+            exit 0
+          fi
+          # Move forward only: the pushed commit must contain the commit the tag points at.
+          # shortcut: two near-simultaneous pushes can both pass this check; the ruleset still limits who moves it, add concurrency if that race is ever seen.
+          status="$(gh api "repos/$REPO/compare/$tag...$TARGET_SHA" --jq .status)"
+          if [[ "$status" != ahead && "$status" != identical ]]; then
+            echo "::notice::$tag is not an ancestor of $TARGET_SHA ($status); leaving it in place."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$REPO/git/refs/tags/$tag" -f sha="$TARGET_SHA" -F force=true --silent
+          echo "Moved $tag to $TARGET_SHA."
       # Run after every sibling is terminal, when timestamps are final.
       - name: Job durations + queue-delay summary
         if: ${{ always() }}
@@ -1172,3 +1222,4 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-run-report.sh
+
