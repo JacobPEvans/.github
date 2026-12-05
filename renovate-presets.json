@@ -249,6 +249,43 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[^\\n]*\\n(?:\\s*#[^\\n]*\\n)*\\s*[\\w.\\-]+\\s*=\\s*[\"']?(?<currentDigest>[0-9a-fA-F]{40})[\"']?[^\\n]*#\\s*(?<currentValue>v?\\d+\\.\\d+\\.\\d+[^\\s\"']*)"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
+    },
+    {
+      "description": "Track the major version tag a YAML file checks out from another repository: `repository:` followed by `ref: vN`.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "repository:[ \\t]*(?<depName>[\\w.\\-]+/[\\w.\\-]+)[ \\t]*\\n[ \\t]*ref:[ \\t]*[\"']?(?<currentValue>v\\d+)[\"']?[ \\t]*\\n"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)$"
+    },
+    {
+      "description": "Track first-party major version tags on flake inputs. The nix manager follows only the commit on the tag.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)flake\\.nix$/"
+      ],
+      "matchStrings": [
+        "\"github:(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)\\?ref=(?<currentValue>v\\d+)[\"&]"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)$"
+    },
+    {
+      "description": "Track first-party major version tags in Markdown links and `owner/repo@vN/path` references.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/\\.mdx?$/"
+      ],
+      "matchStrings": [
+        "(?:github\\.com|raw\\.githubusercontent\\.com)/(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)/(?:(?:blob|tree)/)?(?<currentValue>v\\d+)[/)#?\\s\"'>]",
+        "(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)@(?<currentValue>v\\d+)/"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)$"
     }
   ],
   "pep723": {
@@ -545,9 +582,33 @@
       "prPriority": 10
     },
     {
+      "description": "A new major on a flake input needs its lock file updated with it, so it is merged by hand.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "flake.nix",
+        "**/flake.nix"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Keep shared AI workflow dependencies on the v2 release line.",
       "matchManagers": [
         "github-actions"
+      ],
+      "matchPackageNames": [
+        "JacobPEvans/.github-ai"
+      ],
+      "allowedVersions": "/^v?2(?:[.]|$)/"
+    },
+    {
+      "description": "The same v2 hold for shared AI workflow major tags that the regex managers track.",
+      "matchManagers": [
+        "custom.regex"
       ],
       "matchPackageNames": [
         "JacobPEvans/.github-ai"
