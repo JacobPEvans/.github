@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.75.0](https://github.com/JacobPEvans/.github/compare/v1.74.0...v1.75.0) (2026-12-05)
+
+
+### Features
+
+* **ansible:** install Galaxy collections on every run ([#340](https://github.com/JacobPEvans/.github/issues/340)) ([2856d40](https://github.com/JacobPEvans/.github/commit/2856d405e9ede80110d33273e085431e3297c61f))
+* **ci-gate:** aggregate caller job results in Merge Gate ([#341](https://github.com/JacobPEvans/.github/issues/341)) ([7787076](https://github.com/JacobPEvans/.github/commit/77870768844310f950554428d1f153746b8bf72c))
+* **ci-gate:** move the major tag to each green default-branch commit ([#338](https://github.com/JacobPEvans/.github/issues/338)) ([cc7d117](https://github.com/JacobPEvans/.github/commit/cc7d117b31cf0cd9b9e2e5c0b72fa9d695504660))
+* **pin-check:** require floating major refs for every internal owner ([#339](https://github.com/JacobPEvans/.github/issues/339)) ([3ee67b5](https://github.com/JacobPEvans/.github/commit/3ee67b5506bd173ae47eb71959b2812e72d6117d))
+
 ## [1.74.0](https://github.com/JacobPEvans/.github/compare/v1.73.2...v1.74.0) (2026-12-04)
 
 

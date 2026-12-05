@@ -319,7 +319,7 @@ test('Galaxy installs run only when requirements.yml exists and say so when it d
   assert.doesNotMatch(ansibleCi, /if: steps\.galaxy-cache\.outputs\.cache-hit != 'true'\n/);
 });
 
-test('all four Ansible Galaxy installs retry with bounded attempts and preserve their commands', () => {
+test('collections install every run while all Galaxy installs retry with bounded attempts', () => {
   const starts = [...ansibleCi.matchAll(/^      - name: Install Ansible (collections|roles)$/gm)];
   assert.equal(starts.length, 4);
 
@@ -329,7 +329,12 @@ test('all four Ansible Galaxy installs retry with bounded attempts and preserve 
     const isRole = match[1] === 'roles';
 
     assert.match(step, /^      - name: Install Ansible (collections|roles)$/m);
-    assert.match(step, /^        if: \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && hashFiles\('requirements\.yml'\) != '' \}\}$/m);
+    assert.match(
+      step,
+      isRole
+        ? /^        if: \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && hashFiles\('requirements\.yml'\) != '' \}\}$/m
+        : /^        if: \$\{\{ hashFiles\('requirements\.yml'\) != '' \}\}$/m,
+    );
     assert.match(step, /^        uses: nick-fields\/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4\.0\.0$/m);
     assert.match(step, /^          max_attempts: 3$/m);
     assert.match(step, /^          retry_wait_seconds: 30$/m);

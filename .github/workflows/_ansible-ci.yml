@@ -231,10 +231,9 @@ jobs:
         env:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
-      # A restore-key hit can contain dependencies from a different
-      # requirements.yml digest. ansible-lint's implicit install does not
-      # force-replace those restored versions, so only an exact cache hit may
-      # skip installing the current requirements before lint.
+      # Collections are force-installed on every run so moved Git tags are
+      # picked up immediately. Roles are force-installed on cache misses; an
+      # exact cache hit already has the current requirements' roles.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -252,7 +251,7 @@ jobs:
         if: ${{ hashFiles('requirements.yml') == '' }}
         run: echo "::notice::no requirements.yml, nothing to install"
       - name: Install Ansible collections
-        if: ${{ steps.galaxy-cache.outputs.cache-hit != 'true' && hashFiles('requirements.yml') != '' }}
+        if: ${{ hashFiles('requirements.yml') != '' }}
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
           max_attempts: 3
@@ -343,9 +342,9 @@ jobs:
         env:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
-      # Cache Galaxy content keyed on requirements.yml. On a hit the collections
-      # and roles are already present, so the forced reinstalls below are skipped;
-      # on a miss (requirements.yml changed) they run and repopulate the cache.
+      # Cache Galaxy content keyed on requirements.yml. Collections are
+      # force-installed on every run so moved Git tags are picked up immediately;
+      # roles are reinstalled only on misses and partial restores.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -358,7 +357,7 @@ jobs:
         if: ${{ hashFiles('requirements.yml') == '' }}
         run: echo "::notice::no requirements.yml, nothing to install"
       - name: Install Ansible collections
-        if: ${{ steps.galaxy-cache.outputs.cache-hit != 'true' && hashFiles('requirements.yml') != '' }}
+        if: ${{ hashFiles('requirements.yml') != '' }}
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
           max_attempts: 3

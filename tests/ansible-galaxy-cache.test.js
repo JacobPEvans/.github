@@ -30,13 +30,18 @@ function runsWhen(slice, { cacheHit, requirements }) {
   return new Function(`return (${expr});`)();
 }
 
-const GALAXY_STATES = [
+const COLLECTION_STATES = [
+  { cacheHit: 'false', requirements: 'digest', runs: true },
+  { cacheHit: 'true', requirements: 'digest', runs: true },
+  { cacheHit: 'false', requirements: '', runs: false },
+];
+const ROLE_STATES = [
   { cacheHit: 'false', requirements: 'digest', runs: true },
   { cacheHit: 'true', requirements: 'digest', runs: false },
   { cacheHit: 'false', requirements: '', runs: false },
 ];
 
-test('reconciles a restored Galaxy cache against current requirements before lint', () => {
+test('refreshes collections on every run and reconciles roles before lint', () => {
   const cacheStart = ansibleLint.indexOf('- name: Cache Ansible Galaxy content');
   const collectionsStart = ansibleLint.indexOf('- name: Install Ansible collections');
   const rolesStart = ansibleLint.indexOf('- name: Install Ansible roles');
@@ -49,16 +54,16 @@ test('reconciles a restored Galaxy cache against current requirements before lin
   assert.match(ansibleLint.slice(cacheStart, collectionsStart), /id: galaxy-cache/);
   assert.match(ansibleLint.slice(cacheStart, collectionsStart), /restore-keys:/);
 
-  for (const [start, end, command] of [
-    [collectionsStart, rolesStart, 'ansible-galaxy collection install'],
-    [rolesStart, lintActionStart, 'ansible-galaxy role install'],
-  ]) {
-    const step = ansibleLint.slice(start, end);
-    for (const state of GALAXY_STATES) {
-      assert.equal(runsWhen(step, state), state.runs, JSON.stringify(state));
-    }
-    assert.ok(step.includes(`command: ${command} -r requirements.yml --force`));
+  const collections = ansibleLint.slice(collectionsStart, rolesStart);
+  const roles = ansibleLint.slice(rolesStart, lintActionStart);
+  for (const state of COLLECTION_STATES) {
+    assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
   }
+  for (const state of ROLE_STATES) {
+    assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
+  }
+  assert.ok(collections.includes('command: ansible-galaxy collection install -r requirements.yml --force'));
+  assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });
 
 test('uses a fresh, versioned Galaxy cache namespace in both jobs', () => {
@@ -71,7 +76,7 @@ test('uses a fresh, versioned Galaxy cache namespace in both jobs', () => {
   assert.equal(workflow.includes(legacyPrefix), false);
 });
 
-test('installs current Galaxy dependencies after a Molecule cache miss', () => {
+test('refreshes Molecule collections on every run and installs roles on a cache miss', () => {
   const collectionsStart = molecule.indexOf('- name: Install Ansible collections');
   const rolesStart = molecule.indexOf('- name: Install Ansible roles');
   const moleculeTestStart = molecule.indexOf('run: molecule test');
@@ -80,14 +85,14 @@ test('installs current Galaxy dependencies after a Molecule cache miss', () => {
   assert.ok(rolesStart > collectionsStart);
   assert.ok(moleculeTestStart > rolesStart);
 
-  for (const [start, end, command] of [
-    [collectionsStart, rolesStart, 'ansible-galaxy collection install'],
-    [rolesStart, moleculeTestStart, 'ansible-galaxy role install'],
-  ]) {
-    const step = molecule.slice(start, end);
-    for (const state of GALAXY_STATES) {
-      assert.equal(runsWhen(step, state), state.runs, JSON.stringify(state));
-    }
-    assert.ok(step.includes(`command: ${command} -r requirements.yml --force`));
+  const collections = molecule.slice(collectionsStart, rolesStart);
+  const roles = molecule.slice(rolesStart, moleculeTestStart);
+  for (const state of COLLECTION_STATES) {
+    assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
   }
+  for (const state of ROLE_STATES) {
+    assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
+  }
+  assert.ok(collections.includes('command: ansible-galaxy collection install -r requirements.yml --force'));
+  assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });
