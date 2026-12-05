@@ -12,7 +12,7 @@ Every pull request description follows the [pull request template](.github/PULL_
 
 | Workflow | Purpose | Inputs |
 | --- | --- | --- |
-| [`_queue-watchdog.yml`](.github/workflows/_queue-watchdog.yml) | Cancels the run if a job waits too long for a runner. | `queue_timeout_minutes`, `watch_max_minutes`, `runner`, `ref`. |
+| [`_queue-watchdog.yml`](.github/workflows/_queue-watchdog.yml) | Cancels a run whose job waits too long for a runner. | `queue_timeout_minutes`, `runner`. |
 | [`_flake-lock-fresh.yml`](.github/workflows/_flake-lock-fresh.yml) | Owned flake-input pins; optional GitHub input age. | `runner_label`, `max_age_days`. |
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
 | [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | One promotion PR at a time from `promote/<version>`, pinned at a release commit. | None. |

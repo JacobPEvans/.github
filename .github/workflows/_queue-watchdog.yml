@@ -22,7 +22,7 @@ on:
         type: number
         default: 10
       watch_max_minutes:
-        description: Minutes the watchdog polls before it stops watching.
+        description: Minutes the watchdog polls before it stops watching. Pull requests stop at 9.
         required: false
         type: number
         default: 55
@@ -43,7 +43,8 @@ jobs:
   watchdog:
     name: Queue Watchdog
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    # Pull requests stop the watchdog inside the 10-minute job limit; other events keep the caller's watch window.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 60 }}
     permissions:
       actions: write
       contents: read
@@ -61,7 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           QUEUE_TIMEOUT_MINUTES: ${{ inputs.queue_timeout_minutes }}
-          WATCH_MAX_MINUTES: ${{ inputs.watch_max_minutes }}
+          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 9 || inputs.watch_max_minutes }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-watchdog.sh
