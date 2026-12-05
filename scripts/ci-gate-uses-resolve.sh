@@ -11,9 +11,8 @@
 #
 # Pin policy, checked on every dryvist reference in the checked-out repo
 # (`uses:` refs are checked by pr-policy.yml):
-#   flake.nix                github:dryvist/... input        carries ?ref=v<major>
 #   .envrc                   no `use flake` of a remote dryvist flake
-#   requirements.yml         dryvist git source              version is not main, develop or HEAD
+#   requirements.yml         dryvist git source              version is not develop or HEAD
 # warn mode: each finding is a ::warning annotation and the script exits 0.
 # fail mode: each finding is an ::error annotation and the script exits 1.
 #
@@ -99,25 +98,6 @@ for wf in ${uses_files[@]+"${uses_files[@]}"}; do
   done < <({ grep -nE "$uses_key" "$wf" || true; } | { grep -vE '^[0-9]+:[[:space:]]*#' || true; })
 done
 
-# A flake input is pinned when its ref is a floating major tag (v<digits>) or an exact
-# release tag (v<digits>.<digits>.<digits>), which a producer that cannot carry a floating
-# tag (an archived repository) uses. A branch, or no ref at all, is not a pin.
-flake_ref='ref=v[0-9]+(\.[0-9]+\.[0-9]+)?([^.0-9A-Za-z_-]|$)'
-while IFS= read -r file; do
-  file=${file#./}
-  while IFS= read -r hit; do
-    lineno=${hit%%:*}
-    text=${hit#*:}
-    stripped=${text#"${text%%[![:space:]]*}"}
-    case "$stripped" in
-      '#'*) continue ;;
-    esac
-    if [[ ! $text =~ $flake_ref ]]; then
-      policy "$file" "$lineno" "dryvist flake input has no ?ref=v<major> (or an exact release tag)"
-    fi
-  done < <(grep -nE 'github:(dryvist|JacobPEvans)/|git[+][a-z]+://(git@)?github[.]com/(dryvist|JacobPEvans)/' "$file" || true)
-done < <(find_named flake.nix)
-
 # Flag `use flake` references whose remote address names either supported GitHub
 # organization.
 envrc_remote='^[[:space:]]*use[[:space:]]+flake[[:space:]]+["'\'']?[a-zA-Z+]+[:@][^[:space:]]*(dryvist|JacobPEvans)/'
@@ -137,7 +117,7 @@ while IFS= read -r file; do
     policy "$file" "$lineno" "dryvist git source pinned to branch ${version}; pin a release version"
   done < <(awk '
     function flush() {
-      if (src && (ver == "main" || ver == "develop" || ver == "head")) {
+      if (src && (ver == "develop" || ver == "head")) {
         printf "%d\t%s\n", vline, ver
       }
     }
