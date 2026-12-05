@@ -190,6 +190,21 @@ on:
         required: false
         default: ''
 
+      caller_jobs:
+        description: >-
+          JSON of the caller's own job results (`toJSON(needs)` in the job that
+          calls this workflow). Merge Gate fails unless each one succeeded or is
+          a skip listed in `caller_allowed_skips`.
+        type: string
+        required: false
+        default: ''
+
+      caller_allowed_skips:
+        description: Comma-separated caller job names that may be skipped.
+        type: string
+        required: false
+        default: ''
+
       nix_validate:
         description: Enable `Nix Validate` (gated on `nix` filter)
         type: boolean
@@ -1140,6 +1155,13 @@ jobs:
             watchdog,
             repo-tests, workflow-lint
           CI_GATE_ALLOWED_FAILURES: scope
+        run: node .gh-shared/scripts/ci-gate-aggregate.mts
+      - name: Aggregate caller results
+        if: ${{ inputs.caller_jobs != '' }}
+        env:
+          CI_GATE_JOBS: ${{ inputs.caller_jobs }}
+          CI_GATE_ALLOWED_SKIPS: ${{ inputs.caller_allowed_skips }}
+          CI_GATE_ALLOWED_FAILURES: ''
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       # Run after every sibling is terminal, when timestamps are final.
       - name: Job durations + queue-delay summary
