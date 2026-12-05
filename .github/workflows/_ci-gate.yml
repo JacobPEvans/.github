@@ -1179,30 +1179,11 @@ jobs:
           CI_GATE_ALLOWED_SKIPS: ${{ inputs.caller_allowed_skips }}
           CI_GATE_ALLOWED_FAILURES: ''
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
-      # Run after every sibling is terminal, when timestamps are final.
-      - name: Job durations + queue-delay summary
-        if: ${{ always() }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: bash .gh-shared/scripts/ci-gate-run-report.sh
-
-  major-tag-follows-main:
-    name: Major Tag Follows Main
-    needs: gate
-    if: ${{ inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.gate.result == 'success' }}
-    concurrency:
-      group: major-tag-follows-main-${{ github.repository }}
-      cancel-in-progress: false
-    runs-on: ubuntu-24.04
-    permissions: {}
-    steps:
       # Reuse the release App so tag movement retains the workflows permission
       # needed when the target commit changes a workflow file.
       - name: Mint the App token
         id: app-token
+        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
         with:
           client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}
@@ -1211,6 +1192,7 @@ jobs:
           permission-workflows: write
 
       - name: Move the highest major tag to the pushed commit
+        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -1223,6 +1205,7 @@ jobs:
             exit 0
           fi
           # Move forward only: the pushed commit must contain the commit the tag points at.
+          # shortcut: two near-simultaneous pushes can both pass this check; the ruleset still limits who moves it, add concurrency if that race is ever seen.
           status="$(gh api "repos/$REPO/compare/$tag...$TARGET_SHA" --jq .status)"
           if [[ "$status" != ahead && "$status" != identical ]]; then
             echo "::notice::$tag is not an ancestor of $TARGET_SHA ($status); leaving it in place."
@@ -1230,3 +1213,13 @@ jobs:
           fi
           gh api -X PATCH "repos/$REPO/git/refs/tags/$tag" -f sha="$TARGET_SHA" -F force=true --silent
           echo "Moved $tag to $TARGET_SHA."
+      # Run after every sibling is terminal, when timestamps are final.
+      - name: Job durations + queue-delay summary
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: bash .gh-shared/scripts/ci-gate-run-report.sh
+

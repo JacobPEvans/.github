@@ -8,7 +8,7 @@ const test = require('node:test');
 const WORKFLOWS = path.join(__dirname, '../.github/workflows');
 const gateWorkflow = fs.readFileSync(path.join(WORKFLOWS, '_ci-gate.yml'), 'utf8');
 const promotionWorkflow = fs.readFileSync(path.join(WORKFLOWS, 'promote-major-tag.yml'), 'utf8');
-const jobStart = gateWorkflow.indexOf('\n  major-tag-follows-main:\n');
+const jobStart = gateWorkflow.indexOf('\n  gate:\n');
 const job = jobStart === -1 ? '' : gateWorkflow.slice(jobStart + 1);
 
 const appTokenStep = [
@@ -34,22 +34,18 @@ test('the reusable input is an opt-in boolean described in the header', () => {
   );
 });
 
-test('major tag follows main only after the Merge Gate succeeds on a default-branch push', () => {
-  assert.notEqual(jobStart, -1, 'major-tag-follows-main job exists');
-  assert.match(
-    job,
-    /^  major-tag-follows-main:\n    name: Major Tag Follows Main\n    needs: gate\n    if: \$\{\{ inputs\.major_tag_follows_main && github\.event_name == 'push' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\) && needs\.gate\.result == 'success' \}\}$/m,
-  );
-  assert.match(job, /^    concurrency:\n      group: major-tag-follows-main-\$\{\{ github\.repository \}\}\n      cancel-in-progress: false$/m);
-
-  const gateJob = gateWorkflow.match(/^  gate:\n([\s\S]*?)(?=^  [a-z0-9_-]+:|\s*$)/m)?.[1] ?? '';
-  assert.doesNotMatch(gateJob, /major-tag-follows-main/);
+test('major tag steps run in the gate job only after it succeeds on a default-branch push', () => {
+  assert.notEqual(jobStart, -1, 'gate job exists');
+  assert.doesNotMatch(gateWorkflow, /^  major-tag-follows-main:/m);
+  const cond = "if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}";
+  assert.equal(job.split(cond).length - 1, 2, 'both steps carry the success and default-branch condition');
+  assert.ok(job.indexOf('- name: Aggregate results') < job.indexOf('- name: Mint the App token'));
 });
 
-test('the job copies the App authentication step and uses its token without a checkout', () => {
+test('the job copies the App authentication step and uses its token for the API calls', () => {
   assert.ok(promotionWorkflow.includes(appTokenStep), 'promotion workflow auth step is unchanged');
-  assert.ok(job.includes(appTokenStep), 'major-tag job reuses the exact auth step');
-  assert.doesNotMatch(job, /uses: actions\/checkout@/);
+  const withoutIf = job.replace(/(        id: app-token\n)        if: .*\n/, '$1');
+  assert.ok(withoutIf.includes(appTokenStep), 'gate job reuses the exact auth step');
   assert.match(job, /GH_TOKEN: \$\{\{ steps\.app-token\.outputs\.token \}\}/);
 });
 
