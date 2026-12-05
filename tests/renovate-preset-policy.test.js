@@ -417,3 +417,31 @@ test('Molecule scenario image annotations track the annotated tag and digest', (
   assert.equal(matchRegex.exec(unannotated), null);
   assert.equal(matchRegex.exec(portRegistry).groups.currentValue, '1.2.5');
 });
+
+test('major version tags are tracked in checkout refs, flake inputs and Markdown references', () => {
+  const managers = preset.customManagers.filter((m) => m.versioningTemplate === 'regex:^v(?<major>\\d+)$');
+  assert.equal(managers.length, 3);
+
+  const tracked = (file, text) => managers
+    .filter((m) => m.managerFilePatterns.some((p) => new RegExp(p.slice(1, -1)).test(file)))
+    .flatMap((m) => m.matchStrings.flatMap((s) => [...text.matchAll(new RegExp(s, 'g'))]))
+    .map((match) => `${match.groups.depName}@${match.groups.currentValue}`);
+  const repo = 'jpe-ai-agents/ai-llm-prompts';
+
+  assert.deepEqual(tracked('.github/actions/a/action.yml', `  repository: ${repo}\n  ref: v1\n`), [`${repo}@v1`]);
+  assert.deepEqual(tracked('flake.nix', `url = "github:${repo}?ref=v1";`), [`${repo}@v1`]);
+  assert.deepEqual(tracked('docs/a.md', `[a](https://github.com/${repo}/blob/v1/a.md) \`${repo}@v1/a\``),
+    [`${repo}@v1`, `${repo}@v1`]);
+
+  // Exact versions, branches and third-party references belong to other managers or to none.
+  assert.deepEqual(tracked('a.yml', `  repository: ${repo}\n  ref: v1.2.3\n`), []);
+  assert.deepEqual(tracked('flake.nix', 'url = "github:cachix/git-hooks.nix?ref=v1";'), []);
+  assert.deepEqual(tracked('a.md', `https://github.com/${repo}/blob/v1.2.3/a.md https://github.com/${repo}/blob/main/a.md`), []);
+  assert.deepEqual(tracked('a.md', 'https://github.com/actions/checkout/tree/v4/'), []);
+
+  const manualMajor = findRule(preset, (rule) => rule.matchFileNames?.includes('flake.nix')
+    && rule.automerge === false, 'manual flake input majors');
+  assert.deepEqual(manualMajor.matchUpdateTypes, ['major']);
+  findRule(preset, (rule) => rule.allowedVersions && rule.matchManagers?.includes('custom.regex')
+    && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow v2 hold for tracked tags');
+});
