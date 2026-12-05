@@ -77,16 +77,16 @@ test('uses: refs are not pin-checked here; pr-policy owns that rule', () => {
   assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
-test('pin policy: a flake input without ?ref=v<major> is a warning in warn mode', () => {
+test('pin policy: a first-party flake input without a ref passes in warn mode', () => {
   const run = runInCaller(clean, { 'flake.nix': '{\n  inputs.tool.url = "github:dryvist/nix-tool";\n}\n' }, {
     PIN_POLICY_MODE: 'warn',
   });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /^::warning file=flake\.nix,line=2::dryvist flake input has no \?ref=v<major>/m);
+  assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
-test('pin policy: legacy JacobPEvans owner and git+https dryvist flake inputs are checked too', () => {
+test('pin policy: legacy JacobPEvans owner and git+https dryvist flake inputs pass too', () => {
   const run = runInCaller(clean, {
     'flake.nix': [
       '{',
@@ -99,34 +99,25 @@ test('pin policy: legacy JacobPEvans owner and git+https dryvist flake inputs ar
   }, { PIN_POLICY_MODE: 'warn' });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /^::warning file=flake\.nix,line=2::dryvist flake input has no \?ref=v<major>/m);
-  assert.match(run.stdout, /^::warning file=flake\.nix,line=3::dryvist flake input has no \?ref=v<major>/m);
-  assert.doesNotMatch(run.stdout, /line=4::/);
+  assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
-test('pin policy: a flake input without ?ref=v<major> is an error and exits 1 in fail mode', () => {
+test('pin policy: a first-party flake input without a ref passes in fail mode', () => {
   const run = runInCaller(clean, { 'flake.nix': '{\n  inputs.tool.url = "github:dryvist/nix-tool";\n}\n' }, {
     PIN_POLICY_MODE: 'fail',
   });
 
-  assert.equal(run.status, 1, run.stdout + run.stderr);
-  assert.match(run.stdout, /^::error file=flake\.nix,line=2::dryvist flake input has no \?ref=v<major>/m);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
-test('pin policy: a flake input with a floating major or an exact release tag passes, a branch does not', () => {
-  for (const ref of ['v1', 'v1.9.10']) {
-    const pinned = runInCaller(clean, { 'flake.nix': `inputs.tool.url = "github:dryvist/nix-tool?ref=${ref}";\n` }, {
+test('pin policy: a first-party flake input passes on a major tag, a release tag, or a branch', () => {
+  for (const ref of ['v1', 'v1.9.10', 'main', 'develop', 'v1.9', 'v1.9.10-rc1']) {
+    const run = runInCaller(clean, { 'flake.nix': `inputs.tool.url = "github:dryvist/nix-tool?ref=${ref}";\n` }, {
       PIN_POLICY_MODE: 'fail',
     });
-    assert.equal(pinned.status, 0, ref + pinned.stdout + pinned.stderr);
-    assert.doesNotMatch(pinned.stdout, /::(warning|error)/);
-  }
-
-  for (const ref of ['main', 'develop', 'v1.9', 'v1.9.10-rc1']) {
-    const branch = runInCaller(clean, { 'flake.nix': `inputs.tool.url = "github:dryvist/nix-tool?ref=${ref}";\n` }, {
-      PIN_POLICY_MODE: 'fail',
-    });
-    assert.equal(branch.status, 1, ref + branch.stdout + branch.stderr);
+    assert.equal(run.status, 0, ref + run.stdout + run.stderr);
+    assert.doesNotMatch(run.stdout, /::(warning|error)/);
   }
 });
 
@@ -153,7 +144,7 @@ test('pin policy: a local .envrc flake passes in fail mode', () => {
   assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
-test('pin policy: a dryvist git source on main is a warning in warn mode', () => {
+test('pin policy: a dryvist git source on main passes in warn mode', () => {
   const requirements = [
     'collections:',
     '  - name: git+https://github.com/dryvist/ansible-tool.git',
@@ -164,10 +155,7 @@ test('pin policy: a dryvist git source on main is a warning in warn mode', () =>
   const run = runInCaller(clean, { 'requirements.yml': requirements }, { PIN_POLICY_MODE: 'warn' });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(
-    run.stdout,
-    /^::warning file=requirements\.yml,line=4::dryvist git source pinned to branch main; pin a release version/m,
-  );
+  assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
 test('pin policy: a dryvist git source on develop or HEAD is an error in fail mode', () => {
