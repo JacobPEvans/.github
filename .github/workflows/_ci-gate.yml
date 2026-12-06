@@ -616,6 +616,7 @@ jobs:
           set -euo pipefail
           markdown='markdown:
             - "**.md"
+            - "**.mdx"
             - ".markdownlint*"'
           case "$PROFILE" in
             "") block="" ;;
@@ -694,6 +695,7 @@ jobs:
             non-doc:
               - '**'
               - '!**.md'
+              - '!**.mdx'
               - '!docs/**'
               - '!LICENSE'
               - '!CHANGELOG.md'
