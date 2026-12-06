@@ -1052,10 +1052,9 @@ jobs:
     permissions:
       actions: write   # required to cancel this run on a queue timeout
       contents: read   # required for actions/checkout sparse-checkout
-    # Hardcoded ceilings — GHA expressions don't support arithmetic. Keep the
-    # existing PR lifetime below 4.5 minutes; larger values use a 60-minute
-    # job ceiling and stop watching at WATCH_MAX_MINUTES (55).
-    # Default timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 60 }}
+    # Hardcoded ceilings: GHA expressions have no arithmetic. A pull request
+    # timeout below 4.5 minutes runs under a 5-minute ceiling and stops watching
+    # at 4.5; a larger one runs under 60 and stops watching at WATCH_MAX_MINUTES (55).
     timeout-minutes: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 60 || github.event_name == 'pull_request' && 5 || 60 }}
     steps:
       - name: Sparse-checkout watchdog script from this repo
@@ -1070,10 +1069,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Pull requests default to 3 minutes; callers can raise the input up to 55.
-          # Default QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
           QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes || github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
           # Default PR watch window stays 4.5 minutes; longer inputs use 55 under a 60-minute ceiling.
-          # Default WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 4.5 || 55 }}
           WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 55 || github.event_name == 'pull_request' && 4.5 || 55 }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
