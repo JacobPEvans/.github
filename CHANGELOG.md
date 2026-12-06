@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.79.1](https://github.com/JacobPEvans/.github/compare/v1.79.0...v1.79.1) (2026-12-06)
+
+
+### CI
+
+* **ci-gate:** remove the queue watchdog and cancel-on-close workflows ([38aeb7d](https://github.com/JacobPEvans/.github/commit/38aeb7dbc541ecb39e2019d3c1612b181aca4346))
+* **ci-gate:** remove the queue watchdog and cancel-on-close workflows ([#355](https://github.com/JacobPEvans/.github/issues/355)) ([4bae78b](https://github.com/JacobPEvans/.github/commit/4bae78b63162bdd266198f9a37739225f0880119))
+
 ## [1.79.0](https://github.com/JacobPEvans/.github/compare/v1.78.0...v1.79.0) (2026-12-06)
 
 
