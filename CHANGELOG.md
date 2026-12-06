@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.79.0](https://github.com/JacobPEvans/.github/compare/v1.78.0...v1.79.0) (2026-12-06)
+
+
+### Features
+
+* **ci-gate:** hold release PRs five minutes after their last update ([932c580](https://github.com/JacobPEvans/.github/commit/932c5800432bc30a6840b780a41a5cdf0cae2a8e))
+* **ci-gate:** hold release PRs five minutes after their last update ([#353](https://github.com/JacobPEvans/.github/issues/353)) ([51e75f6](https://github.com/JacobPEvans/.github/commit/51e75f6d1553bc5585b2dc2838a361257793d2cf))
+
 ## [1.78.0](https://github.com/JacobPEvans/.github/compare/v1.77.1...v1.78.0) (2026-12-06)
 
 
