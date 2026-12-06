@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.82.1](https://github.com/JacobPEvans/.github/compare/v1.82.0...v1.82.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **nix:** honor the caller flake binary caches in Nix Validate and Build ([#364](https://github.com/JacobPEvans/.github/issues/364)) ([2860e1f](https://github.com/JacobPEvans/.github/commit/2860e1f885a5189c0b60c213cd679cb9cc7157af))
+* **nix:** honor the caller flake's binary caches in Nix Validate and Build ([03a5a76](https://github.com/JacobPEvans/.github/commit/03a5a767d4e34518c566713978048f948c129661))
+* **nix:** use the repo's fork-PR guard for accept-flake-config ([3feedff](https://github.com/JacobPEvans/.github/commit/3feedff0d515b009649b168c31e6e536b7c92745))
+
 ## [1.82.0](https://github.com/JacobPEvans/.github/compare/v1.81.0...v1.82.0) (2026-12-06)
 
 
