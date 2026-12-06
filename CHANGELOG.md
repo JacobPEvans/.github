@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.80.0](https://github.com/JacobPEvans/.github/compare/v1.79.1...v1.80.0) (2026-12-06)
+
+
+### Features
+
+* **nix-validate:** build only checks a PR changes ([56e4edc](https://github.com/JacobPEvans/.github/commit/56e4edc8d5754e1d49d12cf2ae0774c6e6120e5d))
+* **nix-validate:** build only checks a PR changes ([#357](https://github.com/JacobPEvans/.github/issues/357)) ([fceafc6](https://github.com/JacobPEvans/.github/commit/fceafc625e9d95d6ecf9b1ee5358119ef7611364))
+
 ## [1.79.1](https://github.com/JacobPEvans/.github/compare/v1.79.0...v1.79.1) (2026-12-06)
 
 
