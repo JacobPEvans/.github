@@ -57,8 +57,8 @@ function runScript(t, script, env = {}, options = {}) {
 }
 
 // A fake gh that applies the real jq to canned API responses, so the extracted
-// policy step runs its own --jq expressions (same approach as the watchdog
-// test). commits.json backs the PR commits endpoint, pr.json the PR endpoint.
+// policy step runs its own --jq expressions. commits.json backs the PR commits
+// endpoint, pr.json the PR endpoint.
 function stubGh(t, commits, pr) {
   const directory = mkdtempSync(join(tmpdir(), 'agent-patch-guard-gh-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
