@@ -83,6 +83,7 @@ test('pin policy: a first-party flake input without a ref passes in warn mode', 
   });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /^::warning file=flake\.nix/);
   assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
@@ -108,6 +109,7 @@ test('pin policy: a first-party flake input without a ref passes in fail mode', 
   });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
+  // Unpinned first-party inputs track head, so the checker must stay quiet.
   assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
@@ -117,6 +119,7 @@ test('pin policy: a first-party flake input passes on a major tag, a release tag
       PIN_POLICY_MODE: 'fail',
     });
     assert.equal(run.status, 0, ref + run.stdout + run.stderr);
+    assert.doesNotMatch(run.stdout, /^::(warning|error) file=flake\.nix/);
     assert.doesNotMatch(run.stdout, /::(warning|error)/);
   }
 });
@@ -155,6 +158,7 @@ test('pin policy: a dryvist git source on main passes in warn mode', () => {
   const run = runInCaller(clean, { 'requirements.yml': requirements }, { PIN_POLICY_MODE: 'warn' });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /^::warning file=requirements\.yml/);
   assert.doesNotMatch(run.stdout, /::(warning|error)/);
 });
 
