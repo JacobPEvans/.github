@@ -124,6 +124,11 @@ jobs:
       # determinate-nix-action@v3 is ONLY a Nix installer (replaced nix-installer-action@v21).
       # It does NOT include flake checking — that was a separate action (flake-checker-action).
       # Flake evaluation is handled by `nix flake check` below, not by the installer.
+      # accept-flake-config: the caller's flake.nix `nixConfig` is the one place
+      # it declares its binary caches (for example cache.numtide.com). Without
+      # this Nix ignores them ("ignoring untrusted flake configuration setting")
+      # and compiles those packages from source. Fork PRs stay off: flake config
+      # can set any nix.conf option for the trusted runner user.
       - name: Install Nix
         uses: DeterminateSystems/determinate-nix-action@16f94ba7aae399b9f9077c254b6719ec6de7e3e3 # v3
         with:
@@ -136,6 +141,7 @@ jobs:
             narinfo-cache-positive-ttl = 86400
             fallback = true
             log-lines = 1000
+            accept-flake-config = ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
       # RunsOn's s3-cache extra persists nothing by itself; it only moves the
       # cache backend of a later cache step to S3, once runs-on/action has run.
