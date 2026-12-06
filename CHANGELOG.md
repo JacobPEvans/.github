@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.78.0](https://github.com/JacobPEvans/.github/compare/v1.77.1...v1.78.0) (2026-12-06)
+
+
+### Features
+
+* **pr-automerge:** arm release-please PRs so releases merge when green ([290944e](https://github.com/JacobPEvans/.github/commit/290944eee1f3fac34f005cb54a051cb7309bf5db))
+* **pr-automerge:** arm release-please PRs so releases merge when green ([#352](https://github.com/JacobPEvans/.github/issues/352)) ([36ce2ab](https://github.com/JacobPEvans/.github/commit/36ce2ab206a9ad3920a26bb7887ded029b25d6f0))
+
+
+### Bug Fixes
+
+* **renovate:** hold npm and bun releases seven days ([eedf037](https://github.com/JacobPEvans/.github/commit/eedf03707b2ff9ed6f878923ae98b28ba43a0bc2))
+* **renovate:** hold npm and bun releases seven days ([#350](https://github.com/JacobPEvans/.github/issues/350)) ([40f3e0f](https://github.com/JacobPEvans/.github/commit/40f3e0fa467c57a2deb116e53e52349dd49c1004))
+
 ## [1.77.1](https://github.com/JacobPEvans/.github/compare/v1.77.0...v1.77.1) (2026-12-06)
 
 
