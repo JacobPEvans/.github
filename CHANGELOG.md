@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.77.0](https://github.com/JacobPEvans/.github/compare/v1.76.0...v1.77.0) (2026-12-06)
+
+
+### Features
+
+* **ci:** expose the queue watchdog as a reusable workflow ([#336](https://github.com/JacobPEvans/.github/issues/336)) ([3fd88a4](https://github.com/JacobPEvans/.github/commit/3fd88a4bda7bdb003cbcef014ae5bfe047d763d8))
+* track major version tags in checkout refs, flake inputs and Markdown ([87c33ed](https://github.com/JacobPEvans/.github/commit/87c33ed77d6d528267b1660dfbcedc0d01498e40))
+* track major version tags in the shared preset ([#335](https://github.com/JacobPEvans/.github/issues/335)) ([87c33ed](https://github.com/JacobPEvans/.github/commit/87c33ed77d6d528267b1660dfbcedc0d01498e40))
+
 ## [1.76.0](https://github.com/JacobPEvans/.github/compare/v1.75.0...v1.76.0) (2026-12-06)
 
 
