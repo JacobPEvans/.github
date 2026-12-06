@@ -62,6 +62,7 @@ jobs:
           - jpe-cribl
           - jpe-splunk
           - jpe-openbao-plugin-secrets
+          - jpe-nix
     steps:
       - name: List public repositories
         id: repos
