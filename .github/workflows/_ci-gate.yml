@@ -197,8 +197,9 @@ on:
       major_tag_follows_main:
         description: >-
           Move the highest existing vN tag forward after Merge Gate succeeds
-          on a push to the caller's default branch. The first major tag is
-          created manually.
+          on a push to the caller's default branch. When no vN tag exists,
+          create one at that commit: the major of the highest vN.x.y tag, or
+          v0.
         type: boolean
         required: false
         default: false
@@ -1177,9 +1178,15 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          tag="$(gh api "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' | awk '/^v[0-9]+$/' | sort -V | tail -n 1)"
+          tags="$(gh api "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')"
+          tag="$(awk '/^v[0-9]+$/' <<<"$tags" | sort -V | tail -n 1)"
           if [[ -z "$tag" ]]; then
-            echo "::notice::No floating major tag exists; a person must create the first major tag."
+            # The first floating major takes the major of the highest release tag, or v0.
+            release="$(awk '/^v[0-9]+[.][0-9]+[.][0-9]+$/' <<<"$tags" | sort -V | tail -n 1)"
+            tag="${release%%.*}"
+            tag="${tag:-v0}"
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$TARGET_SHA" --silent
+            echo "Created $tag at $TARGET_SHA."
             exit 0
           fi
           # Move forward only: the pushed commit must contain the commit the tag points at.
