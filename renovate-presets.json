@@ -385,6 +385,14 @@
       "pinDigests": false
     },
     {
+      "description": "Hold npm and bun releases seven days before proposing them, matching minimumReleaseAge in consumers' bunfig.toml so Renovate never proposes a release younger than bun will install.",
+      "matchManagers": [
+        "npm",
+        "bun"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
       "description": "Auto-merge trusted-org updates after green checks with no release-age hold.",
       "matchPackageNames": [
         "actions/**",
