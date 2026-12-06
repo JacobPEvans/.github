@@ -12,7 +12,6 @@ Every pull request description follows the [pull request template](.github/PULL_
 
 | Workflow | Purpose | Inputs |
 | --- | --- | --- |
-| [`_queue-watchdog.yml`](.github/workflows/_queue-watchdog.yml) | Cancels a run whose job waits too long for a runner. | `queue_timeout_minutes`, `runner`. |
 | [`_flake-lock-fresh.yml`](.github/workflows/_flake-lock-fresh.yml) | Owned flake-input pins; optional GitHub input age. | `runner_label`, `max_age_days`. |
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
 | [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | One promotion PR at a time from `promote/<version>`, pinned at a release commit. | None. |
@@ -103,7 +102,9 @@ add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`)
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 | Workflow Lint | off | once enabled; actionlint over the caller's workflows |
-| Queue Watchdog | always | cancels the run if a job waits on a runner too long |
+
+Stale pull request runs are cancelled natively, by per-PR `concurrency` with `cancel-in-progress: true`.
+The AI Merge Gate also runs on `closed`, so closing a PR cancels its review work.
 
 `Agent Patch Guard` keeps agent-authored PRs from making CI green by deleting tests, adding
 suppression directives, skip markers, Terraform `data "external"` blocks, or new scripts under

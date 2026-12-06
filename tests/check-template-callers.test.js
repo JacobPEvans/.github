@@ -71,7 +71,7 @@ test('a required gate input the caller omits fails, naming the template and inpu
 test('a caller that grants less than the gate needs fails, naming the scope', () => {
   const r = run({ callers: { 'python-template': caller({ grant: ['contents: read', 'pull-requests: read'] }) } });
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /python-template: job 'gate' grants actions: none; _ci-gate.yml needs write/);
+  assert.match(r.stdout, /python-template: job 'gate' grants actions: none; _ci-gate.yml needs read/);
 });
 
 test('a caller with no job that calls _ci-gate.yml fails', () => {

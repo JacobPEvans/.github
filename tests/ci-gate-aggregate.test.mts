@@ -31,11 +31,11 @@ test('cancelled jobs remain named failures', () => {
   assert.equal(run.stderr.trim(), 'Merge Gate failed: job "changes" returned cancelled.');
 });
 
-test('a cancelled watchdog remains a failure even though watchdog skips are allowed', () => {
-  const run = runAggregator({ watchdog: { result: 'cancelled' } }, 'watchdog');
+test('a cancelled job remains a failure even when its skip is allowed', () => {
+  const run = runAggregator({ 'nix-build': { result: 'cancelled' } }, 'nix-build');
 
   assert.equal(run.status, 1);
-  assert.equal(run.stderr.trim(), 'Merge Gate failed: job "watchdog" returned cancelled.');
+  assert.equal(run.stderr.trim(), 'Merge Gate failed: job "nix-build" returned cancelled.');
 });
 
 test('successes and explicitly allowed skips and failures pass', () => {

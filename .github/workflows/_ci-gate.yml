@@ -11,8 +11,6 @@
 #               it - see "Content-aware scope classifier" below
 #   changes  -> dorny/paths-filter on caller-supplied filters
 #   <check jobs> -> per-check reusable workflows, gated on (input toggle && filter)
-#   watchdog -> watches every sibling until it completes; cancels the run when
-#               any job waits for a runner longer than the event's queue timeout input
 #   gate     -> name MUST stay "Merge Gate" (matches branch protection rulesets);
 #               aggregates results with the shared result script
 #   major_tag_follows_main -> optional; after a successful gate on a push to the
@@ -43,14 +41,6 @@
 # 5 changed files; the label never overrides either size limit.
 # https://github.com/JacobPEvans/.github-ai/blob/main/.github/scope-rubric.md
 #
-# Why the watchdog exists:
-#
-# GitHub Actions only schedules a `needs:` dependent once every upstream job
-# reaches a *terminal* state (success/failure/cancelled/skipped). A job stuck
-# waiting for a runner (e.g. a self-hosted runner never picks it up) is NOT
-# terminal. If any job waits past the timeout, the watchdog cancels the run so an
-# incomplete check set cannot pass the required `Merge Gate`.
-#
 # Caller requirements (thin consumer shape):
 #
 #   jobs:
@@ -58,11 +48,8 @@
 #       permissions:
 #         contents: read
 #         pull-requests: read
-#         actions: write   # REQUIRED: the watchdog cancels queued jobs via the
-#                          # Actions API, and a called workflow can never exceed
-#                          # the caller's token grant — omitting this fails the
-#                          # entire run at workflow-graph validation
-#                          # (startup_failure, 0s, no jobs, UI-only error).
+#         actions: read   # REQUIRED: the Merge Gate's run report reads this run's jobs;
+#                         # a called workflow can never exceed the caller's grant
 #       uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1
 #
 # That is the whole caller for a markdown-only repo: `markdown_lint` and
@@ -142,7 +129,7 @@
 #   (!github.event.pull_request ||
 #    github.event.pull_request.head.repo.full_name == github.repository)
 #     && inputs.runner_label || 'ubuntu-24.04'
-# The orchestration jobs (`changes`, `watchdog`, `gate`) substitute
+# The orchestration jobs (`changes`, `gate`) substitute
 # `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
 # A fork PR must never execute fork-author-controlled code on a caller's
 # self-hosted RunsOn runners; same-repo PRs and non-PR events keep the
@@ -394,7 +381,7 @@ on:
           Also passed through to every child reusable workflow this gate calls
           (`Nix Validate`, `Markdown Lint`, `File Size`, `Python Security`),
           so a single input migrates the whole gate. The orchestration jobs
-          (`Detect Changes`, `Queue Watchdog`, `Merge Gate`) use
+          (`Detect Changes`, `Merge Gate`) use
           `orchestration_runner` instead.
           Defaults to ubuntu-24.04. Pass a RunsOn label
           (see runs-on.com/configuration/job-labels) to opt in.
@@ -405,7 +392,7 @@ on:
       orchestration_runner:
         description: >-
           GitHub Actions runner label for the orchestration jobs (`Detect
-          Changes`, `Queue Watchdog`, `Merge Gate`). Defaults to a
+          Changes`, `Merge Gate`). Defaults to a
           GitHub-hosted image, so an unavailable self-hosted pool cannot leave
           the gate queued. Subject to the same fork-PR guard as `runner_label`.
         type: string
@@ -476,21 +463,12 @@ on:
         default: ''
 
       queue_timeout_minutes:
-        description: >-
-          Minutes the watchdog waits before cancelling sibling jobs still in
-          `queued` state on non-pull-request events. Default 10. Cap your
-          slowest gate-path job at well below this value or it will be killed
-          before it starts.
+        description: 'Ignored. Kept so existing callers stay valid.'
         type: number
         default: 10
 
       pr_queue_timeout_minutes:
-        description: >-
-          Minutes the watchdog waits before cancelling sibling jobs still queued on
-          pull requests. Default 3. The watchdog watches pull requests for 4.5
-          minutes from its own start, and a job's wait counts from its creation,
-          so a value of 10 or more lets queued jobs wait for a runner without
-          being cancelled.
+        description: 'Ignored. Kept so existing callers stay valid.'
         type: number
         default: 3
 
@@ -1042,41 +1020,6 @@ jobs:
       config_file: ${{ inputs.osv_config_file }}
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
 
-  # ============================================================================
-  # WATCHDOG
-  # Cancels the run if queued sibling jobs remain after the configured queue timeout.
-  # This leaves the required gate non-green rather than accepting partial CI.
-  # ============================================================================
-  watchdog:
-    name: Queue Watchdog
-    needs: changes
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
-    permissions:
-      actions: write   # required to cancel this run on a queue timeout
-      contents: read   # required for actions/checkout sparse-checkout
-    # The watchdog has a 5-minute pull-request ceiling and watches pull requests
-    # for 4.5 minutes; other events use a 60-minute ceiling and 55-minute window.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 60 }}
-    steps:
-      - name: Sparse-checkout watchdog script from this repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: JacobPEvans/.github
-          ref: ${{ job.workflow_sha }}
-          path: .gh-shared
-          sparse-checkout: scripts/ci-gate-watchdog.sh
-          sparse-checkout-cone-mode: false
-      - name: Poll queue, then cancel the run if jobs remain queued
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pull requests use pr_queue_timeout_minutes, defaulting to 3; other events use queue_timeout_minutes.
-          QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes || github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
-          # The watchdog watches pull requests for 4.5 minutes and other events for 55 minutes.
-          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 4.5 || 55 }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: bash .gh-shared/scripts/ci-gate-watchdog.sh
-
   # The caller's own unit tests, run as one gate check so they can block a
   # merge. Set `test_command` to the exact command the repo runs locally. Not
   # filter-gated: when set, it runs on every event, like renovate-annotations.
@@ -1165,7 +1108,7 @@ jobs:
   # ============================================================================
   gate:
     name: Merge Gate
-    needs: [changes, scope, watchdog, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
+    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
@@ -1204,7 +1147,6 @@ jobs:
             nix-validate, nix-build, markdown-lint, file-size, token-limits,
             python-security, python-ci, ansible-ci, renovate-annotations,
             tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard,
-            watchdog,
             repo-tests, workflow-lint, release-settle
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
