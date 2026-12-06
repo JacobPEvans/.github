@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.76.0](https://github.com/JacobPEvans/.github/compare/v1.75.0...v1.76.0) (2026-12-06)
+
+
+### Features
+
+* **ci-gate:** treat MDX as docs and let callers raise the PR queue timeout ([#345](https://github.com/JacobPEvans/.github/issues/345)) ([26f7d44](https://github.com/JacobPEvans/.github/commit/26f7d4491e7e1798540ae16414ae9fa170648605))
+
+
+### Bug Fixes
+
+* **renovate:** run the self-hosted job for jpe-nix ([01d20e2](https://github.com/JacobPEvans/.github/commit/01d20e2b64d138cbdbf9a814c3b394e47a09c26e))
+* **renovate:** run the self-hosted job for jpe-nix ([#343](https://github.com/JacobPEvans/.github/issues/343)) ([1f89b65](https://github.com/JacobPEvans/.github/commit/1f89b65353cbbb3db531fafdbc2eeebe8d979ae2))
+
 ## [1.75.0](https://github.com/JacobPEvans/.github/compare/v1.74.0...v1.75.0) (2026-12-05)
 
 
