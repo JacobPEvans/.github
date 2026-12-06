@@ -27,8 +27,10 @@ on:
       focused_checks:
         description: >-
           On non-main runs, evaluate flake outputs without building them and
-          build only the current system's checks. Main runs keep the full
-          `nix flake check` suite.
+          build only the current system's checks. On pull requests it builds
+          only the checks whose derivation differs from the PR's base commit,
+          since an identical derivation was already validated there. Main
+          runs keep the full `nix flake check` suite.
         type: boolean
         required: false
         default: false
@@ -88,6 +90,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+
+      # The PR's base commit, so focused checks can skip every check whose
+      # derivation is unchanged. Nix ignores this untracked folder when it
+      # reads the checked-out flake.
+      - name: Checkout PR base
+        if: inputs.focused_checks && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .nix-validate-base
           persist-credentials: false
 
       # Free ~30GB on the ubuntu-24.04 runner so `nix flake check --all-systems`
@@ -164,6 +178,7 @@ jobs:
         env:
           ALL_SYSTEMS_FLAG: ${{ inputs.all_systems && '--all-systems' || '' }}
           FOCUSED_CHECKS_SHARD: ${{ inputs.focused_checks_shard }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           # Evaluate flake outputs but build only the current system's check derivations.
           # `checks` is an optional flake output; only a missing output or system
@@ -171,22 +186,32 @@ jobs:
           # shellcheck disable=SC2086 # Expands deliberately to zero or one flag.
           nix flake check --no-build $ALL_SYSTEMS_FLAG --print-build-logs --show-trace --keep-going
           system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+          # Each current-system check mapped to its derivation path. `checks` is
+          # an optional flake output, so a missing output or system yields {}.
+          # shellcheck disable=SC2016 # Nix, not shell, expands ${...} here.
+          check_drvs='builtins.mapAttrs (_: check: check.drvPath) (((builtins.getFlake (builtins.getEnv "FLAKE_DIR")).checks or {}).${builtins.currentSystem} or {})'
+          base_drvs='{}'
+          if [ -d .nix-validate-base ]; then
+            # A base that fails to evaluate compares as empty, so every check builds.
+            if ! base_drvs="$(FLAKE_DIR="$PWD/.nix-validate-base" nix eval --json --impure --expr "$check_drvs")"; then
+              echo "::warning::Base ${BASE_SHA} did not evaluate; building every check."
+              base_drvs='{}'
+            fi
+          fi
+          # A check whose derivation matches the base was already validated there.
+          # shellcheck disable=SC2016 # Nix, not shell, expands ${...} here.
           check_names="$(
-            nix eval --raw --impure --expr '
+            FLAKE_DIR="$PWD" BASE_DRVS="$base_drvs" nix eval --raw --impure --expr '
               let
-                flake = builtins.getFlake (toString ./.);
-                checks = flake.checks or {};
-                systemChecks =
-                  if builtins.hasAttr builtins.currentSystem checks then
-                    builtins.getAttr builtins.currentSystem checks
-                  else
-                    {};
+                head = '"$check_drvs"';
+                base = builtins.fromJSON (builtins.getEnv "BASE_DRVS");
               in
                 builtins.concatStringsSep "\n" (
-                  builtins.attrNames systemChecks
+                  builtins.filter (name: (base.${name} or null) != head.${name}) (builtins.attrNames head)
                 )
             '
           )"
+          echo "Building $(printf '%s\n' "$check_names" | awk 'NF { n++ } END { print n + 0 }') checks whose derivation differs from ${BASE_SHA:-no base}."
           if [ -n "$FOCUSED_CHECKS_SHARD" ]; then
             # Shard i of n builds the checks at 1-based positions p with p % n == i % n.
             # Every position falls in exactly one shard, so shards 1..n cover all checks once.
