@@ -169,6 +169,23 @@
   color: "F87171"
   description: "OpenHands failed - the agent stopped; its comment says why"
 
+# OpenHands pull request fixer. A person sets openhands:fix; the workflow removes it and sets one outcome label from the pull request's own state.
+- name: "openhands:fix"
+  color: "D946EF"
+  description: "OpenHands fix - ask the OpenHands agent to make this pull request mergeable"
+
+- name: "openhands:mergeable"
+  color: "4ADE80"
+  description: "OpenHands mergeable - after the last fix run the pull request had no conflict and no failing check"
+
+- name: "openhands:blocked"
+  color: "F87171"
+  description: "OpenHands blocked - the last fix run left a conflict or failing check; its comment says why"
+
+- name: "openhands:close-recommended"
+  color: "FBBF24"
+  description: "OpenHands close recommended - the fix run advises closing this pull request; its comment says why"
+
 - name: "model:qwen3.8-27b"
   color: "6366F1"
   description: "Model - Qwen3.8 27B, served locally, did agent work on this pull request"
