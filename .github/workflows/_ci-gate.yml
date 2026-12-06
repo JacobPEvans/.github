@@ -1135,13 +1135,37 @@ jobs:
       - name: Lint caller workflows with the pinned actionlint
         run: bash .gh-shared/scripts/ci-gate-workflow-lint.sh
 
+  # Release Settle: holds a release-please pull request's Merge Gate until the
+  # PR has gone five minutes without an update, so a burst of merges into the
+  # base branch ships as one release. release-please rebuilds its PR on every
+  # releasable push, each rebuild starts a new run, and the caller's PR-scoped
+  # concurrency cancels the older run while it still waits. The wait comes from
+  # the `release-settle` environment's wait timer, which tofu-github sets on
+  # every gate repo; where the environment has no timer, the job passes at
+  # once. Waiting holds no runner. For an instant release, a repo admin presses
+  # "Start all waiting jobs" on the PR's CI Gate run. Every other pull request
+  # skips this job.
+  release-settle:
+    name: Release Settle
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
+      && startsWith(github.event.pull_request.head.ref, 'release-please--') }}
+    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
+    timeout-minutes: 2
+    environment: release-settle
+    permissions: {}
+    steps:
+      - name: Settled
+        run: echo "No release PR update for the release-settle wait; the Merge Gate may pass."
+
   # ============================================================================
   # MERGE GATE — the only check that branch protection requires.
   # `name:` MUST stay "Merge Gate" (matches existing required_status_checks).
   # ============================================================================
   gate:
     name: Merge Gate
-    needs: [changes, scope, watchdog, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint]
+    needs: [changes, scope, watchdog, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
@@ -1181,7 +1205,7 @@ jobs:
             python-security, python-ci, ansible-ci, renovate-annotations,
             tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard,
             watchdog,
-            repo-tests, workflow-lint
+            repo-tests, workflow-lint, release-settle
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       - name: Aggregate caller results

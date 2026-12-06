@@ -77,3 +77,16 @@ test('flake lock freshness is optional and included in the merge gate', () => {
   assert.match(gate, /^    needs: \[.*\bflake-lock-fresh\b.*\]$/m);
   assert.match(gate, /^          CI_GATE_ALLOWED_SKIPS: >-\n(?:^            .*\n)*?^            .*flake-lock-fresh/m);
 });
+
+test('release-please pull requests wait in release-settle before the merge gate can pass', () => {
+  const gate = readWorkflow('_ci-gate.yml');
+  const settle = gate.match(/^  release-settle:\n((?:    .*\n|      .*\n|        .*\n)+)/m);
+  assert.ok(settle, 'release-settle job exists');
+  const body = settle[1];
+  assert.match(body, /^    name: Release Settle$/m);
+  assert.match(body, /^    environment: release-settle$/m);
+  assert.match(body, /github\.event\.pull_request\.user\.login == 'jacobpevans-release-please\[bot\]'/);
+  assert.match(body, /startsWith\(github\.event\.pull_request\.head\.ref, 'release-please--'\)/);
+  assert.match(gate, /^    needs: \[.*\brelease-settle\b.*\]$/m);
+  assert.match(gate, /^          CI_GATE_ALLOWED_SKIPS: >-\n(?:^            .*\n)*?^            .*release-settle/m);
+});

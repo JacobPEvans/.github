@@ -13,10 +13,12 @@
 # runners siblings finish in minutes, so it still exits as soon as the last one
 # completes. `waiting` (environment approval) is not a runner queue and is never
 # cancelled, but it keeps the watchdog polling until the job's timeout-minutes
-# ceiling. "Queue Watchdog" (this job) and "Merge Gate" (awaiting this job) are
-# exempt; their state here is intentional. Inside a called workflow GitHub
-# prefixes job names ("nix / Merge Gate"), so the exemption matches the last
-# " / " segment, which also exempts sibling watchdogs from other gate calls.
+# ceiling. "Queue Watchdog" (this job), "Merge Gate" (awaiting this job) and
+# "Release Settle" (queued only once its environment wait timer, longer than this
+# watch, has passed) are exempt; their state here is intentional. Inside a
+# called workflow GitHub prefixes job names ("nix / Merge Gate"), so the
+# exemption matches the last " / " segment, which also exempts sibling watchdogs
+# from other gate calls.
 #
 # Required env:
 #   GH_TOKEN              — GitHub token with actions:write on the run
@@ -40,7 +42,7 @@ set -euo pipefail
 sibling_jobs() {
   gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
     --jq '.jobs[]
-      | select(.name | test("(^| / )(Queue Watchdog|Merge Gate)$") | not)
+      | select(.name | test("(^| / )(Queue Watchdog|Merge Gate|Release Settle)$") | not)
       | "\(.id)\t\(.status)\t\(now - (.created_at | fromdateiso8601) | floor)\t\(.name)"'
 }
 

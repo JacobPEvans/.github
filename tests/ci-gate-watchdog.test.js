@@ -139,6 +139,16 @@ test('the exempt Queue Watchdog and Merge Gate jobs are ignored', (t) => {
   assert.equal(cancelled, '');
 });
 
+test('a Release Settle job queued after its environment wait is never cancelled', (t) => {
+  const { run, cancelled } = runWatchdog(t, [
+    [job(8, 'gate / Release Settle', 'queued', 360), job(9, 'Release Settle', 'waiting', 360)],
+  ]);
+
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /All sibling jobs completed/);
+  assert.equal(cancelled, '');
+});
+
 test('exempt names match after a called-workflow prefix, and only as the whole last segment', (t) => {
   const { run, cancelled } = runWatchdog(t, [
     [
