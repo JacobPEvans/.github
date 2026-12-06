@@ -486,9 +486,11 @@ on:
 
       pr_queue_timeout_minutes:
         description: >-
-          Minutes the watchdog waits before cancelling sibling jobs still in
-          `queued` state on pull requests. Default 3. Use a positive value at
-          or below 55, the watchdog's maximum lifetime.
+          Minutes the watchdog waits before cancelling sibling jobs still queued on
+          pull requests. Default 3. The watchdog watches pull requests for 4.5
+          minutes from its own start, and a job's wait counts from its creation,
+          so a value of 10 or more lets queued jobs wait for a runner without
+          being cancelled.
         type: number
         default: 3
 
@@ -1052,10 +1054,9 @@ jobs:
     permissions:
       actions: write   # required to cancel this run on a queue timeout
       contents: read   # required for actions/checkout sparse-checkout
-    # Hardcoded ceilings: GHA expressions have no arithmetic. A pull request
-    # timeout below 4.5 minutes runs under a 5-minute ceiling and stops watching
-    # at 4.5; a larger one runs under 60 and stops watching at WATCH_MAX_MINUTES (55).
-    timeout-minutes: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 60 || github.event_name == 'pull_request' && 5 || 60 }}
+    # The watchdog has a 5-minute pull-request ceiling and watches pull requests
+    # for 4.5 minutes; other events use a 60-minute ceiling and 55-minute window.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 60 }}
     steps:
       - name: Sparse-checkout watchdog script from this repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1068,10 +1069,10 @@ jobs:
       - name: Poll queue, then cancel the run if jobs remain queued
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pull requests default to 3 minutes; callers can raise the input up to 55.
+          # Pull requests use pr_queue_timeout_minutes, defaulting to 3; other events use queue_timeout_minutes.
           QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes || github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
-          # Default PR watch window stays 4.5 minutes; longer inputs use 55 under a 60-minute ceiling.
-          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 55 || github.event_name == 'pull_request' && 4.5 || 55 }}
+          # The watchdog watches pull requests for 4.5 minutes and other events for 55 minutes.
+          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 4.5 || 55 }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-watchdog.sh

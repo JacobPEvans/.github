@@ -12,8 +12,8 @@ function watchdogSettings(eventName, prQueueTimeoutMinutes, queueTimeoutMinutes)
   const isPullRequest = eventName === 'pull_request';
   return {
     queueTimeoutMinutes: (isPullRequest && prQueueTimeoutMinutes) || (isPullRequest && 3) || queueTimeoutMinutes,
-    watchMaxMinutes: (isPullRequest && prQueueTimeoutMinutes >= 4.5 && 55) || (isPullRequest && 4.5) || 55,
-    jobTimeoutMinutes: (isPullRequest && prQueueTimeoutMinutes >= 4.5 && 60) || (isPullRequest && 5) || 60,
+    watchMaxMinutes: (isPullRequest && 4.5) || 55,
+    jobTimeoutMinutes: (isPullRequest && 5) || 60,
   };
 }
 
@@ -166,11 +166,14 @@ test('all siblings completed exits 0 without cancelling', (t) => {
 test('the watchdog stops watching inside its own pull_request timeout', () => {
   const workflow = readFileSync(path.join(__dirname, '../.github/workflows/_ci-gate.yml'), 'utf8');
   const job = workflow.slice(workflow.indexOf('\n  watchdog:'), workflow.indexOf('\n  repo-tests:'));
-  assert.ok(job.includes("timeout-minutes: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 60 || github.event_name == 'pull_request' && 5 || 60 }}"));
-  assert.ok(job.includes("WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 55 || github.event_name == 'pull_request' && 4.5 || 55 }}"));
+  assert.ok(job.includes("timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 60 }}"));
+  assert.ok(job.includes("WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 4.5 || 55 }}"));
 
   const input = workflow.slice(workflow.indexOf('\n      pr_queue_timeout_minutes:'), workflow.indexOf('\n\n    # Export'));
   assert.match(input, /^\n      pr_queue_timeout_minutes:\n[\s\S]*?^        default: 3$/m);
+  const window = Number(job.match(/WATCH_MAX_MINUTES: \$\{\{ github\.event_name == 'pull_request' && (\d+(?:\.\d+)?) \|\| 55 \}\}/)[1]);
+  const ceiling = Number(job.match(/timeout-minutes: \$\{\{ github\.event_name == 'pull_request' && (\d+) \|\| 60 \}\}/)[1]);
+  assert.ok(window < ceiling, `watch window ${window} must be below the ${ceiling}-minute PR ceiling`);
   assert.deepEqual(watchdogSettings('pull_request', 3, 10), {
     queueTimeoutMinutes: 3,
     watchMaxMinutes: 4.5,
@@ -178,13 +181,13 @@ test('the watchdog stops watching inside its own pull_request timeout', () => {
   });
   assert.deepEqual(watchdogSettings('pull_request', 10, 10), {
     queueTimeoutMinutes: 10,
-    watchMaxMinutes: 55,
-    jobTimeoutMinutes: 60,
+    watchMaxMinutes: 4.5,
+    jobTimeoutMinutes: 5,
   });
   assert.deepEqual(watchdogSettings('pull_request', 4.5, 10), {
     queueTimeoutMinutes: 4.5,
-    watchMaxMinutes: 55,
-    jobTimeoutMinutes: 60,
+    watchMaxMinutes: 4.5,
+    jobTimeoutMinutes: 5,
   });
 });
 
