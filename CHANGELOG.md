@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.81.0](https://github.com/JacobPEvans/.github/compare/v1.80.0...v1.81.0) (2026-12-06)
+
+
+### Features
+
+* **labels:** add OpenHands pull request fixer labels ([#359](https://github.com/JacobPEvans/.github/issues/359)) ([ff791f1](https://github.com/JacobPEvans/.github/commit/ff791f1f8afca1c42a30a8873b9b4c6f52229f58))
+
 ## [1.80.0](https://github.com/JacobPEvans/.github/compare/v1.79.1...v1.80.0) (2026-12-06)
 
 
