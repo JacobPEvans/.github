@@ -71,7 +71,7 @@ jobs:
             stalled-download-timeout = 10
             narinfo-cache-positive-ttl = 86400
             fallback = true
-            accept-flake-config = ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+            accept-flake-config = ${{ !github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository }}
 
       # Restore-only on PRs; saves on pushes to the default branch. Branch-agnostic
       # via `github.event_name != 'pull_request'` because this shared workflow is
