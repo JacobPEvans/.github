@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.82.0](https://github.com/JacobPEvans/.github/compare/v1.81.0...v1.82.0) (2026-12-06)
+
+
+### Features
+
+* **ci-gate:** create the first major tag when an opted-in repo has none ([#361](https://github.com/JacobPEvans/.github/issues/361)) ([d988ac6](https://github.com/JacobPEvans/.github/commit/d988ac68a9b120664045574d026403daa396c8d9))
+
 ## [1.81.0](https://github.com/JacobPEvans/.github/compare/v1.80.0...v1.81.0) (2026-12-06)
 
 
