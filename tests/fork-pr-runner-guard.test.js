@@ -39,3 +39,11 @@ test('_ci-gate.yml: light checks take light_runner_label, falling back to runner
   assert.equal(heavy.length, 4);
   for (const block of heavy) assert.ok(!block.includes('light_runner_label'));
 });
+
+for (const file of ['.github/workflows/_nix-validate.yml', '.github/workflows/_nix-build.yml']) {
+  test(`${file}: flake nixConfig is trusted only outside fork pull requests`, () => {
+    const lines = readFileSync(file, 'utf8').split('\n').filter((line) => line.includes('accept-flake-config ='));
+    assert.equal(lines.length, 1);
+    assert.ok(lines[0].includes(`\${{ ${GUARD} }}`), `unguarded accept-flake-config: ${lines[0].trim()}`);
+  });
+}
