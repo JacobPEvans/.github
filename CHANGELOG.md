@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.77.1](https://github.com/JacobPEvans/.github/compare/v1.77.0...v1.77.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **zizmor:** allow tag refs for the remaining first-party owners ([fcb3812](https://github.com/JacobPEvans/.github/commit/fcb3812bf23ba7d1b7ff4535aa1f26abf80556a1))
+* **zizmor:** allow tag refs for the remaining first-party owners ([#348](https://github.com/JacobPEvans/.github/issues/348)) ([cd5edde](https://github.com/JacobPEvans/.github/commit/cd5edde2461632c6dea552c3b3a61b0b1c3185a6))
+
 ## [1.77.0](https://github.com/JacobPEvans/.github/compare/v1.76.0...v1.77.0) (2026-12-06)
 
 
