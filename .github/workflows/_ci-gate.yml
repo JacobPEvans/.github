@@ -488,8 +488,9 @@ on:
         description: >-
           Minutes the watchdog waits before cancelling sibling jobs still queued on
           pull requests. Default 3. The watchdog watches pull requests for 4.5
-          minutes, so a value of 4.5 or more lets queued jobs wait for a runner
-          without being cancelled.
+          minutes from its own start, and a job's wait counts from its creation,
+          so a value of 10 or more lets queued jobs wait for a runner without
+          being cancelled.
         type: number
         default: 3
 
