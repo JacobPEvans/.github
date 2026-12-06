@@ -12,7 +12,7 @@
 #   changes  -> dorny/paths-filter on caller-supplied filters
 #   <check jobs> -> per-check reusable workflows, gated on (input toggle && filter)
 #   watchdog -> watches every sibling until it completes; cancels the run when
-#               any job waits for a runner longer than queue_timeout_minutes
+#               any job waits for a runner longer than the event's queue timeout input
 #   gate     -> name MUST stay "Merge Gate" (matches branch protection rulesets);
 #               aggregates results with the shared result script
 #   major_tag_follows_main -> optional; after a successful gate on a push to the
@@ -478,10 +478,19 @@ on:
       queue_timeout_minutes:
         description: >-
           Minutes the watchdog waits before cancelling sibling jobs still in
-          `queued` state. Default 10. Cap your slowest gate-path job at well
-          below this value or it will be killed before it starts.
+          `queued` state on non-pull-request events. Default 10. Cap your
+          slowest gate-path job at well below this value or it will be killed
+          before it starts.
         type: number
         default: 10
+
+      pr_queue_timeout_minutes:
+        description: >-
+          Minutes the watchdog waits before cancelling sibling jobs still in
+          `queued` state on pull requests. Default 3. Use a positive value at
+          or below 55, the watchdog's maximum lifetime.
+        type: number
+        default: 3
 
     # Export the change detection this workflow already performs. Without
     # these, a caller that needs to gate a job of its own has no way to reach
@@ -616,6 +625,7 @@ jobs:
           set -euo pipefail
           markdown='markdown:
             - "**.md"
+            - "**.mdx"
             - ".markdownlint*"'
           case "$PROFILE" in
             "") block="" ;;
@@ -694,6 +704,7 @@ jobs:
             non-doc:
               - '**'
               - '!**.md'
+              - '!**.mdx'
               - '!docs/**'
               - '!LICENSE'
               - '!CHANGELOG.md'
@@ -1031,7 +1042,7 @@ jobs:
 
   # ============================================================================
   # WATCHDOG
-  # Cancels the run if queued sibling jobs remain after queue_timeout_minutes.
+  # Cancels the run if queued sibling jobs remain after the configured queue timeout.
   # This leaves the required gate non-green rather than accepting partial CI.
   # ============================================================================
   watchdog:
@@ -1041,10 +1052,10 @@ jobs:
     permissions:
       actions: write   # required to cancel this run on a queue timeout
       contents: read   # required for actions/checkout sparse-checkout
-    # Hardcoded ceiling — GHA expressions don't support arithmetic so this
-    # can't be derived from `queue_timeout_minutes`. The watchdog lives as long
-    # as the run and stops itself at WATCH_MAX_MINUTES (55), inside this ceiling.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 60 }}
+    # Hardcoded ceilings: GHA expressions have no arithmetic. A pull request
+    # timeout below 4.5 minutes runs under a 5-minute ceiling and stops watching
+    # at 4.5; a larger one runs under 60 and stops watching at WATCH_MAX_MINUTES (55).
+    timeout-minutes: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 60 || github.event_name == 'pull_request' && 5 || 60 }}
     steps:
       - name: Sparse-checkout watchdog script from this repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1057,10 +1068,10 @@ jobs:
       - name: Poll queue, then cancel the run if jobs remain queued
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pull requests cancel a queued job after 3 minutes; other events keep the input.
-          QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
-          # Stop watching inside this job's PR ceiling (5) so its timeout never cancels the run.
-          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && 4.5 || 55 }}
+          # Pull requests default to 3 minutes; callers can raise the input up to 55.
+          QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes || github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}
+          # Default PR watch window stays 4.5 minutes; longer inputs use 55 under a 60-minute ceiling.
+          WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 55 || github.event_name == 'pull_request' && 4.5 || 55 }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-watchdog.sh

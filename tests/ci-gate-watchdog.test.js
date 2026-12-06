@@ -8,6 +8,15 @@ const { test } = require('node:test');
 const script = path.join(__dirname, '../scripts/ci-gate-watchdog.sh');
 const cancelCall = 'api -X POST repos/example/repo/actions/runs/123/cancel\n';
 
+function watchdogSettings(eventName, prQueueTimeoutMinutes, queueTimeoutMinutes) {
+  const isPullRequest = eventName === 'pull_request';
+  return {
+    queueTimeoutMinutes: (isPullRequest && prQueueTimeoutMinutes) || (isPullRequest && 3) || queueTimeoutMinutes,
+    watchMaxMinutes: (isPullRequest && prQueueTimeoutMinutes >= 4.5 && 55) || (isPullRequest && 4.5) || 55,
+    jobTimeoutMinutes: (isPullRequest && prQueueTimeoutMinutes >= 4.5 && 60) || (isPullRequest && 5) || 60,
+  };
+}
+
 // created_at as the Actions API formats it: UTC, whole seconds.
 const createdAgo = (seconds) => new Date(Date.now() - seconds * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const job = (id, name, status, ageSeconds = 0) => ({ id, name, status, created_at: createdAgo(ageSeconds) });
@@ -157,17 +166,37 @@ test('all siblings completed exits 0 without cancelling', (t) => {
 test('the watchdog stops watching inside its own pull_request timeout', () => {
   const workflow = readFileSync(path.join(__dirname, '../.github/workflows/_ci-gate.yml'), 'utf8');
   const job = workflow.slice(workflow.indexOf('\n  watchdog:'), workflow.indexOf('\n  repo-tests:'));
-  assert.match(job, /timeout-minutes: \$\{\{ github\.event_name == 'pull_request' && 5 \|\| 60 \}\}/);
-  assert.match(job, /WATCH_MAX_MINUTES: \$\{\{ github\.event_name == 'pull_request' && 4\.5 \|\| 55 \}\}/);
-  // The PR watch window must end before the 5-minute PR job ceiling.
-  const window = Number(job.match(/'pull_request' && (\d+(?:\.\d+)?) \|\| 55/)[1]);
-  assert.ok(window < 5, `watch window ${window} must be below the 5-minute ceiling`);
+  assert.ok(job.includes("timeout-minutes: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 60 || github.event_name == 'pull_request' && 5 || 60 }}"));
+  assert.ok(job.includes("WATCH_MAX_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes >= 4.5 && 55 || github.event_name == 'pull_request' && 4.5 || 55 }}"));
+
+  const input = workflow.slice(workflow.indexOf('\n      pr_queue_timeout_minutes:'), workflow.indexOf('\n\n    # Export'));
+  assert.match(input, /^\n      pr_queue_timeout_minutes:\n[\s\S]*?^        default: 3$/m);
+  assert.deepEqual(watchdogSettings('pull_request', 3, 10), {
+    queueTimeoutMinutes: 3,
+    watchMaxMinutes: 4.5,
+    jobTimeoutMinutes: 5,
+  });
+  assert.deepEqual(watchdogSettings('pull_request', 10, 10), {
+    queueTimeoutMinutes: 10,
+    watchMaxMinutes: 55,
+    jobTimeoutMinutes: 60,
+  });
+  assert.deepEqual(watchdogSettings('pull_request', 4.5, 10), {
+    queueTimeoutMinutes: 4.5,
+    watchMaxMinutes: 55,
+    jobTimeoutMinutes: 60,
+  });
 });
 
-test('the watchdog cancels a queued pull_request run after 3 minutes', () => {
+test('the watchdog uses the non-pull_request queue timeout and lifetime', () => {
   const workflow = readFileSync(path.join(__dirname, '../.github/workflows/_ci-gate.yml'), 'utf8');
   const job = workflow.slice(workflow.indexOf('\n  watchdog:'), workflow.indexOf('\n  repo-tests:'));
-  assert.match(job, /QUEUE_TIMEOUT_MINUTES: \$\{\{ github\.event_name == 'pull_request' && 3 \|\| inputs\.queue_timeout_minutes \}\}/);
+  assert.ok(job.includes("QUEUE_TIMEOUT_MINUTES: ${{ github.event_name == 'pull_request' && inputs.pr_queue_timeout_minutes || github.event_name == 'pull_request' && 3 || inputs.queue_timeout_minutes }}"));
+  assert.deepEqual(watchdogSettings('push', 3, 10), {
+    queueTimeoutMinutes: 10,
+    watchMaxMinutes: 55,
+    jobTimeoutMinutes: 60,
+  });
 });
 
 test('the watchdog polls the queue every 10 seconds', () => {
