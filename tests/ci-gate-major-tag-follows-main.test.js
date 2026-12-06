@@ -51,8 +51,15 @@ test('the job copies the App authentication step and uses its token for the API 
 
 test('the highest exact vN tag moves only when it is an ancestor of the pushed commit', () => {
   assert.match(job, /awk '\/\^v\[0-9\]\+\$\/'/);
-  assert.match(job, /::notice::[^\n]*person[^\n]*first major tag/);
   assert.match(job, /compare\/\$tag\.\.\.\$TARGET_SHA/);
   assert.match(job, /"\$status" != ahead && "\$status" != identical/);
   assert.match(job, /gh api -X PATCH "repos\/\$REPO\/git\/refs\/tags\/\$tag" -f sha="\$TARGET_SHA"/);
+});
+
+test('a missing major tag is created at the pushed commit from the highest release major, else v0', () => {
+  assert.match(job, /awk '\/\^v\[0-9\]\+\[\.\]\[0-9\]\+\[\.\]\[0-9\]\+\$\/'/);
+  assert.ok(job.includes('tag="${release%%.*}"'));
+  assert.ok(job.includes('tag="${tag:-v0}"'));
+  assert.ok(job.includes('gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$TARGET_SHA"'));
+  assert.doesNotMatch(job, /a person must create the first major tag/);
 });
