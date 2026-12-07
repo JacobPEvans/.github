@@ -233,6 +233,10 @@
   color: "A3E635"
   description: "Human review required before merge to main - AI must not merge without explicit instruction"
 
+- name: "needs:lead"
+  color: "FBBF24"
+  description: "Needs lead - an agent workflow stopped and a lead session must decide before it continues"
+
 # -----------------------------------------------------------------------------
 # TRIAGE LABELS - Administrative
 # -----------------------------------------------------------------------------

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.84.0](https://github.com/JacobPEvans/.github/compare/v1.83.0...v1.84.0) (2026-12-07)
+
+
+### Features
+
+* **labels:** add needs:lead for workflows that stop for a lead decision ([#370](https://github.com/JacobPEvans/.github/issues/370)) ([fb87390](https://github.com/JacobPEvans/.github/commit/fb8739068da6405e96bfdacdd59f67e004665063))
+
 ## [1.83.0](https://github.com/JacobPEvans/.github/compare/v1.82.2...v1.83.0) (2026-12-07)
 
 
