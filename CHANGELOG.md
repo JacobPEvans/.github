@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.84.1](https://github.com/JacobPEvans/.github/compare/v1.84.0...v1.84.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ansible-ci:** give each collection install attempt 5 minutes ([#374](https://github.com/JacobPEvans/.github/issues/374)) ([308e052](https://github.com/JacobPEvans/.github/commit/308e052c27a09e9f38d21f6c19a24f270332657c))
+
 ## [1.84.0](https://github.com/JacobPEvans/.github/compare/v1.83.0...v1.84.0) (2026-12-07)
 
 
