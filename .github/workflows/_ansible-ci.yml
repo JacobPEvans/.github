@@ -220,11 +220,13 @@ jobs:
         if: ${{ hashFiles(inputs.molecule_requirements) != '' }}
         with:
           python-version: ${{ inputs.python_version }}
+      # A cache saved from a pull request can be read only by that pull request, so only default-branch pushes save.
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         if: ${{ hashFiles(inputs.molecule_requirements) != '' }}
         with:
           version: latest
           enable-cache: true
+          save-cache: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           cache-dependency-glob: ${{ inputs.molecule_requirements }}
       - name: Install Ansible from the molecule requirements
         if: ${{ hashFiles(inputs.molecule_requirements) != '' }}
@@ -337,6 +339,7 @@ jobs:
         with:
           version: latest
           enable-cache: true
+          save-cache: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           cache-dependency-glob: ${{ inputs.molecule_requirements }}
       - name: Install molecule + dependencies
         env:

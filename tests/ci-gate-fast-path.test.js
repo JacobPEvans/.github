@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+
+function parseWorkflow(text) {
+  return JSON.parse(execFileSync(
+    'python3',
+    ['-c', 'import json, sys, yaml; print(json.dumps(yaml.load(sys.stdin, Loader=yaml.BaseLoader)))'],
+    { input: text, encoding: 'utf8' },
+  ));
+}
 
 const workflowText = readFileSync(
   new URL('../.github/workflows/_ci-gate.yml', import.meta.url),
   'utf8',
 );
 
-const workflow = JSON.parse(execFileSync(
-  'python3',
-  ['-c', 'import json, sys, yaml; print(json.dumps(yaml.load(sys.stdin, Loader=yaml.BaseLoader)))'],
-  { input: workflowText, encoding: 'utf8' },
-));
+const workflow = parseWorkflow(workflowText);
 
 const tier = workflow.jobs.changes.steps.find((step) => step.id === 'tier');
 const fastPathFunction = tier.run.match(/fast_path_decision\(\) \{[\s\S]*?\n\}/)?.[0];
@@ -69,4 +73,33 @@ test('fast_path requires the label, fewer than 15 lines, and fewer than 5 files'
   assert.equal(decide({ label: 'true', additions: 7, deletions: 7, files: 5 }), 'false');
   assert.equal(decide({ label: 'false', additions: 7, deletions: 7, files: 4 }), 'false');
   assert.equal(decide({ event: 'push', label: 'true', additions: 7, deletions: 7, files: 4 }), 'false');
+});
+
+test('setup-uv caches save only on default-branch pushes', () => {
+  const saveCacheExpression = "${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}";
+  const workflowsDirectory = new URL('../.github/workflows/', import.meta.url);
+  const workflowFiles = readdirSync(workflowsDirectory).filter((filename) => filename.endsWith('.yml'));
+  const cachedUvSteps = workflowFiles.flatMap((filename) => {
+    const parsedWorkflow = parseWorkflow(readFileSync(new URL(filename, workflowsDirectory), 'utf8'));
+    return Object.values(parsedWorkflow.jobs ?? {}).flatMap((job) => {
+      if (!Array.isArray(job.steps)) {
+        return [];
+      }
+
+      return job.steps
+        .filter((step) => String(step.uses ?? '').startsWith('astral-sh/setup-uv@'))
+        // enable-cache defaults to 'auto', which caches on hosted runners, so every step counts unless it turns caching off.
+        .filter((step) => String(step.with?.['enable-cache'] ?? 'auto') !== 'false')
+        .map((step) => ({ filename, step }));
+    });
+  });
+
+  assert.ok(cachedUvSteps.length > 0, 'workflow YAML includes setup-uv steps that cache');
+  for (const { filename, step } of cachedUvSteps) {
+    assert.equal(
+      step.with['save-cache'],
+      saveCacheExpression,
+      `${filename} setup-uv step that caches saves only on default-branch pushes`,
+    );
+  }
 });
