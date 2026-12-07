@@ -15,10 +15,8 @@ set -euo pipefail
 nix flake check --no-build ${ALL_SYSTEMS_FLAG:-} --print-build-logs --show-trace --keep-going
 system="$(nix eval --impure --raw --expr builtins.currentSystem)"
 
-# Each current-system check mapped to its derivation path. `checks` is an
-# optional flake output, so a missing output or system yields {}.
-# shellcheck disable=SC2016 # Nix, not shell, expands ${...} here.
-check_drvs='builtins.mapAttrs (_: check: check.drvPath) (((builtins.getFlake (builtins.getEnv "FLAKE_DIR")).checks or {}).${builtins.currentSystem} or {})'
+# Each current-system check mapped to its derivation path.
+check_drvs="import $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nix-check-drvs.nix"
 base_drvs='{}'
 if [ -n "${BASE_DIR:-}" ] && [ -d "$BASE_DIR" ]; then
   if ! base_drvs="$(FLAKE_DIR="$(cd "$BASE_DIR" && pwd)" nix eval --json --impure --expr "$check_drvs")"; then

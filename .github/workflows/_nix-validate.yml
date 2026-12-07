@@ -152,6 +152,7 @@ jobs:
       # Restore-only on PRs; saves on pushes to the default branch (branch-agnostic
       # so both trunk and git-flow callers save where their PRs can read).
       - name: Cache Nix Store
+        id: nix-cache
         # On macOS runners the cache extract into /nix stalls until the job
         # timeout, so macOS jobs substitute from the binary caches instead.
         if: ${{ runner.os != 'macOS' }}
@@ -162,7 +163,9 @@ jobs:
             nix-${{ runner.os }}-
           # Partial by design; a partial warm store still beats substituting the
           # whole flake-check closure. Kept under the 10G per-repo cache quota
-          # shared with the macOS build cache.
+          # shared with the macOS build cache. "Keep built outputs in the Nix
+          # cache" below roots this runner's builds, so the cap drops paths a
+          # binary cache serves rather than the slow local builds.
           gc-max-store-size-linux: 6G
           gc-max-store-size-macos: 6G
           save: ${{ github.event_name != 'pull_request' }}
@@ -179,15 +182,19 @@ jobs:
           # shellcheck disable=SC2086 # Expands deliberately to zero or one flag.
           nix flake check $ALL_SYSTEMS_FLAG --print-build-logs --show-trace --keep-going
 
-      - name: Checkout the focused checks script
-        if: inputs.focused_checks
+      # A run that may save the Nix cache needs the shared scripts too.
+      - name: Checkout the shared Nix scripts
+        if: inputs.focused_checks || (steps.nix-cache.outcome == 'success' && github.event_name != 'pull_request')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
           persist-credentials: false
-          sparse-checkout: scripts/nix-focused-checks.sh
+          sparse-checkout: |
+            scripts/nix-check-drvs.nix
+            scripts/nix-focused-checks.sh
+            scripts/nix-cache-gcroots.sh
           sparse-checkout-cone-mode: false
 
       - name: Check focused flake checks
@@ -198,3 +205,13 @@ jobs:
           BASE_DIR: .nix-validate-base
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash .gh-shared/scripts/nix-focused-checks.sh
+
+      # The cache step collects garbage down to its size cap before it saves.
+      # Every unrooted path is garbage to it, so it dropped the slow local
+      # builds as readily as substituted paths and the next run rebuilt them.
+      # Runs when the cache step can save; a failure here only costs the
+      # cache, never the check.
+      - name: Keep built outputs in the Nix cache
+        if: steps.nix-cache.outcome == 'success' && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: bash .gh-shared/scripts/nix-cache-gcroots.sh
