@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.82.2](https://github.com/JacobPEvans/.github/compare/v1.82.1...v1.82.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **uv-cache:** save the uv cache only from default-branch pushes ([#366](https://github.com/JacobPEvans/.github/issues/366)) ([43fcc03](https://github.com/JacobPEvans/.github/commit/43fcc03bb08143092aa3eb09bba88198ae0ee2ab))
+
 ## [1.82.1](https://github.com/JacobPEvans/.github/compare/v1.82.0...v1.82.1) (2026-12-06)
 
 
