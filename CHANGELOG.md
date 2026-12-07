@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.85.0](https://github.com/JacobPEvans/.github/compare/v1.84.1...v1.85.0) (2026-12-07)
+
+
+### Features
+
+* add the Local Agent Review required workflow ([#372](https://github.com/JacobPEvans/.github/issues/372)) ([d5b7cce](https://github.com/JacobPEvans/.github/commit/d5b7cce5a1c468c6dcbf83f369f72861d611b25e))
+
 ## [1.84.1](https://github.com/JacobPEvans/.github/compare/v1.84.0...v1.84.1) (2026-12-07)
 
 
