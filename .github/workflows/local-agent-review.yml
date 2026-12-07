@@ -1,0 +1,35 @@
+# Local Agent Review: PR-Agent's merge verdict on pull requests written by a
+# local coding agent, enforced as an org Required Workflow. A verdict of
+# changes_required fails the review job; any other author gets one hosted
+# no-op job, so this workflow reports success for them.
+name: Local Agent Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  other-author:
+    name: Not a local-agent pull request
+    if: github.event.pull_request.user.login != 'jacobpevans-openhands[bot]'
+    runs-on: ubuntu-26.04
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Not written by a local agent
+        run: echo "Not written by a local agent; the PR-Agent verdict is not required."
+
+  pr-agent:
+    if: github.event.pull_request.user.login == 'jacobpevans-openhands[bot]'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: JacobPEvans/.github-ai/.github/workflows/pr-agent.yml@v4
+    with:
+      verdict: true
+    secrets:
+      LLM_ROUTER_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
+      LLM_ROUTER_API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
+      GH_APP_CLAUDE_BOT_PRIVATE_KEY: ${{ secrets.GH_APP_CLAUDE_BOT_PRIVATE_KEY }}
