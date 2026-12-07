@@ -258,7 +258,7 @@ jobs:
         with:
           max_attempts: 3
           retry_wait_seconds: 30
-          timeout_minutes: 1
+          timeout_minutes: 5
           command: ansible-galaxy collection install -r requirements.yml --force
       # Roles install to ~/.ansible/roles, outside the checkout, so ansible-lint
       # never lints vendored Galaxy role code. Without -p, ansible-galaxy writes
@@ -365,7 +365,7 @@ jobs:
         with:
           max_attempts: 3
           retry_wait_seconds: 30
-          timeout_minutes: 1
+          timeout_minutes: 5
           command: ansible-galaxy collection install -r requirements.yml --force
       # `collection install` ignores a `roles:` key, so any role a repo pins in
       # requirements.yml (e.g. splunk.splunk, the shared inventory_resolve) was

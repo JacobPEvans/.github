@@ -338,7 +338,10 @@ test('collections install every run while all Galaxy installs retry with bounded
     assert.match(step, /^        uses: nick-fields\/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4\.0\.0$/m);
     assert.match(step, /^          max_attempts: 3$/m);
     assert.match(step, /^          retry_wait_seconds: 30$/m);
-    assert.match(step, /^          timeout_minutes: 1$/m);
+    assert.match(
+      step,
+      isRole ? /^          timeout_minutes: 1$/m : /^          timeout_minutes: 5$/m,
+    );
     assert.match(
       step,
       isRole
