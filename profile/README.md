@@ -260,6 +260,9 @@ current owners.
 - [.github-ai](https://github.com/JacobPEvans/.github-ai): Enterprise-central AI workflows: PR-Agent review and agent automation (topics: ai, github-actions,
   reusable-workflows)
 - [azure-pipelines-splunk-apps](https://github.com/JacobPEvans/azure-pipelines-splunk-apps): —
+- [docs](https://github.com/JacobPEvans/docs): Source for the docs.jacobpevans.com documentation site — Mintlify, MDX + docs.json, portable to any MDX-aware
+  generator (topics: docs, docs-as-code, documentation, documentation-site, mdx, mintlify, nix, technical-writing)
+- [glance-homelab-pages](https://github.com/JacobPEvans/glance-homelab-pages): —
 - [jpe-ai-voice](https://github.com/JacobPEvans/jpe-ai-voice): Personal writing voice guide and Vale style for AI agents (topics: ai-agents, vale, writing)
 - [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors): sql_exporter collector definitions for the homelab
   Prometheus stack (topics: homelab, observability, prometheus, sql-exporter)
