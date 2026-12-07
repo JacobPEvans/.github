@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.83.0](https://github.com/JacobPEvans/.github/compare/v1.82.2...v1.83.0) (2026-12-07)
+
+
+### Features
+
+* **release:** start new repositories at 0.1.0 in the shared release config ([#368](https://github.com/JacobPEvans/.github/issues/368)) ([63b7e30](https://github.com/JacobPEvans/.github/commit/63b7e30e3709038c664ddb7670ccc9d7ce137c9c))
+
 ## [1.82.2](https://github.com/JacobPEvans/.github/compare/v1.82.1...v1.82.2) (2026-12-07)
 
 
