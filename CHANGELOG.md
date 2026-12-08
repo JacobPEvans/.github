@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.86.0](https://github.com/JacobPEvans/.github/compare/v1.85.0...v1.86.0) (2026-12-08)
+
+
+### Features
+
+* **labels:** align state label colours with the shared colour language ([#378](https://github.com/JacobPEvans/.github/issues/378)) ([908b7a0](https://github.com/JacobPEvans/.github/commit/908b7a0a4f340dbb7c867532fdf57f65fb782f30))
+
 ## [1.85.0](https://github.com/JacobPEvans/.github/compare/v1.84.1...v1.85.0) (2026-12-07)
 
 

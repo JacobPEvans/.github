@@ -1,3 +1,4 @@
+---
 # =============================================================================
 # Standard Labels
 # =============================================================================
@@ -21,6 +22,24 @@
 # Color Standard:
 #   All colors MUST use Tailwind CSS palette hex values (without #).
 #   Reference: https://tailwindcss.com/docs/customizing-colors
+#
+# Colour language: a label's hex belongs to the family that matches its state.
+# Slack status marks use the same families; their definitions live in
+# https://github.com/jpe-ai-agents/ai-llm-prompts/blob/main/auto-ai-agent/slack-reporting/metric-scale.md
+#
+#   Family        Label hex (Tailwind)                  Meaning
+#   red           DC2626 EF4444 F87171 B91C1C E11D48    bad, blocked, failed, critical, high risk
+#   orange        F97316 EA580C FB923C                  in progress, high priority
+#   yellow-amber  F59E0B EAB308 FBBF24 FCD34D           in review, medium, needs a look
+#   green         22C55E 16A34A 10B981 4ADE80 059669    done, live, merged, low risk, ready
+#   blue-cyan     3B82F6 0EA5E9 06B6D4 7DD3FC 0284C7    informational, neutral
+#   purple        8B5CF6 7C3AED D946EF E879F9 C4B5FD    waiting on the operator or a person
+#   brown         7C2D12 B45309                         stale, aged
+#   slate         64748B 94A3B8                         off, skipped
+#   white-light   FFFFFF CBD5E1                         not started, closed without action
+#
+#   Category labels (type:*, size:*, model:*, dependency and bump labels, triggers)
+#   name a kind, not a state, and keep their own colours.
 # =============================================================================
 
 # =============================================================================
@@ -123,18 +142,18 @@
   description: "Good for newcomers - Well-scoped, documented, beginner-friendly"
 
 - name: "ai:created"
-  color: "FCD34D"
+  color: "7C3AED"
   description: "AI-generated - Requires human approval before implementation"
 
 - name: "ai:ready"
-  color: "06B6D4"
+  color: "10B981"
   description: "AI-ready - Human-approved and ready for AI agent implementation"
 
 # =============================================================================
 # AI REVIEW LABELS - Automated review workflow state
 # =============================================================================
 - name: "ai:reviewed"
-  color: "FB923C"
+  color: "22C55E"
   description: "Claude-reviewed - AI final review completed on this PR"
 
 - name: "ai:skip-review"
@@ -145,7 +164,8 @@
 # AGENT AND MODEL LABELS - Which local agent and model worked on a pull request
 # A pull request the OpenHands agent opened is identified by its author, not by a label.
 # model:* names the model family and size only, never a quantisation or a serving backend; one label is added per model that worked on the pull request.
-# Source of the names: the local entries in the model router menu, read 2026-11-15. Add a label when a new local model is served; keep labels that pull requests already carry.
+# Source of the names: the local entries in the model router menu, read 2026-11-15.
+# Add a label when a new local model is served; keep labels that pull requests already carry.
 # =============================================================================
 - name: "openhands:assisted"
   color: "F0ABFC"
@@ -158,7 +178,7 @@
   description: "OpenHands - ask the OpenHands agent to do this work"
 
 - name: "openhands:running"
-  color: "7DD3FC"
+  color: "F97316"
   description: "OpenHands running - the agent is working on this now"
 
 - name: "openhands:done"
@@ -227,10 +247,10 @@
 # =============================================================================
 # HUMAN REVIEW LABEL - The human counterpart to ai:* review state
 # Applied by an AI flow to a main-targeted PR to request a human before merge.
-# Neon lime stands out from the crowded amber/red ramps on purpose.
+# Purple marks a pull request waiting on a person.
 # =============================================================================
 - name: "human:review"
-  color: "A3E635"
+  color: "8B5CF6"
   description: "Human review required before merge to main - AI must not merge without explicit instruction"
 
 - name: "needs:lead"
@@ -245,7 +265,7 @@
   description: "Duplicate - This issue or pull request already exists"
 
 - name: "invalid"
-  color: "FDE047"
+  color: "CBD5E1"
   description: "Invalid - This doesn't seem right"
 
 - name: "wontfix"
