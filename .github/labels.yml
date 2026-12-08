@@ -247,10 +247,10 @@
 # =============================================================================
 # HUMAN REVIEW LABEL - The human counterpart to ai:* review state
 # Applied by an AI flow to a main-targeted PR to request a human before merge.
-# Amber marks a review that is still open, the same family as the in-review state.
+# Purple marks a pull request waiting on a person.
 # =============================================================================
 - name: "human:review"
-  color: "F59E0B"
+  color: "8B5CF6"
   description: "Human review required before merge to main - AI must not merge without explicit instruction"
 
 - name: "needs:lead"
