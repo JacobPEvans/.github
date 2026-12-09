@@ -152,6 +152,7 @@ jobs:
       # Restore-only on PRs; saves on pushes to the default branch (branch-agnostic
       # so both trunk and git-flow callers save where their PRs can read).
       - name: Cache Nix Store
+        id: nix-cache
         # On macOS runners the cache extract into /nix stalls until the job
         # timeout, so macOS jobs substitute from the binary caches instead.
         if: ${{ runner.os != 'macOS' }}
@@ -162,7 +163,8 @@ jobs:
             nix-${{ runner.os }}-
           # Partial by design; a partial warm store still beats substituting the
           # whole flake-check closure. Kept under the 10G per-repo cache quota
-          # shared with the macOS build cache.
+          # shared with the macOS build cache. Locally built check paths are
+          # rooted below until save-time garbage collection has completed.
           gc-max-store-size-linux: 6G
           gc-max-store-size-macos: 6G
           save: ${{ github.event_name != 'pull_request' }}
@@ -198,3 +200,59 @@ jobs:
           BASE_DIR: .nix-validate-base
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash .gh-shared/scripts/nix-focused-checks.sh
+
+      # cache-nix-action collects garbage down to its size cap in its post-job
+      # save. Root paths built locally for this system's checks so it keeps
+      # slow local builds instead of paths a binary cache can serve. Build
+      # inputs used only at build time are rooted too; unrelated outputs and
+      # substituted paths remain eligible for collection. RUNNER_TEMP roots
+      # disappear with this runner.
+      - name: Keep built outputs in the Nix cache
+        if: steps.nix-cache.outcome == 'success' && github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+
+          roots="${RUNNER_TEMP:?RUNNER_TEMP is not set}/nix-cache-gcroots"
+          mkdir -p "$roots"
+
+          drvs="$(
+            FLAKE_DIR="$PWD" nix eval --raw --impure --expr '
+              let
+                allChecks = ((builtins.getFlake (builtins.getEnv "FLAKE_DIR")).checks or { });
+                systemChecks =
+                  if builtins.hasAttr builtins.currentSystem allChecks
+                  then builtins.getAttr builtins.currentSystem allChecks
+                  else { };
+              in builtins.concatStringsSep "\n" (
+                builtins.attrValues (builtins.mapAttrs (_: check: check.drvPath) systemChecks)
+              )
+            '
+          )"
+          if [ -z "$drvs" ]; then
+            echo "No checks for this system; nothing to keep."
+            exit 0
+          fi
+
+          # Keep only paths signed as local builds. Cache substitutions are
+          # already recoverable from the binary cache if the store cap evicts them.
+          built=()
+          while IFS= read -r path; do
+            [ -n "$path" ] && built+=("$path")
+          done < <(
+            printf '%s\n' "$drvs" \
+              | xargs nix-store --query --requisites --include-outputs \
+              | grep -v '\.drv$' \
+              | nix path-info --stdin --sigs \
+              | awk '$2 == "ultimate" { print $1 }'
+          )
+          if [ "${#built[@]}" -eq 0 ]; then
+            echo "No locally built check outputs; nothing to keep."
+            exit 0
+          fi
+
+          nix-store --add-root "$roots/built" --realise "${built[@]}" > /dev/null
+          closure="$(nix path-info --recursive --size "${built[@]}" | awk '{ s += $2 } END { printf "%.1f GiB", s / 2^30 }')"
+          echo "Kept ${#built[@]} locally built paths ($closure with their runtime closure) for the Nix cache."
