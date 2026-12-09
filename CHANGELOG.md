@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.86.2](https://github.com/JacobPEvans/.github/compare/v1.86.1...v1.86.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **nix-cache:** keep built check outputs through pre-save GC ([#382](https://github.com/JacobPEvans/.github/issues/382)) ([5529e69](https://github.com/JacobPEvans/.github/commit/5529e698029f6607a624d875b14453b2a7f6e4db))
+
 ## [1.86.1](https://github.com/JacobPEvans/.github/compare/v1.86.0...v1.86.1) (2026-12-08)
 
 
