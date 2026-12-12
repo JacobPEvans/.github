@@ -70,7 +70,7 @@ Start with the organization defaults, documentation, and governance as code
 when setting up a repository.
 
 Every repository releases with [release-please](https://github.com/googleapis/release-please).
-Pin the moving major tag `v0` to get fixes and features as they land; pin an exact
+Pin the moving major tag (`v1` for the reusable workflows here) to get fixes and features as they land; pin an exact
 `vX.Y.Z` tag when you need the same bytes forever.
 
 ## Contributing
