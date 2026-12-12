@@ -1,4 +1,4 @@
-# Reusable: OpenTofu CI
+# Reusable: OpenTofu / Terraform CI
 #
 # fmt -check, init -backend=false, validate, and tflint over each working
 # directory. This is the job every tofu-* repo used to carry inline; it is
@@ -6,8 +6,22 @@
 # `terraform` filter) and can also be called directly.
 #
 # tflint config: the caller's `.tflint.hcl` when present, otherwise this
-# repo's `precommit/configs/tflint.hcl`. `tofu test` is not run here — the
-# one repo that needs it keeps that job local.
+# repo's `precommit/configs/tflint.hcl`.
+#
+# Opt-in inputs — every default keeps today's behaviour exactly:
+#
+#   engines        JSON array of lint engines, "tofu" and/or "terraform".
+#                  The OpenTofu job runs when the array contains "tofu"
+#                  (the default); "terraform" adds the separate Terraform
+#                  job (HashiCorp setup-terraform: fmt, init, validate,
+#                  and test when `test` is true).
+#   test           run `tofu test` / `terraform test` in each working
+#                  directory after validate.
+#   security_scan  add a `Security scan` job: trivy config scan and checkov
+#                  over the caller repo root, honouring a caller trivy.yaml
+#                  / .checkov.yaml when present.
+#   docs_check     add a `terraform-docs` job: fails when README.md would
+#                  change under the caller's `.terraform-docs.yml`.
 name: _tofu-ci
 
 on:
@@ -23,6 +37,36 @@ on:
         type: boolean
         required: false
         default: true
+      engines:
+        description: >-
+          JSON array of lint engines ("tofu" and/or "terraform"). The
+          OpenTofu job runs when the array contains "tofu" (the default);
+          "terraform" adds the separate Terraform job.
+        type: string
+        required: false
+        default: '["tofu"]'
+      test:
+        description: >-
+          Run engine tests (`tofu test` / `terraform test`) in each working
+          directory after validate.
+        type: boolean
+        required: false
+        default: false
+      security_scan:
+        description: >-
+          Add the `Security scan` job: trivy config scan and checkov over
+          the caller repo root, honouring a caller trivy.yaml / .checkov.yaml
+          when present.
+        type: boolean
+        required: false
+        default: false
+      docs_check:
+        description: >-
+          Add the `terraform-docs` job: fails when README.md would change
+          under the caller's `.terraform-docs.yml`.
+        type: boolean
+        required: false
+        default: false
       runner_label:
         description: >-
           GitHub Actions runner label. Defaults to ubuntu-24.04. Pass a
@@ -37,6 +81,7 @@ permissions: {}
 jobs:
   tofu:
     name: OpenTofu
+    if: ${{ contains(fromJSON(inputs.engines), 'tofu') }}
     runs-on: ${{ inputs.runner_label }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
     permissions:
@@ -80,6 +125,17 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: OpenTofu Test
+        if: ${{ inputs.test }}
+        env:
+          DIRS: ${{ inputs.working_directories }}
+        run: |
+          for dir in $(jq -r '.[]' <<<"$DIRS"); do
+            echo "::group::$dir"
+            (cd "$dir" && tofu test)
+            echo "::endgroup::"
+          done
+
       - name: Setup tflint
         if: ${{ inputs.tflint }}
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
@@ -102,3 +158,104 @@ jobs:
             (cd "$dir" && tflint --config "$config" --init && tflint --config "$config" -f compact)
             echo "::endgroup::"
           done
+
+  terraform:
+    name: Terraform
+    if: ${{ contains(fromJSON(inputs.engines), 'terraform') }}
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          # Same wrapper rationale as the OpenTofu job above: nothing reads
+          # the stdout/stderr/exitcode step outputs, and the Node shim fails
+          # on self-hosted runners whose `node` on PATH predates ESM
+          # auto-detection.
+          terraform_wrapper: false
+          # renovate: datasource=github-releases depName=hashicorp/terraform
+          terraform_version: v1.17.3
+
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init + Validate
+        env:
+          DIRS: ${{ inputs.working_directories }}
+        run: |
+          for dir in $(jq -r '.[]' <<<"$DIRS"); do
+            echo "::group::$dir"
+            (cd "$dir" && terraform init -backend=false -input=false && terraform validate -no-color)
+            echo "::endgroup::"
+          done
+
+      - name: Terraform Test
+        if: ${{ inputs.test }}
+        env:
+          DIRS: ${{ inputs.working_directories }}
+        run: |
+          for dir in $(jq -r '.[]' <<<"$DIRS"); do
+            echo "::group::$dir"
+            (cd "$dir" && terraform test)
+            echo "::endgroup::"
+          done
+
+  security:
+    name: Security scan
+    if: ${{ inputs.security_scan }}
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Trivy config scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          # Fail on any finding, at every severity.
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '1'
+          trivy-config: ${{ hashFiles('trivy.yaml') != '' && 'trivy.yaml' || '' }}
+
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+        with:
+          framework: terraform
+          directory: .
+          soft_fail: false
+          config_file: ${{ hashFiles('.checkov.yaml') != '' && '.checkov.yaml' || '' }}
+
+  docs:
+    name: terraform-docs
+    if: ${{ inputs.docs_check }}
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: terraform-docs check
+        uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
+        with:
+          # Check mode against the caller's config; "disabled" is the
+          # action's own default for repos without a .terraform-docs.yml.
+          config-file: ${{ hashFiles('.terraform-docs.yml') != '' && '.terraform-docs.yml' || 'disabled' }}
+          fail-on-diff: true
+          git-push: false
