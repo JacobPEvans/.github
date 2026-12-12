@@ -1,22 +1,43 @@
-# JacobPEvans 🚪
+# Welcome aboard the Enterprise 🖖
 
-**Commit on in.** The front door for shared GitHub Actions workflows, organization defaults, the docs site, and GitHub governance as code.
+[![Documentation][documentation-badge]][documentation-link]
+[![Apache-2.0][license-badge]][license-link]
+[![Conventional Commits][commits-badge]][commits-link]
 
-[![Documentation](https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square)](https://docs.jacobpevans.com)
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2F7E78?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
-[![Conventional Commits](https://img.shields.io/badge/commits-Conventional-E06B4A?style=flat-square)](https://www.conventionalcommits.org)
+[documentation-badge]: https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square
+[documentation-link]: https://docs.jacobpevans.com
+[license-badge]: https://img.shields.io/badge/license-Apache--2.0-2F7E78?style=flat-square
+[license-link]: https://www.apache.org/licenses/LICENSE-2.0
+[commits-badge]: https://img.shields.io/badge/commits-Conventional-E06B4A?style=flat-square
+[commits-link]: https://www.conventionalcommits.org
 
-## What lives here
+Space: the final frontier. Also: YAML, the final-final frontier.
 
-- Shared automation and defaults: reusable GitHub Actions workflows in [`.github`](https://github.com/JacobPEvans/.github), plus organization guidance.
-- Governance and documentation: [GitHub governance as code](https://github.com/JacobPEvans/tofu-github) and the [docs
-  site](https://github.com/JacobPEvans/docs).
-- Build and cloud tooling: [Splunk packaging pipelines](https://github.com/JacobPEvans/azure-pipelines-splunk-apps) and [AWS Bedrock
-  configuration](https://github.com/JacobPEvans/tofu-aws-bedrock).
-- Observability and dashboards: [Splunk dashboards](https://github.com/JacobPEvans/splunk-homelab-dashboards), alerting, and collector definitions.
+This is the **JacobPEvans enterprise**: one human, the organizations below, and a fleet of robots that do the
+boring parts. It has a billing page rather than a warp core, but the engineering is just as logical, Captain.
 
-The full table below is regenerated every week from each repository's own
-description and topics, so it never goes stale. (It also never takes a day off.)
+**The idea:** humans set direction, AI agents implement, automation runs the boring parts, and a human gives the
+final thumbs-up. Everything is declared in code, reproduced from a single command, and observable end to end.
+
+**The map for all of it:** [docs.jacobpevans.com](https://docs.jacobpevans.com). Start there; the repos are the
+moving parts, the docs are the assembly diagram.
+
+## Meet the crew
+
+| Org | What it holds | Tagline |
+| --- | --- | --- |
+| [JacobPEvans HQ](https://github.com/JacobPEvans) | The front door: shared workflows (`JacobPEvans/.github@v1`), GitHub-as-code, a Bedrock-powered assistant | We built it on Bedrock. Really. |
+| [JacobPEvans AI](https://github.com/JacobPEvans-ai) | AI coding-agent tooling, plugins, evals and benchmarks | Resistance is futile (and well tested) |
+| [Ansible Collections](https://github.com/jpe-ansible) | One collection per app (`jacobpevans.<app>`) plus the homelab playbooks | Playbooks, not play-by-ear |
+| [OpenTofu](https://github.com/jpe-opentofu) | `terraform-<provider>-<name>` modules and `tf-*` stacks, tested on OpenTofu and Terraform | Plan. Apply. Engage. |
+| [Nix](https://github.com/jpe-nix) | Composable Nix flakes for every machine on the bridge | It works on my machine. And yours. |
+| [Cribl](https://github.com/jpe-cribl) | Cribl Stream packs for metrics and telemetry | Nobody gets Cribl'd on our watch |
+| [Jacob's Splunk Dump](https://github.com/jpe-splunk) | Splunk apps and log analysis | Neatly organized, despite the name |
+| [SIEM & Observability](https://github.com/jpe-siem-observability) | Dashboards, alert rules and wall displays | All sensors reporting, Captain |
+| [Jacob's OpenBao Secrets Plugins](https://github.com/jpe-openbao-plugin-secrets) | OpenBao secrets-engine plugins | Keeping secrets is our Bao-nus |
+| [VCT Cribl](https://github.com/vct-cribl) | Cribl Edge and Stream packs for AI-tool telemetry | Edge-ucation for your logs |
+| [VCT Splunk](https://github.com/vct-splunk) | Splunk apps for AI observability | Splunk it like it's hot |
+| [dryvist](https://github.com/dryvist) | The original portfolio, now moving out to the orgs above | Retiring with full honors |
 
 <!-- org-index:start -->
 ## Repositories
@@ -62,41 +83,25 @@ description and topics, so it never goes stale. (It also never takes a day off.)
 _No archived repositories._
 <!-- org-index:end -->
 
-## How to use it
+## House rules
 
-Use the shared reusable GitHub Actions workflows in
-[`JacobPEvans/.github`](https://github.com/JacobPEvans/.github) at `@v1`.
-Start with the organization defaults, documentation, and governance as code
-when setting up a repository.
-
-Every repository releases with [release-please](https://github.com/googleapis/release-please).
-Pin the moving major tag (`v1` for the reusable workflows here) to get fixes and features as they land; pin an exact
-`vX.Y.Z` tag when you need the same bytes forever.
-
-## Contributing
-
-Issues and pull requests are welcome. Use [Conventional Commits](https://www.conventionalcommits.org),
-sign your commits, and let CI finish before asking for review: every pull request is
-linted, tested and reviewed by more than one model before a human signs off.
-Found a security problem? Follow [`SECURITY.md`](https://github.com/JacobPEvans/.github/blob/main/SECURITY.md)
-instead of opening an issue.
-
-## The family 👪
-
-| Organization | What it holds |
-| --- | --- |
-| [JacobPEvans](https://github.com/JacobPEvans) | The front door: shared workflows, org defaults, docs. Commit on in. |
-| [JacobPEvans-ai](https://github.com/JacobPEvans-ai) | AI coding-agent tooling, plugins and evals. The robots' workshop. |
-| [jpe-ansible](https://github.com/jpe-ansible) | Ansible collections. Playbooks, not play-by-ear. |
-| [jpe-opentofu](https://github.com/jpe-opentofu) | OpenTofu and Terraform modules and stacks. Plan twice, apply once. |
-| [jpe-nix](https://github.com/jpe-nix) | Composable Nix flakes. Upstream defaults, your choices. |
-| [jpe-splunk](https://github.com/jpe-splunk) | Splunk apps and configuration. A well-organized dump. |
-| [jpe-cribl](https://github.com/jpe-cribl) | Cribl Stream and Edge packs. Nobody gets Cribl'd. |
-| [jpe-siem-observability](https://github.com/jpe-siem-observability) | Dashboards, alert rules and wall displays. We watch the watchers. |
-| [jpe-openbao-plugin-secrets](https://github.com/jpe-openbao-plugin-secrets) | OpenBao secrets-engine plugins. Keeping secrets is our Bao-nus. |
-
-Architecture, decisions and how the pieces connect: [docs.jacobpevans.com](https://docs.jacobpevans.com).
+- **Change things through pull requests.** Repository settings, descriptions, topics and rulesets live in
+  [tofu-github](https://github.com/JacobPEvans/tofu-github); clicking around in the UI gets overwritten.
+- **Conventional Commits** keep the release robots happy: `fix:` is a patch, `feat:` a minor. Major releases are
+  human-only.
+- **Pin the moving major tag.** Shared workflows use `v1` (`JacobPEvans/.github@v1`); collections and modules use `v0`
+  (Ansible `version: v0`, OpenTofu `?ref=v0`). Never a commit SHA.
+- **Community first.** If a maintained, popular project already does it, we use it and add a thin layer on top.
+- **Multiple AI models review every change** before a human signs off, because two heads (or four) are better
+  than one.
+- **Sign your commits** and let CI finish before asking for review.
+- **Docs first.** If a question isn't answered at [docs.jacobpevans.com](https://docs.jacobpevans.com), that's a
+  bug.
+- **Found a security problem?** Follow [`SECURITY.md`](https://github.com/JacobPEvans/.github/blob/main/SECURITY.md)
+  instead of opening an issue.
 
 ## License
 
 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository says otherwise.
+
+_Live long and merge._ 🖖

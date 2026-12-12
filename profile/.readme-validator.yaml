@@ -1,12 +1,13 @@
-# README validator config for the dryvist GitHub org profile.
+# README validator config for the public JacobPEvans GitHub org profile.
 #
-# This is an org profile README (renders at https://github.com/dryvist), not a
+# This is an org profile README (renders at https://github.com/JacobPEvans), not a
 # project README. Installation/Usage sections don't apply — the org profile is
-# a landing page, not a manual. Scoped to `profile/` only; the repo's own
-# README.md at the root continues to use validator defaults.
+# an enterprise landing page, not a manual. Scoped to `profile/` only; the
+# repo's own README.md at the root continues to use validator defaults.
 #
-# Mirrors `JacobPEvans/.readme-validator.yaml` (profile-repo equivalent).
 required_sections:
-  - What lives here
+  - Meet the crew
+  - House rules
 optional_sections:
-  - Org-wide standards
+  - Repositories
+  - License
