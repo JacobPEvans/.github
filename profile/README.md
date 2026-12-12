@@ -1,5 +1,16 @@
 # Welcome aboard the Enterprise 🖖
 
+[![Documentation][documentation-badge]][documentation-link]
+[![Apache-2.0][license-badge]][license-link]
+[![Conventional Commits][commits-badge]][commits-link]
+
+[documentation-badge]: https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square
+[documentation-link]: https://docs.jacobpevans.com
+[license-badge]: https://img.shields.io/badge/license-Apache--2.0-2F7E78?style=flat-square
+[license-link]: https://www.apache.org/licenses/LICENSE-2.0
+[commits-badge]: https://img.shields.io/badge/commits-Conventional-E06B4A?style=flat-square
+[commits-link]: https://www.conventionalcommits.org
+
 Space: the final frontier. Also: YAML, the final-final frontier.
 
 This is the **JacobPEvans enterprise**: one human, the organizations below, and a fleet of robots that do the
@@ -78,12 +89,19 @@ _No archived repositories._
   [tofu-github](https://github.com/JacobPEvans/tofu-github); clicking around in the UI gets overwritten.
 - **Conventional Commits** keep the release robots happy: `fix:` is a patch, `feat:` a minor. Major releases are
   human-only.
-- **Pin the moving major tag.** Consumers use `v0` (Ansible `version: v0`, OpenTofu `?ref=v0`), never a commit SHA.
+- **Pin the moving major tag.** Shared workflows use `v1` (`JacobPEvans/.github@v1`); collections and modules use `v0`
+  (Ansible `version: v0`, OpenTofu `?ref=v0`). Never a commit SHA.
 - **Community first.** If a maintained, popular project already does it, we use it and add a thin layer on top.
 - **Multiple AI models review every change** before a human signs off, because two heads (or four) are better
   than one.
 - **Sign your commits** and let CI finish before asking for review.
 - **Docs first.** If a question isn't answered at [docs.jacobpevans.com](https://docs.jacobpevans.com), that's a
   bug.
+- **Found a security problem?** Follow [`SECURITY.md`](https://github.com/JacobPEvans/.github/blob/main/SECURITY.md)
+  instead of opening an issue.
+
+## License
+
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository says otherwise.
 
 _Live long and merge._ 🖖

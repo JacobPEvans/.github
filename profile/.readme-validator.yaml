@@ -10,3 +10,4 @@ required_sections:
   - House rules
 optional_sections:
   - Repositories
+  - License
