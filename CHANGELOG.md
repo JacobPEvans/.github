@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.87.1](https://github.com/JacobPEvans/.github/compare/v1.87.0...v1.87.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **tofu-ci:** run a pinned terraform-docs binary in check mode ([#387](https://github.com/JacobPEvans/.github/issues/387)) ([b9b6c09](https://github.com/JacobPEvans/.github/commit/b9b6c0948eab97d908f0a9f72c5f5a99713035f4))
+
 ## [1.87.0](https://github.com/JacobPEvans/.github/compare/v1.86.2...v1.87.0) (2026-12-12)
 
 
