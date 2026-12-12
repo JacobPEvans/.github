@@ -44,6 +44,13 @@ on:
         description: Whether to prefix tags/branches with the component name.
         type: boolean
         default: false
+      target-branch:
+        description: >-
+          Branch release-please targets. Blank ('') derives it from the default
+          branch. A value other than develop selects trunk flow and skips the
+          develop-to-main promotion.
+        type: string
+        default: ''
       tag:
         description: >-
           Release tag to promote, for example v1.8.5. Empty falls back to the
@@ -76,6 +83,7 @@ jobs:
       config-file: ${{ inputs.config-file }}
       manifest-file: ${{ inputs.manifest-file }}
       include-component-in-tag: ${{ inputs.include-component-in-tag }}
+      target-branch: ${{ inputs.target-branch }}
     permissions:
       contents: write
       pull-requests: write
@@ -100,6 +108,7 @@ jobs:
     if: >-
       ${{ github.event_name == 'push'
           && github.event.repository.default_branch == 'develop'
+          && (inputs.target-branch == '' || inputs.target-branch == 'develop')
           && (github.ref == 'refs/heads/main'
               || (github.ref == 'refs/heads/develop'
                   && startsWith(github.event.head_commit.message, 'chore(develop): release'))) }}
