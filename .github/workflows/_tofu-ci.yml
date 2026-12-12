@@ -255,22 +255,26 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: terraform-docs check
-        uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
-        with:
-          config-file: .terraform-docs.yml
-          output-method: ""
-          template: ""
-          fail-on-diff: true
-          git-push: false
-
-      # fail-on-diff only sees tracked files; a generated docs file that was
-      # never committed shows up as untracked instead.
-      - name: Fail on uncommitted generated docs
+      # A pinned terraform-docs release checks the caller's generated docs
+      # against its .terraform-docs.yml; its table output passes markdownlint.
+      - name: Install terraform-docs
+        env:
+          # renovate: datasource=github-releases depName=terraform-docs/terraform-docs
+          TERRAFORM_DOCS_VERSION: v0.22.0
+          TERRAFORM_DOCS_SHA256_AMD64: 8ec66616777c66f3e622af4f2853e8ae399f38908ad4b262c9c526dd42501369
+          TERRAFORM_DOCS_SHA256_ARM64: 4feccd471e0595546271bde7aabd275a5c1a5b055d6cd89c2678b38ced1376f6
         run: |
-          changes="$(git status --porcelain --untracked-files=all)"
-          if [ -n "$changes" ]; then
-            printf '%s\n' "$changes"
-            echo "::error::terraform-docs output is not committed; run terraform-docs and commit the result"
-            exit 1
-          fi
+          case "$RUNNER_ARCH" in
+            X64) arch=amd64 sha="$TERRAFORM_DOCS_SHA256_AMD64" ;;
+            ARM64) arch=arm64 sha="$TERRAFORM_DOCS_SHA256_ARM64" ;;
+            *) echo "::error::unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
+          esac
+          archive="terraform-docs-${TERRAFORM_DOCS_VERSION}-linux-$arch.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/terraform-docs/terraform-docs/releases/download/${TERRAFORM_DOCS_VERSION}/$archive"
+          echo "$sha  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" terraform-docs
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: terraform-docs check
+        run: terraform-docs --output-check .
