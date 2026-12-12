@@ -387,6 +387,17 @@ test('the shared AI workflow stays on the v2 release line', () => {
   for (const version of ['v3', 'v3.0.0', '20.1.0']) assert.ok(!allowed.test(version), version);
 });
 
+test('Determinate Nix stays below 3.25.0, digests included', () => {
+  const rule = findRule(preset, (rule) => rule.allowedVersions
+    && rule.matchPackageNames?.includes('DeterminateSystems/determinate-nix-action'), 'Determinate Nix hold');
+  const allowed = new RegExp(rule.allowedVersions.slice(1, -1));
+  for (const version of ['v3.24.5', '3.24.2', 'v3.9.0']) assert.ok(allowed.test(version), version);
+  for (const version of ['v3.25.0', '3.25.1', 'v3', 'v4.0.0']) assert.ok(!allowed.test(version), version);
+  findRule(preset, (rule) => rule.enabled === false
+    && rule.matchUpdateTypes?.includes('digest')
+    && rule.matchPackageNames?.includes('DeterminateSystems/determinate-nix-action'), 'Determinate Nix digest hold');
+});
+
 test('Molecule scenario image annotations track the annotated tag and digest', () => {
   const manager = preset.customManagers.find((m) => m.managerFilePatterns?.some((p) => p.includes('molecule')));
   assert.ok(manager, 'missing Molecule image customManager');
