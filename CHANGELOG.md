@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.89.0](https://github.com/JacobPEvans/.github/compare/v1.88.1...v1.89.0) (2026-12-12)
+
+
+### Features
+
+* **labels:** declare agent-patch-guard:approved ([#398](https://github.com/JacobPEvans/.github/issues/398)) ([d954da5](https://github.com/JacobPEvans/.github/commit/d954da589a5e471038a2355f9523ad447b522884))
+
 ## [1.88.1](https://github.com/JacobPEvans/.github/compare/v1.88.0...v1.88.1) (2026-12-12)
 
 
