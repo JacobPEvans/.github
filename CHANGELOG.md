@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.88.1](https://github.com/JacobPEvans/.github/compare/v1.88.0...v1.88.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **renovate:** hold Determinate Nix below 3.25.0 until cache-nix-action can merge its store database ([#393](https://github.com/JacobPEvans/.github/issues/393)) ([4bfc186](https://github.com/JacobPEvans/.github/commit/4bfc186f8cc7e5c35c054fc100a7a2a7ae418e3c))
+
 ## [1.88.0](https://github.com/JacobPEvans/.github/compare/v1.87.1...v1.88.0) (2026-12-12)
 
 
