@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.87.0](https://github.com/JacobPEvans/.github/compare/v1.86.2...v1.87.0) (2026-12-12)
+
+
+### Features
+
+* **tofu-ci:** add opt-in terraform engine, tests, security scans and docs check ([#384](https://github.com/JacobPEvans/.github/issues/384)) ([4e66b6d](https://github.com/JacobPEvans/.github/commit/4e66b6dfdc37ac3f16a370bcf503c0a332ccc215))
+
 ## [1.86.2](https://github.com/JacobPEvans/.github/compare/v1.86.1...v1.86.2) (2026-12-09)
 
 
