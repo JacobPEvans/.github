@@ -64,6 +64,63 @@ test('ansible_lint_args is declared on the gate and forwarded to lint_args', () 
   assert.match(gate, /^ {6}lint_args: \$\{\{ inputs\.ansible_lint_args \}\}$/m);
 });
 
+test('the tofu-ci opt-in inputs keep behaviour-preserving defaults', () => {
+  const gate = readWorkflow('_ci-gate.yml');
+  const tofu = readWorkflow('_tofu-ci.yml');
+  assert.match(
+    gate,
+    /^ {6}tofu_engines:\n(?:        .*\n)*?        type: string\n(?:        .*\n)*?        default: '\["tofu"\]'$/m,
+  );
+  assert.match(
+    tofu,
+    /^ {6}engines:\n(?:        .*\n)*?        type: string\n(?:        .*\n)*?        default: '\["tofu"\]'$/m,
+  );
+  for (const input of ['tofu_test', 'tofu_security_scan', 'tofu_docs_check']) {
+    assert.match(
+      gate,
+      new RegExp(`^ {6}${input}:\\n(?:        .*\\n)*?        type: boolean\\n(?:        .*\\n)*?        default: false$`, 'm'),
+    );
+  }
+  for (const input of ['test', 'security_scan', 'docs_check']) {
+    assert.match(
+      tofu,
+      new RegExp(`^ {6}${input}:\\n(?:        .*\\n)*?        type: boolean\\n(?:        .*\\n)*?        default: false$`, 'm'),
+    );
+  }
+});
+
+test('the gate forwards the tofu-ci opt-in inputs to _tofu-ci.yml', () => {
+  const gate = readWorkflow('_ci-gate.yml');
+  for (const [gateInput, childInput] of [
+    ['tofu_engines', 'engines'],
+    ['tofu_test', 'test'],
+    ['tofu_security_scan', 'security_scan'],
+    ['tofu_docs_check', 'docs_check'],
+  ]) {
+    assert.match(gate, new RegExp(`^ {6}${gateInput}:$`, 'm'));
+    assert.match(
+      gate,
+      new RegExp(`^ {6}${childInput}: \\$\\{\\{ inputs\\.${gateInput} \\}\\}$`, 'm'),
+    );
+  }
+});
+
+test('the tofu-ci opt-in jobs and steps run only when enabled', () => {
+  const tofu = readWorkflow('_tofu-ci.yml');
+  assert.match(
+    tofu,
+    /^  tofu:\n    name: OpenTofu\n    if: \$\{\{ contains\(fromJSON\(inputs\.engines\), 'tofu'\) \}\}$/m,
+  );
+  assert.match(
+    tofu,
+    /^  terraform:\n    name: Terraform\n    if: \$\{\{ contains\(fromJSON\(inputs\.engines\), 'terraform'\) \}\}$/m,
+  );
+  assert.match(tofu, /^  security:\n    name: Security scan\n    if: \$\{\{ inputs\.security_scan \}\}$/m);
+  assert.match(tofu, /^  docs:\n    name: terraform-docs\n    if: \$\{\{ inputs\.docs_check \}\}$/m);
+  assert.match(tofu, /^      - name: OpenTofu Test\n        if: \$\{\{ inputs\.test \}\}$/m);
+  assert.match(tofu, /^      - name: Terraform Test\n        if: \$\{\{ inputs\.test \}\}$/m);
+});
+
 test('flake lock freshness is optional and included in the merge gate', () => {
   const gate = readWorkflow('_ci-gate.yml');
   assert.match(
