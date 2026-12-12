@@ -1,7 +1,6 @@
 # JacobPEvans 🚪
 
-**Commit on in.** The front door for workflows, defaults, docs, and governance
-as code.
+**Commit on in.** The front door for shared GitHub Actions workflows, organization defaults, the docs site, and GitHub governance as code.
 
 <p align="center">
   <a href="https://docs.jacobpevans.com"><img src="https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square" alt="Documentation" /></a>
@@ -11,19 +10,13 @@ as code.
 
 ## What lives here
 
-- Reusable Actions and org defaults:
-[`.github`](https://github.com/JacobPEvans/.github).
-
-- Governance as code:
-  [`governance`](https://github.com/JacobPEvans/tofu-github).
-
-- Documentation and build tooling:
-  [`docs`](https://github.com/JacobPEvans/docs) and
-  [`pipelines`](https://github.com/JacobPEvans/azure-pipelines-splunk-apps).
+- Shared automation and defaults: reusable GitHub Actions workflows in [`.github`](https://github.com/JacobPEvans/.github), plus organization guidance.
+- Governance and documentation: [GitHub governance as code](https://github.com/JacobPEvans/tofu-github) and the [docs site](https://github.com/JacobPEvans/docs).
+- Build and cloud tooling: [Splunk packaging pipelines](https://github.com/JacobPEvans/azure-pipelines-splunk-apps) and [AWS Bedrock configuration](https://github.com/JacobPEvans/tofu-aws-bedrock).
+- Observability and dashboards: [Splunk dashboards](https://github.com/JacobPEvans/splunk-homelab-dashboards), alerting, and collector definitions.
 
 The full table below is regenerated every week from each repository's own
-description and topics, so it never goes stale. (It also never takes a day
-off.)
+description and topics, so it never goes stale. (It also never takes a day off.)
 
 <!-- org-index:start -->
 ## Repositories
@@ -49,7 +42,7 @@ off.)
 | Repository | Description |
 | --- | --- |
 | [.github-ai](https://github.com/JacobPEvans/.github-ai) | Enterprise-central AI workflows: PR-Agent review and agent automation |
-| [docs](https://github.com/JacobPEvans/docs) | Source for the organization documentation site — Mintlify, MDX + docs.json, portable to any MDX-aware generator |
+| [docs](https://github.com/JacobPEvans/docs) | Source for the docs.jacobpevans.com documentation site — Mintlify, MDX + docs.json, portable to any MDX-aware generator |
 | [jpe-ai-voice](https://github.com/JacobPEvans/jpe-ai-voice) | Personal writing voice guide and Vale style for AI agents |
 | [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors) | sql_exporter collector definitions for the homelab Prometheus stack |
 | [tofu-aws-bedrock](https://github.com/JacobPEvans/tofu-aws-bedrock) | Deploy an AI-powered assistant with a public API endpoint using AWS Bedrock and Terraform. No authentication required—just send text via curl and get intelligent responses back. |
@@ -74,19 +67,16 @@ Use the shared reusable GitHub Actions workflows in
 Start with the organization defaults, documentation, and governance as code
 when setting up a repository.
 
-Every repository releases with
-[release-please](https://github.com/googleapis/release-please). Pin the moving
-major tag `v0` to get fixes and features as they land; pin an exact `vX.Y.Z`
-tag when you need the same bytes forever.
+Every repository releases with [release-please](https://github.com/googleapis/release-please).
+Pin the moving major tag `v0` to get fixes and features as they land; pin an exact
+`vX.Y.Z` tag when you need the same bytes forever.
 
 ## Contributing
 
-Issues and pull requests are welcome. Use
-[Conventional Commits](https://www.conventionalcommits.org), sign your
-commits, and let CI finish before asking for review: every pull request is
+Issues and pull requests are welcome. Use [Conventional Commits](https://www.conventionalcommits.org),
+sign your commits, and let CI finish before asking for review: every pull request is
 linted, tested and reviewed by more than one model before a human signs off.
-Found a security problem? Follow
-[`SECURITY.md`](https://github.com/JacobPEvans/.github/blob/main/SECURITY.md)
+Found a security problem? Follow [`SECURITY.md`](https://github.com/JacobPEvans/.github/blob/main/SECURITY.md)
 instead of opening an issue.
 
 ## The family 👪
@@ -103,10 +93,8 @@ instead of opening an issue.
 | [jpe-siem-observability](https://github.com/jpe-siem-observability) | Dashboards, alert rules and wall displays. We watch the watchers. |
 | [jpe-openbao-plugin-secrets](https://github.com/jpe-openbao-plugin-secrets) | OpenBao secrets-engine plugins. Keeping secrets is our Bao-nus. |
 
-Architecture, decisions and how the pieces connect:
-[docs.jacobpevans.com](https://docs.jacobpevans.com).
+Architecture, decisions and how the pieces connect: [docs.jacobpevans.com](https://docs.jacobpevans.com).
 
 ## License
 
-[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository
-says otherwise.
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository says otherwise.
