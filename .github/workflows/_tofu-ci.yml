@@ -244,6 +244,19 @@ jobs:
           # Internal module sources float on major tags vN by policy; tflint terraform_module_pinned_source enforces a non-branch ref.
           skip_check: CKV_TF_1,CKV_TF_2
 
+      - name: Setup tflint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
+        with:
+          # renovate: datasource=github-releases depName=terraform-linters/tflint
+          tflint_version: v0.66.0
+
+      # Replaces the skipped checkov checks whatever the caller's tflint input or .tflint.hcl:
+      # a git module source needs a ref that is not a default branch.
+      - name: Module sources pin a non-branch ref
+        run: |
+          : > "$RUNNER_TEMP/pinned-source.tflint.hcl"
+          tflint --recursive --config "$RUNNER_TEMP/pinned-source.tflint.hcl" --only terraform_module_pinned_source -f compact
+
   docs:
     name: terraform-docs
     if: ${{ inputs.docs_check }}

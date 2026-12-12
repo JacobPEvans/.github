@@ -125,6 +125,8 @@ test('checkov skips only the module-ref checks that floating major tags fail', (
   const tofu = readWorkflow('_tofu-ci.yml');
   assert.match(tofu, /^          skip_check: CKV_TF_1,CKV_TF_2$/m);
   assert.equal(tofu.match(/skip_check:/g).length, 1);
+  const security = tofu.slice(tofu.indexOf('\n  security:\n'), tofu.indexOf('\n  docs:\n'));
+  assert.match(security, /--only terraform_module_pinned_source/);
 });
 
 test('flake lock freshness is optional and included in the merge gate', () => {
