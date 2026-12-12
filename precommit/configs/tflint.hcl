@@ -41,3 +41,10 @@ rule "terraform_required_providers" {
 rule "terraform_required_version" {
   enabled = true
 }
+
+# Module sources need a ref that is not a default branch; internal modules
+# float on their major tag (vN).
+rule "terraform_module_pinned_source" {
+  enabled = true
+  style   = "flexible"
+}

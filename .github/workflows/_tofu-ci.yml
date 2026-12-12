@@ -241,6 +241,8 @@ jobs:
           directory: .
           soft_fail: false
           config_file: ${{ hashFiles('.checkov.yaml') != '' && '.checkov.yaml' || '' }}
+          # Internal module sources float on major tags vN by policy; tflint terraform_module_pinned_source enforces a non-branch ref.
+          skip_check: CKV_TF_1,CKV_TF_2
 
   docs:
     name: terraform-docs
