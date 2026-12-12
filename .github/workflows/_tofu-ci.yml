@@ -20,8 +20,9 @@
 #   security_scan  add a `Security scan` job: trivy config scan and checkov
 #                  over the caller repo root, honouring a caller trivy.yaml
 #                  / .checkov.yaml when present.
-#   docs_check     add a `terraform-docs` job: fails when README.md would
-#                  change under the caller's `.terraform-docs.yml`.
+#   docs_check     add a `terraform-docs` job; the caller's
+#                  `.terraform-docs.yml` must define `output.file` and
+#                  `output.mode`.
 name: _tofu-ci
 
 on:
@@ -62,8 +63,8 @@ on:
         default: false
       docs_check:
         description: >-
-          Add the `terraform-docs` job: fails when README.md would change
-          under the caller's `.terraform-docs.yml`.
+          Add the `terraform-docs` job; the caller's `.terraform-docs.yml`
+          must define `output.file` and `output.mode`.
         type: boolean
         required: false
         default: false
@@ -254,8 +255,8 @@ jobs:
       - name: terraform-docs check
         uses: terraform-docs/gh-actions@6de6da0cefcc6b4b7a5cbea4d79d97060733093c # v1.4.1
         with:
-          # Check mode against the caller's config; "disabled" is the
-          # action's own default for repos without a .terraform-docs.yml.
-          config-file: ${{ hashFiles('.terraform-docs.yml') != '' && '.terraform-docs.yml' || 'disabled' }}
+          config-file: .terraform-docs.yml
+          output-method: ""
+          template: ""
           fail-on-diff: true
           git-push: false

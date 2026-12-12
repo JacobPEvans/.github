@@ -105,6 +105,22 @@ test('the gate forwards the tofu-ci opt-in inputs to _tofu-ci.yml', () => {
   }
 });
 
+test('the tofu-ci opt-in jobs and steps run only when enabled', () => {
+  const tofu = readWorkflow('_tofu-ci.yml');
+  assert.match(
+    tofu,
+    /^  tofu:\n    name: OpenTofu\n    if: \$\{\{ contains\(fromJSON\(inputs\.engines\), 'tofu'\) \}\}$/m,
+  );
+  assert.match(
+    tofu,
+    /^  terraform:\n    name: Terraform\n    if: \$\{\{ contains\(fromJSON\(inputs\.engines\), 'terraform'\) \}\}$/m,
+  );
+  assert.match(tofu, /^  security:\n    name: Security scan\n    if: \$\{\{ inputs\.security_scan \}\}$/m);
+  assert.match(tofu, /^  docs:\n    name: terraform-docs\n    if: \$\{\{ inputs\.docs_check \}\}$/m);
+  assert.match(tofu, /^      - name: OpenTofu Test\n        if: \$\{\{ inputs\.test \}\}$/m);
+  assert.match(tofu, /^      - name: Terraform Test\n        if: \$\{\{ inputs\.test \}\}$/m);
+});
+
 test('flake lock freshness is optional and included in the merge gate', () => {
   const gate = readWorkflow('_ci-gate.yml');
   assert.match(

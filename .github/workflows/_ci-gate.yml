@@ -74,7 +74,9 @@
 #   ansible        -> gates `ansible_ci`
 #   terraform      -> gates `tofu_ci`; the opt-in extras `tofu_engines`,
 #                     `tofu_test`, `tofu_security_scan` and `tofu_docs_check`
-#                     pass through into `_tofu-ci.yml`
+#                     pass through into `_tofu-ci.yml`; `tofu_docs_check`
+#                     requires `.terraform-docs.yml` to define `output.file`
+#                     and `output.mode`
 #   extra          -> gates nothing here; exported as the `extra` output so a
 #                     caller can gate ONE repo-local job without a second
 #                     `changes` job of its own
@@ -339,7 +341,9 @@ on:
         type: boolean
         default: false
       tofu_docs_check:
-        description: Fail inside `_tofu-ci.yml` when README.md would change under the caller's `.terraform-docs.yml`
+        description: >-
+          Fail inside `_tofu-ci.yml` when README.md would change; the caller's
+          `.terraform-docs.yml` must define `output.file` and `output.mode`.
         type: boolean
         default: false
       osv_scan:
