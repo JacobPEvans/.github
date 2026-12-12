@@ -257,6 +257,10 @@
   color: "FBBF24"
   description: "Needs lead - an agent workflow stopped and a lead session must decide before it continues"
 
+- name: "agent-patch-guard:approved"
+  color: "16A34A"
+  description: "Patch guard approved - a human with triage access approved this reviewed test-removal exception"
+
 # -----------------------------------------------------------------------------
 # TRIAGE LABELS - Administrative
 # -----------------------------------------------------------------------------
