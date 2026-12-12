@@ -263,3 +263,14 @@ jobs:
           template: ""
           fail-on-diff: true
           git-push: false
+
+      # fail-on-diff only sees tracked files; a generated docs file that was
+      # never committed shows up as untracked instead.
+      - name: Fail on uncommitted generated docs
+        run: |
+          changes="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            echo "::error::terraform-docs output is not committed; run terraform-docs and commit the result"
+            exit 1
+          fi
