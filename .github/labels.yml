@@ -259,7 +259,7 @@
 
 - name: "agent-patch-guard:approved"
   color: "16A34A"
-  description: "Patch guard approved - a human with triage access approved this reviewed test-removal exception"
+  description: "Patch guard approved - a human reviewed this PR's Agent Patch Guard findings and accepts them"
 
 # -----------------------------------------------------------------------------
 # TRIAGE LABELS - Administrative
