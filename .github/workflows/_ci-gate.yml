@@ -72,7 +72,11 @@
 #                     (`file_size` also fires on `nix` and `terraform`)
 #   python         -> gates `python_security`
 #   ansible        -> gates `ansible_ci`
-#   terraform      -> gates `tofu_ci`
+#   terraform      -> gates `tofu_ci`; the opt-in extras `tofu_engines`,
+#                     `tofu_test`, `tofu_security_scan` and `tofu_docs_check`
+#                     pass through into `_tofu-ci.yml`; `tofu_docs_check`
+#                     requires `.terraform-docs.yml` to define `output.file`
+#                     and `output.mode`
 #   extra          -> gates nothing here; exported as the `extra` output so a
 #                     caller can gate ONE repo-local job without a second
 #                     `changes` job of its own
@@ -316,12 +320,32 @@ on:
           Enable `OpenTofu CI` (fmt/init/validate/tflint via `_tofu-ci.yml`,
           gated on `terraform` filter). Callers define a `terraform:` key in
           `filters` (e.g. `**.tf`, `**.tofu`, `.tflint.hcl`, `**/*.tfvars`).
+          Opt-in extras pass through: `tofu_engines`, `tofu_test`,
+          `tofu_security_scan`, `tofu_docs_check`.
         type: boolean
         default: false
       tofu_working_directories:
         description: JSON array of directories `_tofu-ci.yml` validates
         type: string
         default: '["."]'
+      tofu_engines:
+        description: JSON array of lint engines `_tofu-ci.yml` runs ("tofu" and/or "terraform")
+        type: string
+        default: '["tofu"]'
+      tofu_test:
+        description: Run engine tests (`tofu test` / `terraform test`) per directory after validate
+        type: boolean
+        default: false
+      tofu_security_scan:
+        description: Run trivy config + checkov scans of the caller repo root inside `_tofu-ci.yml`
+        type: boolean
+        default: false
+      tofu_docs_check:
+        description: >-
+          Fail inside `_tofu-ci.yml` when README.md would change; the caller's
+          `.terraform-docs.yml` must define `output.file` and `output.mode`.
+        type: boolean
+        default: false
       osv_scan:
         description: >-
           Enable `OSV Scanner` on every pull_request (differential scan; not
@@ -1010,6 +1034,10 @@ jobs:
     uses: ./.github/workflows/_tofu-ci.yml
     with:
       working_directories: ${{ inputs.tofu_working_directories }}
+      engines: ${{ inputs.tofu_engines }}
+      test: ${{ inputs.tofu_test }}
+      security_scan: ${{ inputs.tofu_security_scan }}
+      docs_check: ${{ inputs.tofu_docs_check }}
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
 
   # osv-scan is NOT filter-gated — a vulnerability scan must run on every
