@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.90.0](https://github.com/JacobPEvans/.github/compare/v1.89.0...v1.90.0) (2026-12-12)
+
+
+### Features
+
+* **profile:** present the enterprise front door ([#400](https://github.com/JacobPEvans/.github/issues/400)) ([7cbfea7](https://github.com/JacobPEvans/.github/commit/7cbfea717ef24a0f88a260ab2ff7be8ae1f60600))
+
 ## [1.89.0](https://github.com/JacobPEvans/.github/compare/v1.88.1...v1.89.0) (2026-12-12)
 
 
