@@ -255,9 +255,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The terraform-docs gh-action image bundles an older terraform-docs
-      # whose table output current markdownlint rejects; the pinned binary
-      # runs in check mode against the caller's .terraform-docs.yml.
+      # A pinned terraform-docs release checks the caller's generated docs
+      # against its .terraform-docs.yml; its table output passes markdownlint.
       - name: Install terraform-docs
         env:
           # renovate: datasource=github-releases depName=terraform-docs/terraform-docs
