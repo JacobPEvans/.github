@@ -90,10 +90,13 @@ jobs:
     steps:
       - name: Checkout caller repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Sparse-checkout the shared tflint config from this repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
