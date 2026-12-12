@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.88.0](https://github.com/JacobPEvans/.github/compare/v1.87.1...v1.88.0) (2026-12-12)
+
+
+### Features
+
+* **tofu-ci:** let internal module sources float on major tags ([#390](https://github.com/JacobPEvans/.github/issues/390)) ([7365034](https://github.com/JacobPEvans/.github/commit/7365034212f3a95dcfed0bb6be6532a8841252b4))
+
 ## [1.87.1](https://github.com/JacobPEvans/.github/compare/v1.87.0...v1.87.1) (2026-12-12)
 
 
