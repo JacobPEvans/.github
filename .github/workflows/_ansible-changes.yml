@@ -146,15 +146,22 @@ jobs:
           MOLECULE_SCENARIO_FILTERS: ${{ inputs.molecule_scenario_filters }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
+          export LC_ALL=C
+          shopt -s nullglob dotglob
           found="$(mktemp)"
+          filters="$(mktemp)"
+          trap 'rm -f "$found" "$filters"' EXIT
           for dir in molecule/*/; do
             [[ -f "${dir}molecule.yml" ]] || continue
-            name="${dir%/}"
-            printf '%s\n' "${name#molecule/}" >> "$found"
+            name="${dir#molecule/}"
+            name="${name%/}"
+            if [[ ! "$name" =~ ^[a-z0-9_][a-z0-9_-]*$ ]]; then
+              printf '::error::Invalid Molecule scenario directory name %q; expected ^[a-z0-9_][a-z0-9_-]*$\n' "$name" >&2
+              exit 1
+            fi
+            printf '%s\n' "$name" >> "$found"
           done
           LC_ALL=C sort -o "$found" "$found"
-          filters="$(mktemp)"
           while IFS= read -r name; do
             if grep -Eq "^[[:space:]]*(${name}|['\"]${name}['\"])[[:space:]]*:" <<<"${MOLECULE_SCENARIO_FILTERS:-}"; then
               continue
@@ -166,13 +173,13 @@ jobs:
               printf "  - 'molecule/resources/**'\n"
             } >> "$filters"
           done < "$found"
+          delimiter="MOLECULE_DISCOVERY_FILTERS_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
           {
             printf 'scenarios=%s\n' "$(jq -Rcs 'split("\n") | map(select(length > 0))' "$found")"
-            printf 'filters<<MOLECULE_DISCOVERY_FILTERS\n'
+            printf 'filters<<%s\n' "$delimiter"
             cat "$filters"
-            printf 'MOLECULE_DISCOVERY_FILTERS\n'
+            printf '%s\n' "$delimiter"
           } >> "$GITHUB_OUTPUT"
-          rm -f "$found" "$filters"
       - name: Require a previous commit for focused branch pushes
         if: >-
           ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' &&

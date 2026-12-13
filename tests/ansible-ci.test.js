@@ -1,8 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const test = require('node:test');
@@ -438,9 +438,10 @@ function runDiscovery(setup, envOverrides = {}) {
 }
 
 function discoveryFilters(output) {
-  const match = output.match(/^filters<<MOLECULE_DISCOVERY_FILTERS\n([\s\S]*?)^MOLECULE_DISCOVERY_FILTERS$/m);
+  const match = output.match(/^filters<<([^\n]+)\n([\s\S]*?)^\1$/m);
   assert.ok(match, 'discovery writes filters with a heredoc delimiter');
-  return match[1];
+  assert.match(match[1], /^MOLECULE_DISCOVERY_FILTERS_[a-f0-9]{32}$/);
+  return match[2];
 }
 
 function scenarioDirs(directory, ...names) {
@@ -574,4 +575,26 @@ test('the molecule matrix keeps explicit selection and widens to discovery only 
     [],
     'an empty discovery widens to nothing when no explicit scenarios were given',
   );
+});
+
+test('discovery rejects invalid scenario directory names before writing YAML or GITHUB_OUTPUT', () => {
+  for (const name of ['Uppercase', 'has space', 'has:colon', 'multi\nline', '.hidden']) {
+    const directory = mkdtempSync(join(tmpdir(), 'ansible-ci-invalid-discovery-'));
+    scenarioDirs(directory, name);
+    const output = join(directory, 'github-output');
+    const result = spawnSync('bash', ['-e', '-c', discoveryRunScript()], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_OUTPUT: output,
+        MOLECULE_SCENARIO_FILTERS: '',
+      },
+    });
+
+    assert.notEqual(result.status, 0, `${JSON.stringify(name)} fails discovery`);
+    assert.match(result.stderr, /::error::Invalid Molecule scenario directory name .*expected \^\[a-z0-9_\]\[a-z0-9_-\]\*\$/);
+    assert.equal(result.stdout, '', 'invalid names are rejected before YAML is emitted');
+    assert.equal(existsSync(output), false, 'invalid names are rejected before GITHUB_OUTPUT is written');
+  }
 });
