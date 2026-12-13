@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.0](https://github.com/JacobPEvans/.github/compare/v1.90.0...v1.91.0) (2026-12-13)
+
+
+### Features
+
+* **ansible-ci:** discover Molecule scenarios from the molecule directory ([#402](https://github.com/JacobPEvans/.github/issues/402)) ([fc42169](https://github.com/JacobPEvans/.github/commit/fc421699268ea721c695dfd528da5a27bd54ce71))
+
 ## [1.90.0](https://github.com/JacobPEvans/.github/compare/v1.89.0...v1.90.0) (2026-12-12)
 
 
