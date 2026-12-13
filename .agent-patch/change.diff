@@ -1,0 +1,391 @@
+diff --git a/.github/workflows/_ansible-changes.yml b/.github/workflows/_ansible-changes.yml
+index 219960e..050a26f 100644
+--- a/.github/workflows/_ansible-changes.yml
++++ b/.github/workflows/_ansible-changes.yml
+@@ -21,6 +21,15 @@ on:
+         description: YAML map of molecule scenario name -> paths, in dorny/paths-filter syntax.
+         type: string
+         default: ""
++      molecule_discover_scenarios:
++        description: >-
++          Opt in to discovery: when true and molecule_scenarios names no
++          scenario ('[]' or ''), every molecule/<name>/ directory holding a
++          molecule.yml becomes a scenario, filtered to roles/<name>/**,
++          molecule/<name>/** and the shared molecule/resources/**. Explicit
++          molecule_scenarios and molecule_scenario_filters still win.
++        type: boolean
++        default: false
+       molecule_contract_filters:
+         description: YAML map named contract_only for paths covered by caller-owned contract checks.
+         type: string
+@@ -56,6 +65,13 @@ on:
+           contract covers the change, and an empty string for the full suite
+           (selected by _ci-gate, a push to main, or an unmapped path).
+         value: ${{ jobs.changes.outputs.molecule_scenarios }}
++      molecule_discovered_scenarios:
++        description: >-
++          JSON array of every scenario molecule_discover_scenarios found
++          ('[]' when discovery is off or found nothing), so a caller can widen
++          the matrix to the full discovered set when the selection is the full
++          suite.
++        value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
+ 
+ permissions:
+   contents: read
+@@ -90,6 +106,10 @@ jobs:
+       # only after a push to main; focused PRs and branch pushes use mapped
+       # scenarios or [] when caller contracts cover the change.
+       molecule_scenarios: ${{ steps.scenario_scope.outputs.scenarios }}
++      # Every scenario discovery found, so a caller can run the full discovered
++      # set when the selection above widens to the full suite. '[]' when
++      # discovery is off or found no scenario.
++      molecule_discovered_scenarios: ${{ steps.molecule_discovery.outputs.scenarios || '[]' }}
+       tiny: ${{ steps.tiny.outputs.tiny }}
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+@@ -110,6 +130,44 @@ jobs:
+       - name: Note that no Molecule scenario exists
+         if: ${{ hashFiles('**/molecule/*/molecule.yml') == '' }}
+         run: echo "::notice::no Molecule scenarios in this repository, Molecule job not applicable"
++      # Discovery: adding a role must not edit the CI caller. With the opt-in
++      # and no explicit scenario list, every molecule/<name>/ directory that
++      # holds a molecule.yml is a scenario (shared folders such as
++      # molecule/resources hold no molecule.yml, so they are never one), each
++      # mapped to its own role and molecule paths plus the shared test files
++      # that affect every scenario. Runs on every event so a push to main can
++      # widen to the full discovered set even though classify skips there.
++      - name: Discover Molecule scenarios from the molecule directory
++        id: molecule_discovery
++        if: >-
++          ${{ inputs.molecule_discover_scenarios &&
++          (inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') }}
++        run: |
++          set -euo pipefail
++          shopt -s nullglob
++          found="$(mktemp)"
++          for dir in molecule/*/; do
++            [[ -f "${dir}molecule.yml" ]] || continue
++            name="${dir%/}"
++            printf '%s\n' "${name#molecule/}" >> "$found"
++          done
++          LC_ALL=C sort -o "$found" "$found"
++          filters="$(mktemp)"
++          while IFS= read -r name; do
++            {
++              printf '%s:\n' "$name"
++              printf "  - 'roles/%s/**'\n" "$name"
++              printf "  - 'molecule/%s/**'\n" "$name"
++              printf "  - 'molecule/resources/**'\n"
++            } >> "$filters"
++          done < "$found"
++          {
++            printf 'scenarios=%s\n' "$(jq -Rcs 'split("\n") | map(select(length > 0))' "$found")"
++            printf 'filters<<MOLECULE_DISCOVERY_FILTERS\n'
++            cat "$filters"
++            printf 'MOLECULE_DISCOVERY_FILTERS\n'
++          } >> "$GITHUB_OUTPUT"
++          rm -f "$found" "$filters"
+       - name: Require a previous commit for focused branch pushes
+         if: >-
+           ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' &&
+@@ -242,6 +300,7 @@ jobs:
+               - '.sops.yaml'
+               - 'llm-models.d/**'
+             ${{ inputs.molecule_scenario_filters }}
++            ${{ steps.molecule_discovery.outputs.filters }}
+             ${{ inputs.molecule_contract_filters }}
+       # Comparing this filtered count with the PR payload rejects any changed
+       # file outside the allowlist, including deletes and renames.
+@@ -283,7 +342,8 @@ jobs:
+           steps.filter.outputs.molecule == 'true' &&
+           steps.classify.outputs.full_matrix != 'true' &&
+           inputs.molecule_scenario_filters == '' &&
+-          inputs.molecule_contract_filters == '' }}
++          inputs.molecule_contract_filters == '' &&
++          steps.molecule_discovery.outputs.filters == '' }}
+         env:
+           MOLECULE_FILES: ${{ steps.filter.outputs.molecule_files }}
+         run: |
+@@ -297,7 +357,8 @@ jobs:
+           ${{ (github.event_name == 'pull_request' ||
+           (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+           (inputs.molecule_scenario_filters != '' ||
+-          inputs.molecule_contract_filters != '') }}
++          inputs.molecule_contract_filters != '' ||
++          steps.molecule_discovery.outputs.filters != '') }}
+         with:
+           repository: JacobPEvans/.github
+           ref: ${{ job.workflow_sha }}
+@@ -311,7 +372,8 @@ jobs:
+           ${{ (github.event_name == 'pull_request' ||
+           (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+           (inputs.molecule_scenario_filters != '' ||
+-          inputs.molecule_contract_filters != '') }}
++          inputs.molecule_contract_filters != '' ||
++          steps.molecule_discovery.outputs.filters != '') }}
+         env:
+           CHANGED_FILES: ${{ steps.classify.outputs.changed_files }}
+           MATCHED_FILTERS: ${{ steps.classify.outputs.changes }}
+diff --git a/.github/workflows/_ansible-ci.yml b/.github/workflows/_ansible-ci.yml
+index cf313cc..5155c74 100644
+--- a/.github/workflows/_ansible-ci.yml
++++ b/.github/workflows/_ansible-ci.yml
+@@ -8,9 +8,11 @@
+ #   changes      -> _ansible-changes.yml, which runs dorny/paths-filter on ONE
+ #                   standardized filter (incl. *.j2)
+ #   ansible-lint -> ansible/ansible-lint
+-#   molecule     -> matrix from the caller's `molecule_scenarios`, narrowed on
+-#                   a pull request by `molecule_scenario_filters`, optional
+-#                   Doppler secrets via dopplerhq/secrets-fetch-action
++#   molecule     -> matrix from the caller's `molecule_scenarios` (or, with
++#                   `molecule_discover_scenarios`, discovered from every
++#                   molecule/<name>/ directory holding a molecule.yml),
++#                   narrowed on a pull request by `molecule_scenario_filters`,
++#                   optional Doppler secrets via dopplerhq/secrets-fetch-action
+ #   token-limits -> _token-limits.yml, so a repo's .token-limits.yaml is
+ #                   enforced; a no-op where that file is absent
+ #   gate         -> aggregates child results; uses the required "Merge Gate"
+@@ -78,6 +80,19 @@ on:
+           merge.
+         type: string
+         default: ""
++      molecule_discover_scenarios:
++        description: >-
++          Discover the Molecule scenarios from the molecule directory instead
++          of listing them in the caller. When true and molecule_scenarios is
++          empty ('[]' or ''), every molecule/<name>/ directory holding a
++          molecule.yml becomes a scenario, each filtered to roles/<name>/**,
++          molecule/<name>/** and the shared molecule/resources/**, so adding a
++          role never has to edit this caller. On a pull request only the
++          scenarios whose filter matched run; a push to the default branch or
++          full_suite runs all discovered scenarios. Explicit molecule_scenarios
++          and molecule_scenario_filters still win.
++        type: boolean
++        default: false
+       molecule_contract_filters:
+         description: >-
+           Optional path-filter map named contract_only for files covered by caller-owned
+@@ -187,6 +202,12 @@ on:
+           that own Molecule locally (`molecule: false`) read this output so
+           every repo shares ONE change-detection definition.
+         value: ${{ jobs.changes.outputs.molecule_scenarios }}
++      molecule_discovered_scenarios:
++        description: >-
++          JSON array of every scenario `molecule_discover_scenarios` found
++          ('[]' when discovery is off or found nothing), for callers that own
++          Molecule locally and widen to the full suite.
++        value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
+ 
+ permissions:
+   contents: read
+@@ -201,6 +222,7 @@ jobs:
+       molecule: ${{ inputs.molecule }}
+       molecule_scenarios: ${{ inputs.molecule_scenarios }}
+       molecule_scenario_filters: ${{ inputs.molecule_scenario_filters }}
++      molecule_discover_scenarios: ${{ inputs.molecule_discover_scenarios }}
+       molecule_contract_filters: ${{ inputs.molecule_contract_filters }}
+       runner_label: ${{ inputs.runner_label }}
+ 
+@@ -328,8 +350,10 @@ jobs:
+       fail-fast: false
+       matrix:
+         # Empty means "run everything" — the changes job already applied every
+-        # widening rule (see its output comment).
+-        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || inputs.molecule_scenarios) }}
++        # widening rule (see its output comment). With discovery on and no
++        # explicit scenarios, an empty full-suite selection widens to every
++        # discovered scenario instead of the caller's empty list.
++        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || (inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+diff --git a/README.md b/README.md
+index 2cf1290..019914b 100644
+--- a/README.md
++++ b/README.md
+@@ -126,3 +126,21 @@ the existing 25- and 15-minute defaults; both are capped at 360 minutes.
+ `molecule_roles_path` can add a
+ caller-repository-relative role path; its empty default uses the configured
+ Ansible home. Repo-specific jobs remain in the caller.
++
++## Ansible CI reusable workflow
++
++Callers of `.github/workflows/_ansible-ci.yml` list their Molecule scenarios with
++`molecule_scenarios` (a JSON array) and map each to changed paths with
++`molecule_scenario_filters` (a YAML map of scenario -> path globs). Set
++`molecule_discover_scenarios: true` and leave `molecule_scenarios` empty (`'[]'`
++or `''`) instead, and the scenarios are discovered from the repository: every
++`molecule/<name>/` directory holding a `molecule.yml` becomes a scenario
++(shared folders such as `molecule/resources` hold no `molecule.yml`, so they
++are never one), each filtered to `roles/<name>/**`, `molecule/<name>/**` and
++the shared `molecule/resources/**`. Pull requests run only the discovered
++scenarios whose filter matched their changed paths; a push to the default
++branch or `full_suite` runs all discovered scenarios. Explicit
++`molecule_scenarios` and `molecule_scenario_filters` still win when given, so
++adding a role never has to edit the CI caller. The full discovered set is also
++exported as the `molecule_discovered_scenarios` output for callers that run
++Molecule in their own jobs.
+diff --git a/tests/ansible-ci.test.js b/tests/ansible-ci.test.js
+index cf66959..f899de5 100644
+--- a/tests/ansible-ci.test.js
++++ b/tests/ansible-ci.test.js
+@@ -2,7 +2,7 @@
+ 
+ const assert = require('node:assert/strict');
+ const { execFileSync } = require('node:child_process');
+-const { mkdtempSync, readFileSync } = require('node:fs');
++const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+ const { join } = require('node:path');
+ const { tmpdir } = require('node:os');
+ const test = require('node:test');
+@@ -160,12 +160,13 @@ test('shared Ansible CI delegates change selection to the reusable workflow and
+     'molecule',
+     'molecule_scenarios',
+     'molecule_scenario_filters',
++    'molecule_discover_scenarios',
+     'molecule_contract_filters',
+     'runner_label',
+   ]) {
+     assert.ok(ansibleCi.includes(`      ${input}: \${{ inputs.${input} }}`), `${input} is forwarded`);
+   }
+-  for (const output of ['ansible', 'molecule', 'tiny', 'renovate_config', 'renovate_config_present', 'molecule_scenarios']) {
++  for (const output of ['ansible', 'molecule', 'tiny', 'renovate_config', 'renovate_config_present', 'molecule_scenarios', 'molecule_discovered_scenarios']) {
+     assert.ok(ansibleCi.includes(`value: \${{ jobs.changes.outputs.${output} }}`), `${output} stays public`);
+     assert.ok(ansibleChanges.includes(`value: \${{ jobs.changes.outputs.${output} }}`), `${output} is exported`);
+   }
+@@ -407,3 +408,135 @@ test('a Markdown-only change selects no lint or Molecule outside the push to mai
+     /ansible: >-\n\s+\$\{\{ inputs\.full_suite\n\s+\|\| \(steps\.filter\.outputs\.ansible == 'true'\n\s+&& steps\.nondocs\.outputs\.match == 'true'\)/,
+   );
+ });
++
++// Discovery helpers: extract the discovery step's inline script and run it in
++// a temporary repository tree, the same way tinyRunScript exercises the tiny step.
++function discoveryRunScript() {
++  const step = ansibleChanges.slice(ansibleChanges.indexOf('- name: Discover Molecule scenarios'));
++  const run = step.match(/\n        run: \|\n((?: {10}[^\n]*(?:\n|$))*)/);
++  assert.ok(run, 'discovery step has an inline run script');
++  return run[1]
++    .split('\n')
++    .filter(Boolean)
++    .map((line) => line.slice(10))
++    .join('\n');
++}
++
++function runDiscovery(setup) {
++  const directory = mkdtempSync(join(tmpdir(), 'ansible-ci-discovery-'));
++  setup(directory);
++  const output = join(directory, 'github-output');
++  execFileSync('bash', ['-e', '-c', discoveryRunScript()], {
++    cwd: directory,
++    env: { PATH: process.env.PATH, GITHUB_OUTPUT: output },
++  });
++  return readFileSync(output, 'utf8');
++}
++
++function scenarioDirs(directory, ...names) {
++  for (const name of names) {
++    mkdirSync(join(directory, 'molecule', name), { recursive: true });
++    writeFileSync(join(directory, 'molecule', name, 'molecule.yml'), '');
++  }
++}
++
++// Evaluates the molecule job's matrix expression for one selection state.
++function moleculeMatrix({ scope = '', discovered = '[]', discover = false, scenarios = '["default"]' }) {
++  const match = ansibleCi.match(/^ {8}scenario: \$\{\{ (fromJSON\(.*\)) \}\}$/m);
++  assert.ok(match, 'the molecule job has a scenario matrix expression');
++  const expression = match[1]
++    .replaceAll('needs.changes.outputs.molecule_discovered_scenarios', JSON.stringify(discovered))
++    .replaceAll('needs.changes.outputs.molecule_scenarios', JSON.stringify(scope))
++    .replaceAll('inputs.molecule_discover_scenarios', String(discover))
++    .replaceAll('inputs.molecule_scenarios', JSON.stringify(scenarios))
++    .replace('fromJSON(', 'JSON.parse(');
++  return new Function(`return (${expression});`)();
++}
++
++test('scenario discovery is an opt-in boolean that defaults off in both workflows', () => {
++  for (const [text, label] of [[ansibleCi, '_ansible-ci.yml'], [ansibleChanges, '_ansible-changes.yml']]) {
++    assert.match(
++      text,
++      /\n {6}molecule_discover_scenarios:\n {8}description: >-\n(?: {8,}[^\n]*\n)+ {8}type: boolean\n {8}default: false\n/,
++      `${label} declares molecule_discover_scenarios as an opt-in boolean`,
++    );
++  }
++});
++
++test('discovery only replaces an empty explicit scenario list', () => {
++  assert.match(
++    ansibleChanges,
++    /id: molecule_discovery\n {8}if: >-\n {10}\$\{\{ inputs\.molecule_discover_scenarios &&\n {10}\(inputs\.molecule_scenarios == '' \|\| inputs\.molecule_scenarios == '\[\]'\) \}\}/,
++  );
++});
++
++test('discovery finds every molecule directory with a molecule.yml, sorted, plus the shared resources filter', () => {
++  const output = runDiscovery((directory) => {
++    scenarioDirs(directory, 'default', 'beta');
++    mkdirSync(join(directory, 'molecule', 'resources'), { recursive: true });
++    writeFileSync(join(directory, 'molecule', 'resources', 'inventory.yml'), '');
++    mkdirSync(join(directory, 'molecule', 'notes'), { recursive: true });
++  });
++  assert.match(output, /^scenarios=\["beta","default"\]$/m);
++  for (const name of ['beta', 'default']) {
++    assert.ok(
++      output.includes(`${name}:\n  - 'roles/${name}/**'\n  - 'molecule/${name}/**'\n  - 'molecule/resources/**'\n`),
++      `${name} is filtered to its role, its molecule directory and the shared resources`,
++    );
++  }
++  assert.doesNotMatch(output, /^resources:/m, 'the shared resources folder is never a scenario');
++  assert.doesNotMatch(output, /^notes:/m, 'a directory without molecule.yml is not a scenario');
++});
++
++test('discovery without a molecule directory selects nothing and emits empty filters', () => {
++  const output = runDiscovery(() => {});
++  assert.match(output, /^scenarios=\[\]$/m);
++  assert.match(output, /^filters<<MOLECULE_DISCOVERY_FILTERS\nMOLECULE_DISCOVERY_FILTERS$/m);
++});
++
++test('discovered filters feed the same classify filter and selector steps as explicit filters', () => {
++  assert.match(
++    ansibleChanges,
++    /\$\{\{ inputs\.molecule_scenario_filters \}\}\n {12}\$\{\{ steps\.molecule_discovery\.outputs\.filters \}\}\n {12}\$\{\{ inputs\.molecule_contract_filters \}\}/,
++  );
++  const selectorGates = [
++    ...ansibleChanges.matchAll(
++      /\(inputs\.molecule_scenario_filters != '' \|\|\n {10}inputs\.molecule_contract_filters != '' \|\|\n {10}steps\.molecule_discovery\.outputs\.filters != ''\) \}\}/g,
++    ),
++  ];
++  assert.equal(selectorGates.length, 2, 'the selector checkout and selection both run with discovered filters');
++  assert.match(
++    ansibleChanges,
++    /inputs\.molecule_contract_filters == '' &&\n {10}steps\.molecule_discovery\.outputs\.filters == '' \}\}/,
++    'the unmapped-path warning step yields to the selector when discovery produced filters',
++  );
++});
++
++test('the full discovered set is published so the caller can widen the full-suite matrix', () => {
++  assert.match(
++    ansibleChanges,
++    /molecule_discovered_scenarios: \$\{\{ steps\.molecule_discovery\.outputs\.scenarios \|\| '\[\]' \}\}/,
++  );
++  assert.match(ansibleChanges, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
++  assert.match(ansibleCi, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
++});
++
++test('the molecule matrix keeps explicit selection and widens to discovery only for the full suite', () => {
++  assert.deepEqual(
++    moleculeMatrix({ scope: '["explicit"]', discover: true, discovered: '["a","b"]', scenarios: '["default"]' }),
++    ['explicit'],
++    'an explicit selection wins over discovery',
++  );
++  assert.deepEqual(moleculeMatrix({ scope: '[]', discover: true, discovered: '["a","b"]' }), [], 'a covered change still selects no scenario');
++  assert.deepEqual(
++    moleculeMatrix({ scope: '', discover: true, discovered: '["beta","default"]' }),
++    ['beta', 'default'],
++    'the full suite runs every discovered scenario',
++  );
++  assert.deepEqual(
++    moleculeMatrix({ scope: '', discover: false, scenarios: '["default"]' }),
++    ['default'],
++    'discovery off keeps today\'s fallback to the explicit list',
++  );
++  assert.deepEqual(moleculeMatrix({ scope: '', discover: true, discovered: '[]' }), [], 'an empty discovery widens to nothing');
++});
