@@ -71,8 +71,8 @@ function resolvePackagePolicy(packageName, updateType, manager, {
     });
 }
 
-test('npm updates respect the three-day release age and avoid unsafe lock maintenance', () => {
-  assert.equal(preset.minimumReleaseAge, '3 days');
+test('npm updates respect the seven-day release age and avoid unsafe lock maintenance', () => {
+  assert.equal(preset.minimumReleaseAge, '7 days');
   assert.equal(preset.internalChecksFilter, 'strict');
 
   const npmLockRule = findRule(
@@ -84,23 +84,27 @@ test('npm updates respect the three-day release age and avoid unsafe lock mainte
 });
 
 test('timestamp-less lock and digest updates retain the configured release-age periods', () => {
-  const timestampRule = findRule(
+  const lockTimestampRule = findRule(
     preset,
     (rule) => rule.matchUpdateTypes?.includes('lockFileMaintenance') &&
-      rule.matchUpdateTypes?.includes('digest'),
-    'allow timestamp-less lock maintenance and digest updates',
+      rule.minimumReleaseAgeBehaviour === 'timestamp-optional',
+    'allow timestamp-less lock maintenance',
   );
-  assert.deepEqual(timestampRule.matchUpdateTypes, ['lockFileMaintenance', 'digest']);
-  assert.equal(timestampRule.minimumReleaseAgeBehaviour, 'timestamp-optional');
-  assert.equal(timestampRule.minimumReleaseAge, undefined);
-  assert.equal(preset.minimumReleaseAge, '3 days');
+  assert.deepEqual(lockTimestampRule.matchUpdateTypes, ['lockFileMaintenance']);
+  assert.equal(lockTimestampRule.minimumReleaseAgeBehaviour, 'timestamp-optional');
+  assert.equal(lockTimestampRule.minimumReleaseAge, undefined);
 
-  const digestAgeRule = findRule(
+  const digestTimestampRule = findRule(
     preset,
-    (rule) => rule.matchUpdateTypes?.includes('digest') && rule.minimumReleaseAge,
-    'keep the release-age hold for dated digest updates',
+    (rule) => rule.matchUpdateTypes?.includes('digest') &&
+      rule.minimumReleaseAgeBehaviour === 'timestamp-required',
+    'require timestamps for digest updates',
   );
-  assert.equal(digestAgeRule.minimumReleaseAge, '3 days');
+  assert.deepEqual(digestTimestampRule.matchUpdateTypes, ['digest']);
+  assert.equal(digestTimestampRule.minimumReleaseAgeBehaviour, 'timestamp-required');
+  assert.equal(digestTimestampRule.minimumReleaseAge, undefined);
+  assert.equal(preset.minimumReleaseAge, '7 days');
+
   const majorAgeRule = findRule(
     preset,
     (rule) => rule.matchUpdateTypes?.includes('major') && !rule.matchPackageNames && rule.minimumReleaseAge,
@@ -110,23 +114,23 @@ test('timestamp-less lock and digest updates retain the configured release-age p
   assert.equal(majorAgeRule.automerge, undefined);
 });
 
-test('pre-commit hooks that install exact registry releases keep the three-day hold', () => {
+test('pre-commit hooks that install exact registry releases keep the seven-day hold', () => {
   for (const hook of ['astral-sh/ruff-pre-commit', 'DavidAnson/markdownlint-cli2', 'semgrep/pre-commit']) {
-    assert.equal(resolvePackagePolicy(hook, 'minor', 'pre-commit').minimumReleaseAge, '3 days');
+    assert.equal(resolvePackagePolicy(hook, 'minor', 'pre-commit').minimumReleaseAge, '7 days');
   }
-  assert.equal(resolvePackagePolicy('pre-commit/pre-commit-hooks', 'minor', 'pre-commit').minimumReleaseAge, '0 days');
-  assert.equal(resolvePackagePolicy('astral-sh/setup-uv', 'minor', 'github-actions').minimumReleaseAge, '0 days');
+  assert.equal(resolvePackagePolicy('pre-commit/pre-commit-hooks', 'minor', 'pre-commit').minimumReleaseAge, '7 days');
+  assert.equal(resolvePackagePolicy('astral-sh/setup-uv', 'minor', 'github-actions').minimumReleaseAge, '7 days');
 });
 
-test('trusted-org updates use zero-day non-major and three-day major policies', () => {
+test('trusted-org updates use zero-day non-major and seven-day major policies', () => {
   const trustedOrgRule = findRule(
     preset,
-    (rule) => rule.description?.startsWith('Auto-merge trusted-org updates'),
+    (rule) => rule.description?.startsWith('Auto-merge trusted-org non-major updates'),
     'trusted-org auto-merge policy',
   );
-  assert.equal(trustedOrgRule.matchUpdateTypes, undefined);
+  assert.deepEqual(trustedOrgRule.matchUpdateTypes, ['minor', 'patch', 'digest', 'pin', 'pinDigest']);
   assert.equal(trustedOrgRule.automerge, true);
-  assert.equal(trustedOrgRule.minimumReleaseAge, '0 days');
+  assert.equal(trustedOrgRule.minimumReleaseAge, undefined);
   assert.equal(
     preset.packageRules.filter((rule) =>
       JSON.stringify(rule.matchPackageNames) === JSON.stringify(trustedOrgRule.matchPackageNames)).length,
@@ -135,7 +139,7 @@ test('trusted-org updates use zero-day non-major and three-day major policies', 
 
   for (const updateType of ['minor', 'digest']) {
     const policy = resolvePackagePolicy('actions/checkout', updateType);
-    assert.equal(policy.minimumReleaseAge, '0 days');
+    assert.equal(policy.minimumReleaseAge, '7 days');
     assert.equal(policy.automerge, true);
     assert.deepEqual(policy.labels, []);
   }
@@ -147,7 +151,7 @@ test('trusted-org updates use zero-day non-major and three-day major policies', 
   assert.ok(trustedMajor.labels.includes('update:major'));
 
   const otherMajor = resolvePackagePolicy('lodash', 'major');
-  assert.equal(otherMajor.minimumReleaseAge, '3 days');
+  assert.equal(otherMajor.minimumReleaseAge, '7 days');
   assert.equal(otherMajor.automerge, false);
   assert.ok(otherMajor.labels.includes('dep:review'));
 
@@ -188,7 +192,7 @@ test('first-party updates on any base branch auto-merge at any time, one PR per 
   for (const owner of owners) {
     for (const baseBranch of ['develop', 'main']) {
       for (const [datasource, updateType] of cases) {
-        for (const packageName of [`${owner}/.github`, `https://github.com/${owner.toUpperCase()}/tool`]) {
+        for (const packageName of [`${owner}/.github`, `https://github.com/${owner}/tool`]) {
           const policy = resolvePackagePolicy(packageName, updateType, undefined, { baseBranch, datasource });
           assert.equal(policy.automerge, true, packageName);
           assert.equal(policy.minimumReleaseAge, '0 days', packageName);

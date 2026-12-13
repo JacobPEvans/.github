@@ -595,7 +595,7 @@
       "enabled": false
     },
     {
-      "description": "First-party updates skip the seven-day hold because it protects against bad upstream releases, not our own.",
+      "description": "First-party updates from the listed owners skip the seven-day hold because it protects against bad upstream releases, not our own.",
       "matchPackageNames": [
         "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
