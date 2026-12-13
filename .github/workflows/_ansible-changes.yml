@@ -21,6 +21,15 @@ on:
         description: YAML map of molecule scenario name -> paths, in dorny/paths-filter syntax.
         type: string
         default: ""
+      molecule_discover_scenarios:
+        description: >-
+          Opt in to discovery: when true and molecule_scenarios names no
+          scenario ('[]' or ''), every molecule/<name>/ directory holding a
+          molecule.yml becomes a scenario, filtered to roles/<name>/**,
+          molecule/<name>/** and the shared molecule/resources/**. Explicit
+          molecule_scenarios and molecule_scenario_filters still win.
+        type: boolean
+        default: false
       molecule_contract_filters:
         description: YAML map named contract_only for paths covered by caller-owned contract checks.
         type: string
@@ -56,6 +65,13 @@ on:
           contract covers the change, and an empty string for the full suite
           (selected by _ci-gate, a push to main, or an unmapped path).
         value: ${{ jobs.changes.outputs.molecule_scenarios }}
+      molecule_discovered_scenarios:
+        description: >-
+          JSON array of every scenario molecule_discover_scenarios found
+          ('[]' when discovery is off or found nothing), so a caller can widen
+          the matrix to the full discovered set when the selection is the full
+          suite.
+        value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
 
 permissions:
   contents: read
@@ -90,6 +106,10 @@ jobs:
       # only after a push to main; focused PRs and branch pushes use mapped
       # scenarios or [] when caller contracts cover the change.
       molecule_scenarios: ${{ steps.scenario_scope.outputs.scenarios }}
+      # Every scenario discovery found, so a caller can run the full discovered
+      # set when the selection above widens to the full suite. '[]' when
+      # discovery is off or found no scenario.
+      molecule_discovered_scenarios: ${{ steps.molecule_discovery.outputs.scenarios || '[]' }}
       tiny: ${{ steps.tiny.outputs.tiny }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -110,6 +130,49 @@ jobs:
       - name: Note that no Molecule scenario exists
         if: ${{ hashFiles('**/molecule/*/molecule.yml') == '' }}
         run: echo "::notice::no Molecule scenarios in this repository, Molecule job not applicable"
+      # Discovery: adding a role must not edit the CI caller. With the opt-in
+      # and no explicit scenario list, every molecule/<name>/ directory that
+      # holds a molecule.yml is a scenario (shared folders such as
+      # molecule/resources hold no molecule.yml, so they are never one), each
+      # mapped to its own role and molecule paths plus the shared test files
+      # that affect every scenario. Runs on every event so a push to main can
+      # widen to the full discovered set even though classify skips there.
+      - name: Discover Molecule scenarios from the molecule directory
+        id: molecule_discovery
+        if: >-
+          ${{ inputs.molecule_discover_scenarios &&
+          (inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') }}
+        env:
+          MOLECULE_SCENARIO_FILTERS: ${{ inputs.molecule_scenario_filters }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found="$(mktemp)"
+          for dir in molecule/*/; do
+            [[ -f "${dir}molecule.yml" ]] || continue
+            name="${dir%/}"
+            printf '%s\n' "${name#molecule/}" >> "$found"
+          done
+          LC_ALL=C sort -o "$found" "$found"
+          filters="$(mktemp)"
+          while IFS= read -r name; do
+            if grep -Eq "^[[:space:]]*(${name}|['\"]${name}['\"])[[:space:]]*:" <<<"${MOLECULE_SCENARIO_FILTERS:-}"; then
+              continue
+            fi
+            {
+              printf '%s:\n' "$name"
+              printf "  - 'roles/%s/**'\n" "$name"
+              printf "  - 'molecule/%s/**'\n" "$name"
+              printf "  - 'molecule/resources/**'\n"
+            } >> "$filters"
+          done < "$found"
+          {
+            printf 'scenarios=%s\n' "$(jq -Rcs 'split("\n") | map(select(length > 0))' "$found")"
+            printf 'filters<<MOLECULE_DISCOVERY_FILTERS\n'
+            cat "$filters"
+            printf 'MOLECULE_DISCOVERY_FILTERS\n'
+          } >> "$GITHUB_OUTPUT"
+          rm -f "$found" "$filters"
       - name: Require a previous commit for focused branch pushes
         if: >-
           ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' &&
@@ -242,6 +305,7 @@ jobs:
               - '.sops.yaml'
               - 'llm-models.d/**'
             ${{ inputs.molecule_scenario_filters }}
+            ${{ steps.molecule_discovery.outputs.filters }}
             ${{ inputs.molecule_contract_filters }}
       # Comparing this filtered count with the PR payload rejects any changed
       # file outside the allowlist, including deletes and renames.
@@ -283,7 +347,8 @@ jobs:
           steps.filter.outputs.molecule == 'true' &&
           steps.classify.outputs.full_matrix != 'true' &&
           inputs.molecule_scenario_filters == '' &&
-          inputs.molecule_contract_filters == '' }}
+          inputs.molecule_contract_filters == '' &&
+          steps.molecule_discovery.outputs.filters == '' }}
         env:
           MOLECULE_FILES: ${{ steps.filter.outputs.molecule_files }}
         run: |
@@ -297,7 +362,8 @@ jobs:
           ${{ (github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
           (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '') }}
+          inputs.molecule_contract_filters != '' ||
+          steps.molecule_discovery.outputs.filters != '') }}
         with:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
@@ -311,7 +377,8 @@ jobs:
           ${{ (github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
           (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '') }}
+          inputs.molecule_contract_filters != '' ||
+          steps.molecule_discovery.outputs.filters != '') }}
         env:
           CHANGED_FILES: ${{ steps.classify.outputs.changed_files }}
           MATCHED_FILTERS: ${{ steps.classify.outputs.changes }}

@@ -8,9 +8,11 @@
 #   changes      -> _ansible-changes.yml, which runs dorny/paths-filter on ONE
 #                   standardized filter (incl. *.j2)
 #   ansible-lint -> ansible/ansible-lint
-#   molecule     -> matrix from the caller's `molecule_scenarios`, narrowed on
-#                   a pull request by `molecule_scenario_filters`, optional
-#                   Doppler secrets via dopplerhq/secrets-fetch-action
+#   molecule     -> matrix from the caller's `molecule_scenarios` (or, with
+#                   `molecule_discover_scenarios`, discovered from every
+#                   molecule/<name>/ directory holding a molecule.yml),
+#                   narrowed on a pull request by `molecule_scenario_filters`,
+#                   optional Doppler secrets via dopplerhq/secrets-fetch-action
 #   token-limits -> _token-limits.yml, so a repo's .token-limits.yaml is
 #                   enforced; a no-op where that file is absent
 #   gate         -> aggregates child results; uses the required "Merge Gate"
@@ -78,6 +80,19 @@ on:
           merge.
         type: string
         default: ""
+      molecule_discover_scenarios:
+        description: >-
+          Discover the Molecule scenarios from the molecule directory instead
+          of listing them in the caller. When true and molecule_scenarios is
+          empty ('[]' or ''), every molecule/<name>/ directory holding a
+          molecule.yml becomes a scenario, each filtered to roles/<name>/**,
+          molecule/<name>/** and the shared molecule/resources/**, so adding a
+          role never has to edit the caller. On a pull request only the
+          scenarios whose filter matched run; a push to the default branch or
+          full_suite runs all discovered scenarios. Explicit molecule_scenarios
+          and molecule_scenario_filters still win.
+        type: boolean
+        default: false
       molecule_contract_filters:
         description: >-
           Optional path-filter map named contract_only for files covered by caller-owned
@@ -187,6 +202,12 @@ on:
           that own Molecule locally (`molecule: false`) read this output so
           every repo shares ONE change-detection definition.
         value: ${{ jobs.changes.outputs.molecule_scenarios }}
+      molecule_discovered_scenarios:
+        description: >-
+          JSON array of every scenario `molecule_discover_scenarios` found
+          ('[]' when discovery is off or found nothing), for callers that own
+          Molecule locally and widen to the full suite.
+        value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
 
 permissions:
   contents: read
@@ -201,6 +222,7 @@ jobs:
       molecule: ${{ inputs.molecule }}
       molecule_scenarios: ${{ inputs.molecule_scenarios }}
       molecule_scenario_filters: ${{ inputs.molecule_scenario_filters }}
+      molecule_discover_scenarios: ${{ inputs.molecule_discover_scenarios }}
       molecule_contract_filters: ${{ inputs.molecule_contract_filters }}
       runner_label: ${{ inputs.runner_label }}
 
@@ -328,8 +350,10 @@ jobs:
       fail-fast: false
       matrix:
         # Empty means "run everything" — the changes job already applied every
-        # widening rule (see its output comment).
-        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || inputs.molecule_scenarios) }}
+        # widening rule (see its output comment). With discovery on and no
+        # explicit scenarios, an empty full-suite selection widens to every
+        # discovered scenario instead of the caller's empty list.
+        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
