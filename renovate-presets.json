@@ -3,7 +3,7 @@
   "description": [
     "Single Renovate policy master for JacobPEvans and dryvist repositories. It extends no other repository's config; dryvist/.github re-exports these presets as pass-throughs.",
     "Scheduled updates open on Saturday 00:00-05:59 America/Indiana/Indianapolis time, with separate PRs for majors and grouped non-majors. First-party GitHub dependency updates from the listed owners open at any time, one PR per dependency.",
-    "Three-day stabilization for third-party non-major and major updates; trusted-org majors keep the three-day hold, while trusted-org non-majors and first-party packages have no hold. Renovate merges directly (platformAutomerge false). Shared custom managers live here; Nix support is enabled by the dedicated Nix preset."
+    "Third-party non-major updates have a seven-day stabilization hold; third-party majors remain manual after three days. First-party updates have no release-age hold, vulnerability alerts keep a one-day hold, and lock-file maintenance keeps its separate schedule. Renovate merges directly (platformAutomerge false). Shared custom managers live here; Nix support is enabled by the dedicated Nix preset."
   ],
   "extends": [
     "group:allNonMajor"
@@ -38,14 +38,14 @@
     ".github/workflows/agentics-maintenance.yml",
     ".github/aw/**"
   ],
-  "minimumReleaseAge": "3 days",
+  "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "timezone": "America/Indiana/Indianapolis",
   "schedule": [
     "* 0-5 * * 6"
   ],
   "vulnerabilityAlerts": {
-    "description": "Security/CVE PRs open at any time with a one-day stabilization hold, shorter than the default three-day hold so vulnerability fixes are not delayed, then auto-merge after required checks pass.",
+    "description": "Security/CVE PRs open at any time with a one-day stabilization hold, shorter than the default seven-day hold so vulnerability fixes are not delayed, then auto-merge after required checks pass.",
     "enabled": true,
     "schedule": [
       "at any time"
@@ -332,14 +332,14 @@
       ]
     },
     {
-      "description": "Keep major updates manual unless a later rule enables auto-merge.",
+      "description": "Keep all major updates manual after the three-day stabilization hold.",
       "matchUpdateTypes": [
         "major"
       ],
       "automerge": false
     },
     {
-      "description": "Auto-merge minor, patch, digest, and pin updates after three days and green checks.",
+      "description": "Auto-merge minor, patch, digest, and pin updates after seven days and green checks.",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -348,7 +348,7 @@
         "pinDigest"
       ],
       "automerge": true,
-      "minimumReleaseAge": "3 days"
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Pin GitHub Actions refs to SHA digests.",
@@ -385,15 +385,7 @@
       "pinDigests": false
     },
     {
-      "description": "Hold npm and bun releases seven days before proposing them, matching minimumReleaseAge in consumers' bunfig.toml so Renovate never proposes a release younger than bun will install.",
-      "matchManagers": [
-        "npm",
-        "bun"
-      ],
-      "minimumReleaseAge": "7 days"
-    },
-    {
-      "description": "Auto-merge trusted-org updates after green checks with no release-age hold.",
+      "description": "Auto-merge trusted-org non-major updates after seven days and green checks.",
       "matchPackageNames": [
         "actions/**",
         "ansible/**",
@@ -448,11 +440,17 @@
         "terraform-linters/**",
         "wakatime/**"
       ],
-      "automerge": true,
-      "minimumReleaseAge": "0 days"
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true
     },
     {
-      "description": "Hold pre-commit hooks that install an exact PyPI or npm release at commit time for three days.",
+      "description": "Hold pre-commit hooks that install an exact PyPI or npm release at commit time for seven days.",
       "matchManagers": [
         "pre-commit"
       ],
@@ -461,7 +459,7 @@
         "DavidAnson/markdownlint-cli2",
         "semgrep/pre-commit"
       ],
-      "minimumReleaseAge": "3 days"
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Hold major updates for three days before merge.",
@@ -469,15 +467,6 @@
         "major"
       ],
       "minimumReleaseAge": "3 days"
-    },
-    {
-      "description": "Claude Code updates are an owner-approved zero-day exception once checks pass.",
-      "matchPackageNames": [
-        "anthropics/claude-code",
-        "@anthropic-ai/claude-code"
-      ],
-      "automerge": true,
-      "minimumReleaseAge": "0 days"
     },
     {
       "description": "Strip an optional v prefix from GitHub release tags for custom-regex pins.",
@@ -512,19 +501,25 @@
       "enabled": false
     },
     {
-      "description": "Allow timestamp-less git refs to use the configured release-age policy.",
+      "description": "Require release timestamps for git refs so the configured release-age hold can be verified; first-party updates retain their exemption.",
       "matchDatasources": [
         "git-refs"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-required"
+    },
+    {
+      "description": "Allow lock-file maintenance without release timestamps; its schedule remains the stabilization guardrail.",
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
       ],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Allow lock-file maintenance and digest updates without release timestamps; dated releases retain their configured release-age hold.",
+      "description": "Require release timestamps for digest updates so the configured release-age hold can be verified; first-party updates retain their exemption.",
       "matchUpdateTypes": [
-        "lockFileMaintenance",
         "digest"
       ],
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
+      "minimumReleaseAgeBehaviour": "timestamp-required"
     },
     {
       "description": "Hold Python below 3.15 in repositories that run Ansible until ansible-core supports it.",
@@ -600,7 +595,7 @@
       "enabled": false
     },
     {
-      "description": "First-party updates from the listed owners open their own PR at any time, with no release-age hold, and auto-merge once checks are green.",
+      "description": "First-party updates skip the seven-day hold because it protects against bad upstream releases, not our own.",
       "matchPackageNames": [
         "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
@@ -609,7 +604,7 @@
         "at any time"
       ],
       "minimumReleaseAge": "0 days",
-      "automerge": true,
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
       "prPriority": 10
     },
     {

@@ -1,9 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Cribl pack-test pins for repositories that carry .github/workflows/cribl-pack-test.yml. Tracks the cribl/cribl test-matrix versions as docker dependencies: patch releases auto-merge, minor and major moves stay manual. Extend it next to local>JacobPEvans/.github, which it does not replace.",
+  "description": "Cribl pack-test pins for repositories that carry .github/workflows/cribl-pack-test.yml. Tracks the cribl/cribl test-matrix versions as docker dependencies: minor and patch releases auto-merge after seven days and required checks; majors stay disabled. Extend it next to local>JacobPEvans/.github, which it does not replace.",
   "customManagers": [
     {
-      "description": "Track Cribl version pins inside the multi-version test matrix default in .github/workflows/cribl-pack-test.yml. Captures any `\"version\":\"X.Y.Z\"` inside the cribl_versions JSON-array default; ignores `\"version\":\"latest\"` because the regex only matches semver triples. Each match becomes a docker dep tied to cribl/cribl, so Renovate opens a PR when a newer patch ships.",
+      "description": "Track Cribl version pins inside the multi-version test matrix default in .github/workflows/cribl-pack-test.yml. Captures any `\"version\":\"X.Y.Z\"` inside the cribl_versions JSON-array default; ignores `\"version\":\"latest\"` because the regex only matches semver triples. Each match becomes a docker dep tied to cribl/cribl, so Renovate opens a PR for a newer minor or patch release.",
       "customType": "regex",
       "managerFilePatterns": [
         "/\\.github/workflows/cribl-pack-test\\.yml$/"
@@ -17,25 +17,26 @@
   ],
   "packageRules": [
     {
-      "description": "Allow only patch bumps on cribl/cribl pins. The matrix shape is `latest` + last-patch-of-N-1 + last-patch-of-N-2; Renovate keeps each pinned minor on its newest patch. Minor/major shifts (when the N window rolls forward) stay manual — they're a deliberate compat-band decision, not a routine bump.",
+      "description": "Keep major bumps disabled on cribl/cribl pins. The matrix shape is `latest` + last-patch-of-N-1 + last-patch-of-N-2; minor shifts can roll the compatibility band and auto-merge after seven days and required checks.",
       "matchPackageNames": [
         "cribl/cribl"
       ],
       "matchUpdateTypes": [
-        "minor",
         "major"
       ],
       "enabled": false
     },
     {
-      "description": "Cribl is in the criblio/** trusted-org list per JacobPEvans renovate-presets, so patch bumps auto-merge after the inherited stabilization window.",
+      "description": "Auto-merge Cribl minor and patch bumps after the shared seven-day stabilization hold and required checks.",
       "matchPackageNames": [
         "cribl/cribl"
       ],
       "matchUpdateTypes": [
+        "minor",
         "patch"
       ],
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     }
   ]
 }

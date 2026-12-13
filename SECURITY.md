@@ -13,29 +13,29 @@ to this [.github repository](https://github.com/JacobPEvans/.github/security/adv
 
 ## Dependency Trust
 
-Renovate consumers use this repository's shared presets. Minor, patch and
-digest updates open in one grouped PR per repository and each major update
-opens its own PR, on Saturday 00:00-05:59 America/Indiana/Indianapolis time.
+Renovate consumers use this repository's shared presets. Third-party minor,
+patch and digest updates open in one grouped PR per repository and third-party
+major updates open their own PR on Saturday 00:00-05:59
+America/Indiana/Indianapolis time. First-party updates open at any time.
 Security updates from Renovate vulnerability alerts open at any time after a
 one-day stabilization hold.
 
 | Update | Stabilization | Review and merge |
 | --- | --- | --- |
-| Third-party minor, patch, digest, pin and pinDigest updates | 3 days standard; never below 3 days | Auto-merge after required checks pass |
-| Trusted-org minor, patch, digest, pin and pinDigest updates | 0 days | Auto-merge after required checks pass |
-| First-party updates, including majors | 0 days | Auto-merge after required checks pass |
+| Third-party minor, patch, digest, pin and pinDigest updates | 7 days | Auto-merge after required checks pass |
+| Trusted-org minor, patch, digest, pin and pinDigest updates | 7 days | Auto-merge after required checks pass |
+| First-party non-major updates | 0 days | Auto-merge after required checks pass |
+| First-party majors | 0 days | Manual merge after required checks pass |
 | Renovate vulnerability alerts | 1 day (owner-approved exception) | Auto-merge after required checks pass |
-| Claude Code | 0 days (owner-approved exception) | Auto-merge after required checks pass |
-| Trusted-org majors | 3 days | Auto-merge after required checks pass; the dep:review label adds the dependency review |
+| Trusted-org majors | 3 days | Manual merge after required checks pass; the dep:review label adds the dependency review |
 | Other majors | 3 days | Manual merge after required checks pass; dep:review triggers the dependency review |
 
 First-party packages are the repositories of the owners `JacobPEvans`, `JacobPEvans-ai`,
 `dryvist`, `jpe-ai-agents`, `jpe-ansible`, `jpe-claude`, `jpe-cribl`, `jpe-nix`,
 `jpe-openbao-plugin-secrets`, `jpe-private` and `jpe-splunk`. Internal GitHub Actions refs
 (owners `JacobPEvans`, `JacobPEvans-*`, `dryvist` and `jpe-*`) ride their floating `@vN`
-major tag and are not digest-pinned. A new major such as `v1` to `v2` opens on Saturday
-and auto-merges after passing checks. Third-party actions remain SHA-pinned with a
-released-version comment.
+major tag and are not digest-pinned. First-party majors remain manual after passing
+checks. Third-party actions remain SHA-pinned with a released-version comment.
 
 Nix repositories extend `github>JacobPEvans/.github:renovate-nix`. Renovate's
 Nix manager maintains `flake.lock` in one lock-refresh PR per repository. It opens
@@ -43,8 +43,8 @@ Friday 12:00-12:59 America/Indiana/Indianapolis time and auto-merges only on
 Saturday 13:00-23:59, after required checks pass, so it soaks at least 24 hours.
 First-party flake inputs also update one at a time at any time; every other input
 moves only with the weekly lock refresh.
-Digest updates without a release timestamp have no age gate, while dated releases
-keep their stabilization period.
+Third-party digest and git-ref updates require a release timestamp so the
+stabilization hold can be enforced.
 
 ## Version Pinning
 
