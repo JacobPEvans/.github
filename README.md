@@ -126,3 +126,21 @@ the existing 25- and 15-minute defaults; both are capped at 360 minutes.
 `molecule_roles_path` can add a
 caller-repository-relative role path; its empty default uses the configured
 Ansible home. Repo-specific jobs remain in the caller.
+
+## Ansible CI reusable workflow
+
+Callers of `.github/workflows/_ansible-ci.yml` list their Molecule scenarios with
+`molecule_scenarios` (a JSON array) and map each to changed paths with
+`molecule_scenario_filters` (a YAML map of scenario -> path globs). Set
+`molecule_discover_scenarios: true` and leave `molecule_scenarios` empty (`'[]'`
+or `''`) instead, and the scenarios are discovered from the repository: every
+`molecule/<name>/` directory holding a `molecule.yml` becomes a scenario
+(shared folders such as `molecule/resources` hold no `molecule.yml`, so they
+are never one), each filtered to `roles/<name>/**`, `molecule/<name>/**` and
+the shared `molecule/resources/**`. Pull requests run only the discovered
+scenarios whose filter matched their changed paths; a push to the default
+branch or `full_suite` runs all discovered scenarios. Explicit
+`molecule_scenarios` and `molecule_scenario_filters` still win when given, so
+adding a role never has to edit the CI caller. The full discovered set is also
+exported as the `molecule_discovered_scenarios` output for callers that run
+Molecule in their own jobs.

@@ -1,8 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { mkdtempSync, readFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const test = require('node:test');
@@ -96,7 +96,6 @@ test('org lint config checkout is pinned and runs before ansible-lint', () => {
     'org config checkout precedes ansible-lint',
   );
 });
-
 test('org lint config copy steps check every caller config name for their tool', () => {
   const job = ansibleLintJob();
   const ansibleLintCopy = jobStep(job, 'Apply org-default ansible-lint config');
@@ -160,12 +159,13 @@ test('shared Ansible CI delegates change selection to the reusable workflow and 
     'molecule',
     'molecule_scenarios',
     'molecule_scenario_filters',
+    'molecule_discover_scenarios',
     'molecule_contract_filters',
     'runner_label',
   ]) {
     assert.ok(ansibleCi.includes(`      ${input}: \${{ inputs.${input} }}`), `${input} is forwarded`);
   }
-  for (const output of ['ansible', 'molecule', 'tiny', 'renovate_config', 'renovate_config_present', 'molecule_scenarios']) {
+  for (const output of ['ansible', 'molecule', 'tiny', 'renovate_config', 'renovate_config_present', 'molecule_scenarios', 'molecule_discovered_scenarios']) {
     assert.ok(ansibleCi.includes(`value: \${{ jobs.changes.outputs.${output} }}`), `${output} stays public`);
     assert.ok(ansibleChanges.includes(`value: \${{ jobs.changes.outputs.${output} }}`), `${output} is exported`);
   }
@@ -406,4 +406,195 @@ test('a Markdown-only change selects no lint or Molecule outside the push to mai
     ansibleChanges,
     /ansible: >-\n\s+\$\{\{ inputs\.full_suite\n\s+\|\| \(steps\.filter\.outputs\.ansible == 'true'\n\s+&& steps\.nondocs\.outputs\.match == 'true'\)/,
   );
+});
+
+// Discovery helpers: extract the discovery step's inline script and run it in
+// a temporary repository tree, the same way tinyRunScript exercises the tiny step.
+function discoveryRunScript() {
+  const step = ansibleChanges.slice(ansibleChanges.indexOf('- name: Discover Molecule scenarios'));
+  const run = step.match(/\n        run: \|\n((?: {10}[^\n]*(?:\n|$))*)/);
+  assert.ok(run, 'discovery step has an inline run script');
+  return run[1]
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.slice(10))
+    .join('\n');
+}
+
+function runDiscovery(setup, envOverrides = {}) {
+  const directory = mkdtempSync(join(tmpdir(), 'ansible-ci-discovery-'));
+  setup(directory);
+  const output = join(directory, 'github-output');
+  execFileSync('bash', ['-e', '-c', discoveryRunScript()], {
+    cwd: directory,
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_OUTPUT: output,
+      MOLECULE_SCENARIO_FILTERS: '',
+      ...envOverrides,
+    },
+  });
+  return readFileSync(output, 'utf8');
+}
+
+function discoveryFilters(output) {
+  const match = output.match(/^filters<<([^\n]+)\n([\s\S]*?)^\1$/m);
+  assert.ok(match, 'discovery writes filters with a heredoc delimiter');
+  assert.match(match[1], /^MOLECULE_DISCOVERY_FILTERS_[a-f0-9]{32}$/);
+  return match[2];
+}
+
+function scenarioDirs(directory, ...names) {
+  for (const name of names) {
+    mkdirSync(join(directory, 'molecule', name), { recursive: true });
+    writeFileSync(join(directory, 'molecule', name, 'molecule.yml'), '');
+  }
+}
+
+// Evaluates the molecule job's matrix expression for one selection state.
+function moleculeMatrix({ scope = '', discovered = '[]', discover = false, scenarios = '["default"]' }) {
+  const match = ansibleCi.match(/^ {8}scenario: \$\{\{ (fromJSON\(.*\)) \}\}$/m);
+  assert.ok(match, 'the molecule job has a scenario matrix expression');
+  const expression = match[1]
+    .replaceAll('needs.changes.outputs.molecule_discovered_scenarios', JSON.stringify(discovered))
+    .replaceAll('needs.changes.outputs.molecule_scenarios', JSON.stringify(scope))
+    .replaceAll('inputs.molecule_discover_scenarios', String(discover))
+    .replaceAll('inputs.molecule_scenarios', JSON.stringify(scenarios))
+    .replace('fromJSON(', 'JSON.parse(');
+  return new Function(`return (${expression});`)();
+}
+
+test('scenario discovery is an opt-in boolean that defaults off in both workflows', () => {
+  for (const [text, label] of [[ansibleCi, '_ansible-ci.yml'], [ansibleChanges, '_ansible-changes.yml']]) {
+    assert.match(
+      text,
+      /\n {6}molecule_discover_scenarios:\n {8}description: >-\n(?: {8,}[^\n]*\n)+ {8}type: boolean\n {8}default: false\n/,
+      `${label} declares molecule_discover_scenarios as an opt-in boolean`,
+    );
+  }
+});
+
+test('discovery only replaces an empty explicit scenario list', () => {
+  assert.match(
+    ansibleChanges,
+    /id: molecule_discovery\n {8}if: >-\n {10}\$\{\{ inputs\.molecule_discover_scenarios &&\n {10}\(inputs\.molecule_scenarios == '' \|\| inputs\.molecule_scenarios == '\[\]'\) \}\}/,
+  );
+});
+
+test('discovery finds every molecule directory with a molecule.yml, sorted, plus the shared resources filter', () => {
+  const output = runDiscovery((directory) => {
+    scenarioDirs(directory, 'default', 'beta');
+    mkdirSync(join(directory, 'molecule', 'resources'), { recursive: true });
+    writeFileSync(join(directory, 'molecule', 'resources', 'inventory.yml'), '');
+    mkdirSync(join(directory, 'molecule', 'notes'), { recursive: true });
+  });
+  assert.match(output, /^scenarios=\["beta","default"\]$/m);
+  for (const name of ['beta', 'default']) {
+    assert.ok(
+      output.includes(`${name}:\n  - 'roles/${name}/**'\n  - 'molecule/${name}/**'\n  - 'molecule/resources/**'\n`),
+      `${name} is filtered to its role, its molecule directory and the shared resources`,
+    );
+  }
+  assert.doesNotMatch(output, /^resources:/m, 'the shared resources folder is never a scenario');
+  assert.doesNotMatch(output, /^notes:/m, 'a directory without molecule.yml is not a scenario');
+});
+
+test('discovery without a molecule directory selects nothing and emits empty filters', () => {
+  const output = runDiscovery(() => {});
+  assert.match(output, /^scenarios=\[\]$/m);
+  assert.equal(discoveryFilters(output), '');
+});
+
+test('discovered filters feed the same classify filter and selector steps as explicit filters', () => {
+  assert.match(
+    ansibleChanges,
+    /\$\{\{ inputs\.molecule_scenario_filters \}\}\n {12}\$\{\{ steps\.molecule_discovery\.outputs\.filters \}\}\n {12}\$\{\{ inputs\.molecule_contract_filters \}\}/,
+  );
+  const selectorGates = [
+    ...ansibleChanges.matchAll(
+      /\(inputs\.molecule_scenario_filters != '' \|\|\n {10}inputs\.molecule_contract_filters != '' \|\|\n {10}steps\.molecule_discovery\.outputs\.filters != ''\) \}\}/g,
+    ),
+  ];
+  assert.equal(selectorGates.length, 2, 'the selector checkout and selection both run with discovered filters');
+  assert.match(
+    ansibleChanges,
+    /inputs\.molecule_contract_filters == '' &&\n {10}steps\.molecule_discovery\.outputs\.filters == '' \}\}/,
+    'the unmapped-path warning step yields to the selector when discovery produced filters',
+  );
+});
+
+test('explicit scenario filters win and discovery omits keys already provided by the caller', () => {
+  const output = runDiscovery(
+    (directory) => scenarioDirs(directory, 'alpha', 'beta'),
+    { MOLECULE_SCENARIO_FILTERS: "'alpha':\n  - custom/alpha/**\n" },
+  );
+  const filters = discoveryFilters(output);
+  assert.match(output, /^scenarios=\["alpha","beta"\]$/m);
+  assert.doesNotMatch(filters, /^['"]?alpha['"]?:$/m, 'discovery does not emit a duplicate explicit key');
+  assert.match(filters, /^beta:\n  - 'roles\/beta\/\*\*'$/m, 'discovery fills the unmapped beta key');
+});
+
+test('the full discovered set is published so the caller can widen the full-suite matrix', () => {
+  assert.match(
+    ansibleChanges,
+    /molecule_discovered_scenarios: \$\{\{ steps\.molecule_discovery\.outputs\.scenarios \|\| '\[\]' \}\}/,
+  );
+  assert.match(ansibleChanges, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
+  assert.match(ansibleCi, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
+});
+
+test('the molecule matrix keeps explicit selection and widens to discovery only for the full suite', () => {
+  assert.deepEqual(
+    moleculeMatrix({ scope: '["explicit"]', discover: true, discovered: '["a","b"]', scenarios: '["default"]' }),
+    ['explicit'],
+    'an explicit selection wins over discovery',
+  );
+  assert.deepEqual(moleculeMatrix({ scope: '[]', discover: true, discovered: '["a","b"]' }), [], 'a covered change still selects no scenario');
+  assert.deepEqual(
+    moleculeMatrix({ scope: '', discover: true, discovered: '["beta","default"]', scenarios: '[]' }),
+    ['beta', 'default'],
+    'the full suite runs every discovered scenario',
+  );
+  assert.deepEqual(
+    moleculeMatrix({ scope: '', discover: true, discovered: '[]', scenarios: '["custom"]' }),
+    ['custom'],
+    'an explicit caller scenario survives an empty discovery result on a full-suite run',
+  );
+  assert.deepEqual(
+    moleculeMatrix({ scope: '', discover: true, discovered: '["beta"]', scenarios: '["custom"]' }),
+    ['custom'],
+    'an explicit caller scenario survives a populated discovery result on a full-suite run',
+  );
+  assert.deepEqual(
+    moleculeMatrix({ scope: '', discover: false, scenarios: '["default"]' }),
+    ['default'],
+    'discovery off keeps today\'s fallback to the explicit list',
+  );
+  assert.deepEqual(
+    moleculeMatrix({ scope: '', discover: true, discovered: '[]', scenarios: '[]' }),
+    [],
+    'an empty discovery widens to nothing when no explicit scenarios were given',
+  );
+});
+
+test('discovery rejects invalid scenario directory names before writing YAML or GITHUB_OUTPUT', () => {
+  for (const name of ['Uppercase', 'has space', 'has:colon', 'multi\nline', '.hidden']) {
+    const directory = mkdtempSync(join(tmpdir(), 'ansible-ci-invalid-discovery-'));
+    scenarioDirs(directory, name);
+    const output = join(directory, 'github-output');
+    const result = spawnSync('bash', ['-e', '-c', discoveryRunScript()], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_OUTPUT: output,
+        MOLECULE_SCENARIO_FILTERS: '',
+      },
+    });
+
+    assert.notEqual(result.status, 0, `${JSON.stringify(name)} fails discovery`);
+    assert.match(result.stderr, /::error::Invalid Molecule scenario directory name .*expected \^\[a-z0-9_\]\[a-z0-9_-\]\*\$/);
+    assert.equal(result.stdout, '', 'invalid names are rejected before YAML is emitted');
+    assert.equal(existsSync(output), false, 'invalid names are rejected before GITHUB_OUTPUT is written');
+  }
 });
