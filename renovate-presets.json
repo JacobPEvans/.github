@@ -385,7 +385,7 @@
       "pinDigests": false
     },
     {
-      "description": "Auto-merge trusted-org non-major updates after seven days and green checks.",
+      "description": "Auto-merge trusted-org non-major updates after green checks.",
       "matchPackageNames": [
         "actions/**",
         "ansible/**",
@@ -447,6 +447,14 @@
         "pin",
         "pinDigest"
       ],
+      "automerge": true
+    },
+    {
+      "description": "Claude Code gets zero-day release-age exception.",
+      "matchPackageNames": [
+        "@anthropic-ai/claude-code"
+      ],
+      "minimumReleaseAge": "0 days",
       "automerge": true
     },
     {
@@ -605,6 +613,7 @@
       ],
       "minimumReleaseAge": "0 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "automerge": true,
       "prPriority": 10
     },
     {
