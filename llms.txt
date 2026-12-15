@@ -4,17 +4,19 @@ Repository index for the JacobPEvans GitHub organization.
 
 ## Repositories
 
-- [.agents](https://github.com/JacobPEvans/.agents): Organization-wide agent skills
-- [.github](https://github.com/JacobPEvans/.github): Enterprise-central reusable workflows, Renovate preset and CI policy
-- [.github-ai](https://github.com/JacobPEvans/.github-ai): Enterprise-central AI workflows: PR-Agent review and agent automation
-- [azure-pipelines-splunk-apps](https://github.com/JacobPEvans/azure-pipelines-splunk-apps): 
-- [docs](https://github.com/JacobPEvans/docs): Source for the docs.jacobpevans.com documentation site — Mintlify, MDX + docs.json, portable to any MDX-aware generator
-- [glance-homelab-pages](https://github.com/JacobPEvans/glance-homelab-pages): 
 - [jpe-ai-voice](https://github.com/JacobPEvans/jpe-ai-voice): Personal writing voice guide and Vale style for AI agents
+- [azure-pipelines-splunk-apps](https://github.com/JacobPEvans/azure-pipelines-splunk-apps): Reusable Azure Pipelines templates and Python tools for packaging and deploying Splunk Cloud apps.
+- [tofu-aws-bedrock](https://github.com/JacobPEvans/tofu-aws-bedrock): Deploys an AI assistant API on AWS Bedrock with OpenTofu
+- [docs](https://github.com/JacobPEvans/docs): Source for the documentation site: Mintlify, MDX and docs.json, portable to any MDX-aware generator
+- [.github-ai](https://github.com/JacobPEvans/.github-ai): Reusable GitHub Actions workflows for AI pull request review and agent automation
+- [glance-homelab-pages](https://github.com/JacobPEvans/glance-homelab-pages): Page configuration for a Glance dashboard that groups homelab services and useful links.
+- [splunk-homelab-alerts](https://github.com/JacobPEvans/splunk-homelab-alerts): Splunk app: provides a custom Zammad alert action and delivery defaults for homelab detectors.
+- [splunk-homelab-dashboards](https://github.com/JacobPEvans/splunk-homelab-dashboards): Splunk app: provides dashboards for homelab storage capacity, drive health, and node resources.
+- [splunk-homelab-indexes](https://github.com/JacobPEvans/splunk-homelab-indexes): Splunk app: provides index and HTTP Event Collector input definitions for homelab data.
+- [splunk-homelab-wall](https://github.com/JacobPEvans/splunk-homelab-wall): A Splunk app that presents homelab infrastructure status on a shared wall display.
+- [JacobPEvans.github.io](https://github.com/JacobPEvans/JacobPEvans.github.io): Enterprise home page for the JacobPEvans organizations, served by GitHub Pages
 - [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors): sql_exporter collector definitions for the homelab Prometheus stack
-- [splunk-homelab-alerts](https://github.com/JacobPEvans/splunk-homelab-alerts): Splunk app providing the zammad custom alert action and the delivery defaults homelab detectors inherit
-- [splunk-homelab-dashboards](https://github.com/JacobPEvans/splunk-homelab-dashboards): Splunk app providing homelab dashboards for storage capacity, drive health, and node resources
-- [splunk-homelab-indexes](https://github.com/JacobPEvans/splunk-homelab-indexes): Splunk app providing the homelab's index and HEC input definitions
-- [splunk-homelab-wall](https://github.com/JacobPEvans/splunk-homelab-wall): 
-- [tofu-aws-bedrock](https://github.com/JacobPEvans/tofu-aws-bedrock): Deploy an AI-powered assistant with a public API endpoint using AWS Bedrock and Terraform. No authentication required—just send text via curl and get intelligent responses back.
+- [python-template](https://github.com/JacobPEvans/python-template): Professional Python project template with pytest, automated code quality (Black, Ruff, MyPy, Bandit), pre-commit hooks, and GitHub Actions mandating 100% coverage. Targets Python 3.11+ and eliminates boilerplate setup, enabling immediate development with rigorous quality gates for production-ready projects.
 - [tofu-github](https://github.com/JacobPEvans/tofu-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo settings as code.
+- [.agents](https://github.com/JacobPEvans/.agents): Reusable skills and guidance that help AI agents work consistently across software repositories.
+- [.github](https://github.com/JacobPEvans/.github): Organization profile and community defaults for open source automation projects.
