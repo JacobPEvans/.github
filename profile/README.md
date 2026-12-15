@@ -42,41 +42,59 @@ moving parts, the docs are the assembly diagram.
 <!-- org-index:start -->
 ## Repositories
 
+### Other
+
+- [JacobPEvans.github.io](https://github.com/JacobPEvans/JacobPEvans.github.io): Enterprise home page for the JacobPEvans organizations, served by GitHub
+  Pages (topics: github-pages, homelab, organization-profile)
+- [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors): sql_exporter collector definitions for the homelab
+  Prometheus stack (topics: homelab, observability, prometheus, sql-exporter)
+- [python-template](https://github.com/JacobPEvans/python-template): Professional Python project template with pytest, automated code quality (Black, Ruff,
+  MyPy, Bandit), pre-commit hooks, and GitHub Actions mandating 100% coverage. Targets Python 3.11+ and eliminates boilerplate setup, enabling immediate
+  development with rigorous quality gates for production-ready projects. (topics: bandit, best-practices, black, boilerplate, ci-cd, code-coverage,
+  code-quality, github-actions, mypy, pre-commit, pyproject-toml, pytest, python, python-template, ruff, security-scanning, testing, type-checking)
+- [tofu-github](https://github.com/JacobPEvans/tofu-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo
+  settings as code. (topics: github, github-api, governance, infrastructure-as-code, opentofu, policy-as-code, repository-management, terraform)
+
+### ai
+
+- [jpe-ai-voice](https://github.com/JacobPEvans/jpe-ai-voice): Personal writing voice guide and Vale style for AI agents (topics: ai-agents, vale, writing)
+
 ### cloud
 
 - [azure-pipelines-splunk-apps](https://github.com/JacobPEvans/azure-pipelines-splunk-apps): Reusable Azure Pipelines templates and Python tools for packaging
-  and deploying Splunk Cloud apps.
+  and deploying Splunk Cloud apps. (topics: azure-devops, azure-pipelines, ci-cd, deployment, python, splunk-app)
+- [tofu-aws-bedrock](https://github.com/JacobPEvans/tofu-aws-bedrock): Deploys an AI assistant API on AWS Bedrock with OpenTofu (topics: ai, api, aws,
+  aws-lambda, bedrock, devops, generative-ai, infrastructure-as-code, lambda, llm, opentofu, serverless, terraform, terragrunt)
+
+### docs
+
+- [docs](https://github.com/JacobPEvans/docs): Source for the documentation site: Mintlify, MDX and docs.json, portable to any MDX-aware generator (topics:
+  docs, docs-as-code, documentation, documentation-site, mdx, mintlify, nix, technical-writing)
+
+### governance
+
+- [.github-ai](https://github.com/JacobPEvans/.github-ai): Reusable GitHub Actions workflows for AI pull request review and agent automation (topics: ai,
+  github-actions, reusable-workflows)
 
 ### homelab
 
 - [glance-homelab-pages](https://github.com/JacobPEvans/glance-homelab-pages): Page configuration for a Glance dashboard that groups homelab services and
-  useful links.
+  useful links. (topics: configuration, dashboard, glance, homelab, self-hosted)
 - [splunk-homelab-alerts](https://github.com/JacobPEvans/splunk-homelab-alerts): Splunk app: provides a custom Zammad alert action and delivery defaults for
-  homelab detectors.
+  homelab detectors. (topics: alerting, homelab, observability, python, splunk, splunk-app)
 - [splunk-homelab-dashboards](https://github.com/JacobPEvans/splunk-homelab-dashboards): Splunk app: provides dashboards for homelab storage capacity, drive
-  health, and node resources.
+  health, and node resources. (topics: dashboards, homelab, observability, python, splunk, splunk-app)
 - [splunk-homelab-indexes](https://github.com/JacobPEvans/splunk-homelab-indexes): Splunk app: provides index and HTTP Event Collector input definitions for
-  homelab data.
+  homelab data. (topics: data-ingestion, hec, homelab, logging, splunk, splunk-app)
 - [splunk-homelab-wall](https://github.com/JacobPEvans/splunk-homelab-wall): A Splunk app that presents homelab infrastructure status on a shared wall
-  display.
-
-### Other
-
-- [.github-ai](https://github.com/JacobPEvans/.github-ai): Enterprise-central AI workflows: PR-Agent review and agent automation
-- [docs](https://github.com/JacobPEvans/docs): Source for the docs.jacobpevans.com documentation site — Mintlify, MDX + docs.json, portable to any MDX-aware
-  generator
-- [jpe-ai-voice](https://github.com/JacobPEvans/jpe-ai-voice): Personal writing voice guide and Vale style for AI agents
-- [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors): sql_exporter collector definitions for the homelab
-  Prometheus stack
-- [tofu-aws-bedrock](https://github.com/JacobPEvans/tofu-aws-bedrock): Deploy an AI-powered assistant with a public API endpoint using AWS Bedrock and
-  Terraform. No authentication required—just send text via curl and get intelligent responses back.
-- [tofu-github](https://github.com/JacobPEvans/tofu-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo
-  settings as code.
+  display. (topics: dashboard, homelab, observability, splunk, splunk-app)
 
 ### profile
 
-- [.agents](https://github.com/JacobPEvans/.agents): Reusable skills and guidance that help AI agents work consistently across software repositories.
-- [.github](https://github.com/JacobPEvans/.github): Organization profile and community defaults for open source automation projects.
+- [.agents](https://github.com/JacobPEvans/.agents): Reusable skills and guidance that help AI agents work consistently across software repositories. (topics:
+  agent-skills, ai-agents, automation, claude-code)
+- [.github](https://github.com/JacobPEvans/.github): Organization profile and community defaults for open source automation projects. (topics:
+  community-health-files, github-actions, organization-defaults, reusable-workflows)
 
 ## Archived repositories (0)
 
