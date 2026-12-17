@@ -32,10 +32,11 @@ function matchesPatterns(value, patterns) {
     (!inclusions.length || inclusions.some((pattern) => matchesPattern(value, pattern)));
 }
 
-function matchesPackageRule(rule, packageName, updateType, manager, { baseBranch, datasource, fileName, repository }) {
+function matchesPackageRule(rule, packageName, updateType, manager, { baseBranch, datasource, depType, fileName, repository }) {
   if (rule.matchUpdateTypes && !rule.matchUpdateTypes.includes(updateType)) return false;
   if (rule.matchManagers && !rule.matchManagers.includes(manager)) return false;
   if (rule.matchDatasources && !rule.matchDatasources.includes(datasource)) return false;
+  if (rule.matchDepTypes && !rule.matchDepTypes.includes(depType)) return false;
   if (rule.matchBaseBranches && !matchesPatterns(baseBranch, rule.matchBaseBranches)) return false;
   if (rule.matchPackageNames && !matchesPatterns(packageName, rule.matchPackageNames)) return false;
   if (rule.matchFileNames && !matchesPatterns(fileName, rule.matchFileNames)) return false;
@@ -45,18 +46,23 @@ function matchesPackageRule(rule, packageName, updateType, manager, { baseBranch
 function resolvePackagePolicy(packageName, updateType, manager, {
   baseBranch = 'main',
   datasource,
+  depType,
   fileName,
+  nix = false,
   repository = 'JacobPEvans/example',
 } = {}) {
-  return preset.packageRules
+  const rules = nix ? [...preset.packageRules, ...nixPreset.packageRules] : preset.packageRules;
+  const lockMaintenance = updateType === 'lockFileMaintenance' ? preset.lockFileMaintenance : undefined;
+  return rules
     .filter((rule) => matchesPackageRule(rule, packageName, updateType, manager, {
       baseBranch,
       datasource,
+      depType,
       fileName,
       repository,
     }))
     .reduce((policy, rule) => {
-      for (const key of ['minimumReleaseAge', 'automerge', 'groupName', 'groupSlug', 'schedule', 'pinDigests',
+      for (const key of ['minimumReleaseAge', 'minimumReleaseAgeBehaviour', 'automerge', 'enabled', 'groupName', 'groupSlug', 'schedule', 'pinDigests',
         'separateMajorMinor', 'prPriority', 'semanticCommitType', 'semanticCommitScope']) {
         if (Object.hasOwn(rule, key)) policy[key] = rule[key];
       }
@@ -65,15 +71,27 @@ function resolvePackagePolicy(packageName, updateType, manager, {
       return policy;
     }, {
       minimumReleaseAge: preset.minimumReleaseAge,
-      automerge: false,
+      automerge: lockMaintenance?.automerge ?? false,
+      enabled: lockMaintenance?.enabled ?? true,
       separateMajorMinor: preset.separateMajorMinor ?? true,
       labels: [],
     });
 }
 
-test('npm updates respect the three-day release age and avoid unsafe lock maintenance', () => {
-  assert.equal(preset.minimumReleaseAge, '3 days');
+test('npm majors and non-majors wait seven days across native and regex managers', () => {
+  assert.equal(preset.minimumReleaseAge, '7 days');
   assert.equal(preset.internalChecksFilter, 'strict');
+
+  for (const [manager, packageName] of [['npm', 'lodash'], ['custom.regex', '@biomejs/biome'], ['custom.regex', 'renovate']]) {
+    for (const updateType of ['major', 'minor', 'patch']) {
+      const policy = resolvePackagePolicy(packageName, updateType, manager, { datasource: 'npm' });
+      assert.equal(policy.minimumReleaseAge, '7 days', `${manager}: ${packageName} ${updateType}`);
+    }
+  }
+  for (const updateType of ['major', 'patch']) {
+    const exception = resolvePackagePolicy('@anthropic-ai/claude-code', updateType, 'custom.regex', { datasource: 'npm' });
+    assert.equal(exception.minimumReleaseAge, '0 days');
+  }
 
   const npmLockRule = findRule(
     preset,
@@ -93,14 +111,11 @@ test('timestamp-less lock and digest updates retain the configured release-age p
   assert.deepEqual(timestampRule.matchUpdateTypes, ['lockFileMaintenance', 'digest']);
   assert.equal(timestampRule.minimumReleaseAgeBehaviour, 'timestamp-optional');
   assert.equal(timestampRule.minimumReleaseAge, undefined);
-  assert.equal(preset.minimumReleaseAge, '3 days');
-
-  const digestAgeRule = findRule(
-    preset,
-    (rule) => rule.matchUpdateTypes?.includes('digest') && rule.minimumReleaseAge,
-    'keep the release-age hold for dated digest updates',
-  );
-  assert.equal(digestAgeRule.minimumReleaseAge, '3 days');
+  for (const updateType of ['minor', 'patch', 'digest', 'pin', 'pinDigest']) {
+    const policy = resolvePackagePolicy('example/package', updateType, 'dockerfile', { datasource: 'docker' });
+    assert.equal(policy.minimumReleaseAge, '7 days');
+    assert.equal(policy.automerge, true);
+  }
   const majorAgeRule = findRule(
     preset,
     (rule) => rule.matchUpdateTypes?.includes('major') && !rule.matchPackageNames && rule.minimumReleaseAge,
@@ -277,13 +292,27 @@ test('internal GitHub Actions refs ride their floating major tag and third-party
     assert.equal(thirdParty.pinDigests, true);
     assert.equal(thirdParty.automerge, true);
   }
-  for (const repository of ['dryvist/ansible-example', 'dryvist/nix-ai']) {
+  for (const repository of ['dryvist/ansible-example', 'jpe-nix/nix-ai']) {
     for (const baseBranch of ['develop', 'main']) {
       const options = { baseBranch, datasource: 'github-tags', repository };
       assert.equal(resolvePackagePolicy('jpe-cribl/.github', 'major', 'github-actions', options).automerge, false);
       assert.equal(resolvePackagePolicy('jpe-cribl/.github', 'minor', 'github-actions', options).automerge, true);
     }
   }
+});
+
+test('jpe-cribl shared reusable workflows stay on tags and can still receive major upgrades', () => {
+  const options = { datasource: 'github-tags', depType: 'workflow' };
+  for (const updateType of ['digest', 'pinDigest']) {
+    const policy = resolvePackagePolicy('jpe-cribl/.github', updateType, 'github-actions', options);
+    assert.equal(policy.pinDigests, false);
+    assert.equal(policy.enabled, false);
+    assert.equal(resolvePackagePolicy('jpe-cribl/other', updateType, 'github-actions', options).enabled, true);
+    assert.equal(resolvePackagePolicy('jpe-cribl/.github', updateType, 'github-actions', { ...options, depType: 'action' }).enabled, true);
+  }
+  const major = resolvePackagePolicy('jpe-cribl/.github', 'major', 'github-actions', options);
+  assert.equal(major.enabled, true);
+  assert.equal(major.pinDigests, false);
 });
 
 test('Terraform lock maintenance cannot move provider locks past declared pins', () => {
@@ -320,23 +349,38 @@ test('Nix repos raise Go directives in a dedicated review-required PR', () => {
   }
 });
 
-test('lock-file maintenance opens Friday noon and merges no sooner than 24 hours later', () => {
-  assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 12 * * 5']);
+test('lock-file maintenance opens Friday morning and offers a separate Saturday merge window', () => {
+  assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 9-12 * * 5']);
   assert.deepEqual(preset.lockFileMaintenance.automergeSchedule, ['* 13-23 * * 6']);
   assert.equal(preset.lockFileMaintenance.automerge, true);
-  assert.equal(nixPreset.lockFileMaintenance.automergeSchedule, undefined, 'the Nix preset inherits the window');
+  assert.equal(preset.lockFileMaintenance.updateNotScheduled, false);
+  assert.match(readFileSync('.github/workflows/renovate.yml', 'utf8'), /cron: "43 13-17 \* \* 5"/);
 });
 
-test('per-input flake updates need a release timestamp, so only first-party inputs get them', () => {
-  const nixRule = findRule(
-    nixPreset,
-    (rule) => rule.matchManagers?.includes('nix') && rule.minimumReleaseAgeBehaviour !== undefined,
-    'require timestamps for per-input flake updates',
-  );
-  assert.equal(nixRule.minimumReleaseAgeBehaviour, 'timestamp-required');
-  assert.ok(!nixRule.matchUpdateTypes.includes('lockFileMaintenance'));
-  assert.equal(nixRule.minimumReleaseAge, undefined, 'the rule must not change any release-age period');
-  assert.equal(preset.internalChecksFilter, 'strict');
+test('native Nix inputs require three days of verified age and allow first-party exemptions', () => {
+  assert.deepEqual(nixPreset.extends, ['github>JacobPEvans/.github']);
+  const options = { datasource: 'git-refs', nix: true };
+  for (const updateType of ['major', 'digest']) {
+    const thirdParty = resolvePackagePolicy('https://github.com/NixOS/nixpkgs', updateType, 'nix', options);
+    assert.equal(thirdParty.minimumReleaseAge, '3 days');
+    assert.equal(thirdParty.minimumReleaseAgeBehaviour, 'timestamp-required');
+
+    const firstParty = resolvePackagePolicy('https://github.com/jpe-nix/nix-ai', updateType, 'nix', options);
+    assert.equal(firstParty.minimumReleaseAge, '0 days');
+    assert.equal(firstParty.automerge, true);
+    assert.deepEqual(firstParty.schedule, ['at any time']);
+  }
+});
+
+test('untimestamped Nix lock refreshes still open and require a manual merge', () => {
+  const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true });
+  assert.equal(nixLock.enabled, true);
+  assert.equal(nixLock.minimumReleaseAgeBehaviour, 'timestamp-optional');
+  assert.equal(nixLock.automerge, false);
+
+  const otherLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'pip_requirements', { nix: true });
+  assert.equal(otherLock.enabled, true);
+  assert.equal(otherLock.automerge, true);
 });
 
 test('release-age exceptions are limited to first-party, trusted-org, vulnerability alerts, and Claude Code', () => {
