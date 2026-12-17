@@ -3,7 +3,7 @@
   "description": [
     "Single Renovate policy master for JacobPEvans and dryvist repositories. It extends no other repository's config; dryvist/.github re-exports these presets as pass-throughs.",
     "Scheduled updates open on Saturday 00:00-05:59 America/Indiana/Indianapolis time, with separate PRs for majors and grouped non-majors. First-party GitHub dependency updates from the listed owners open at any time, one PR per dependency.",
-    "Three-day stabilization for third-party non-major and major updates; trusted-org majors keep the three-day hold, while trusted-org non-majors and first-party packages have no hold. Renovate merges directly (platformAutomerge false). Shared custom managers live here; Nix support is enabled by the dedicated Nix preset."
+    "Seven-day stabilization for ordinary third-party non-major updates and npm releases, with a three-day hold for other majors. Trusted-org non-majors and first-party packages have no hold. Renovate merges directly (platformAutomerge false). Shared custom managers live here; Nix support is enabled by the dedicated Nix preset."
   ],
   "extends": [
     "group:allNonMajor"
@@ -14,11 +14,13 @@
   ],
   "automergeType": "pr",
   "automergeStrategy": "squash",
-  "dependencyDashboard": false,
-  "dependencyDashboardLabels": [
-    "dependencies"
-  ],
-  "dependencyDashboardOSVVulnerabilitySummary": "unresolved",
+  "dependencyDashboard": {
+    "enabled": false,
+    "labels": [
+      "dependencies"
+    ],
+    "osvVulnerabilitySummary": "unresolved"
+  },
   "prConcurrentLimit": 5,
   "branchConcurrentLimit": 3,
   "prHourlyLimit": 0,
@@ -38,14 +40,14 @@
     ".github/workflows/agentics-maintenance.yml",
     ".github/aw/**"
   ],
-  "minimumReleaseAge": "3 days",
+  "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "timezone": "America/Indiana/Indianapolis",
   "schedule": [
     "* 0-5 * * 6"
   ],
   "vulnerabilityAlerts": {
-    "description": "Security/CVE PRs open at any time with a one-day stabilization hold, shorter than the default three-day hold so vulnerability fixes are not delayed, then auto-merge after required checks pass.",
+    "description": "Security/CVE PRs open at any time with a one-day stabilization hold, then auto-merge after required checks pass.",
     "enabled": true,
     "schedule": [
       "at any time"
@@ -59,10 +61,10 @@
     "vulnerabilityFixStrategy": "highest"
   },
   "lockFileMaintenance": {
-    "description": "Lock-file maintenance opens its PR in the Friday 12:00-12:59 America/Indiana/Indianapolis window and auto-merges only in the Saturday 13:00-23:59 window, so every lock refresh soaks at least 24 hours after it opens and merges after required checks pass. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:false prevents intervening head refreshes.",
+    "description": "Lock-file maintenance opens its PR in the Friday 09:00-12:59 window. Eligible lock refreshes auto-merge only in the Saturday 13:00-23:59 window after required checks pass, at least 24 hours after opening. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:false prevents intervening head refreshes.",
     "enabled": true,
     "schedule": [
-      "* 12 * * 5"
+      "* 9-12 * * 5"
     ],
     "automergeSchedule": [
       "* 13-23 * * 6"
@@ -339,7 +341,7 @@
       "automerge": false
     },
     {
-      "description": "Auto-merge minor, patch, digest, and pin updates after three days and green checks.",
+      "description": "Auto-merge minor, patch, digest, and pin updates after the applicable release-age hold and green checks.",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -347,8 +349,7 @@
         "pin",
         "pinDigest"
       ],
-      "automerge": true,
-      "minimumReleaseAge": "3 days"
+      "automerge": true
     },
     {
       "description": "Pin GitHub Actions refs to SHA digests.",
@@ -385,12 +386,21 @@
       "pinDigests": false
     },
     {
-      "description": "Hold npm and bun releases seven days before proposing them, matching minimumReleaseAge in consumers' bunfig.toml so Renovate never proposes a release younger than bun will install.",
+      "description": "Skip digest-only updates to jpe-cribl shared reusable workflow references.",
       "matchManagers": [
-        "npm",
-        "bun"
+        "github-actions"
       ],
-      "minimumReleaseAge": "7 days"
+      "matchDepTypes": [
+        "workflow"
+      ],
+      "matchPackageNames": [
+        "jpe-cribl/.github"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "enabled": false
     },
     {
       "description": "Auto-merge trusted-org updates after green checks with no release-age hold.",
@@ -469,6 +479,13 @@
         "major"
       ],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Hold npm registry releases for seven days, including major updates and versions tracked by regex managers, to match the cooldown in consumers' bunfig.toml.",
+      "matchDatasources": [
+        "npm"
+      ],
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Claude Code updates are an owner-approved zero-day exception once checks pass.",
@@ -600,6 +617,17 @@
       "enabled": false
     },
     {
+      "description": "Require a release timestamp and three days of age for individual Nix flake input updates. The git-refs datasource does not return timestamps, so inputs under this hold move through the manual weekly lock refresh.",
+      "matchManagers": [
+        "nix"
+      ],
+      "matchDatasources": [
+        "git-refs"
+      ],
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required"
+    },
+    {
       "description": "First-party updates from the listed owners open their own PR at any time, with no release-age hold, and auto-merge once checks are green.",
       "matchPackageNames": [
         "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
@@ -647,10 +675,10 @@
       "allowedVersions": "/^v?2(?:[.]|$)/"
     },
     {
-      "description": "Keep major updates manual in the listed dryvist repositories. This rule overrides earlier automerge settings.",
+      "description": "Keep major updates manual in these Ansible and Nix repositories.",
       "matchRepositories": [
         "dryvist/ansible-*",
-        "dryvist/nix-ai"
+        "jpe-nix/nix-ai"
       ],
       "matchUpdateTypes": [
         "major"

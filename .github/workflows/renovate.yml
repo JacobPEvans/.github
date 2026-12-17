@@ -21,6 +21,8 @@ on:
     # window (04:00-10:59 UTC across daylight saving) and at any time for security
     # updates; hourly runs in the window give retries.
     - cron: "43 4-10 * * 6"
+    # Retry during the Friday lock-maintenance window.
+    - cron: "43 13-17 * * 5"
   workflow_dispatch:
     inputs:
       dry_run:
