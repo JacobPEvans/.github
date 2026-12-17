@@ -349,12 +349,16 @@ test('Nix repos raise Go directives in a dedicated review-required PR', () => {
   }
 });
 
-test('lock-file maintenance opens Friday morning and offers a separate Saturday merge window', () => {
+test('Renovate update, lock maintenance, and workflow retry windows use UTC', () => {
+  assert.equal(Object.hasOwn(preset, 'timezone'), false);
+  assert.deepEqual(preset.schedule, ['* 0-5 * * 6']);
   assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 9-12 * * 5']);
   assert.deepEqual(preset.lockFileMaintenance.automergeSchedule, ['* 13-23 * * 6']);
   assert.equal(preset.lockFileMaintenance.automerge, true);
   assert.equal(preset.lockFileMaintenance.updateNotScheduled, false);
-  assert.match(readFileSync('.github/workflows/renovate.yml', 'utf8'), /cron: "43 13-17 \* \* 5"/);
+  const workflow = readFileSync('.github/workflows/renovate.yml', 'utf8');
+  const crons = [...workflow.matchAll(/^\s*- cron: "([^"]+)"$/gm)].map((match) => match[1]);
+  assert.deepEqual(crons, ['23 * * * *', '43 0-5 * * 6', '43 9-12 * * 5']);
 });
 
 test('native Nix inputs require three days of verified age and allow first-party exemptions', () => {

@@ -15,7 +15,7 @@ to this [.github repository](https://github.com/JacobPEvans/.github/security/adv
 
 Renovate consumers use this repository's shared presets. Minor, patch and
 digest updates open in one grouped PR per repository and each major update
-opens its own PR, on Saturday 00:00-05:59 in the configured timezone.
+opens its own PR, on Saturday 00:00-05:59Z.
 Security updates from Renovate vulnerability alerts open at any time after a
 one-day stabilization hold.
 
@@ -39,8 +39,8 @@ and auto-merges after passing checks. Third-party actions remain SHA-pinned with
 released-version comment.
 
 Nix repositories extend `github>JacobPEvans/.github:renovate-nix`. Renovate's
-Nix manager opens one lock-refresh PR per repository on Friday 09:00-12:59 in
-the configured timezone. Review the selected revisions before merging the PR.
+Nix manager opens one lock-refresh PR per repository on Friday 09:00-12:59Z.
+Review the selected revisions before merging the PR.
 Individual Nix updates under an age hold require three days of verified age.
 First-party flake inputs also update one at a time at any time.
 Digest updates without a release timestamp have no age gate, while dated releases
