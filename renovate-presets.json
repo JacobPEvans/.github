@@ -530,7 +530,8 @@
       "description": "Hold Python below 3.15 in repositories that run Ansible until ansible-core supports it.",
       "matchRepositories": [
         "/(^|/)ansible-/",
-        "dryvist/homelab-contracts"
+        "dryvist/homelab-contracts",
+        "jpe-ansible/.github"
       ],
       "matchDepNames": [
         "python"

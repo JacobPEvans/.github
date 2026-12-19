@@ -456,3 +456,12 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   findRule(preset, (rule) => rule.allowedVersions && rule.matchManagers?.includes('custom.regex')
     && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow v2 hold for tracked tags');
 });
+
+test('the Python hold covers the shared Ansible workflow repository and the Ansible repositories', () => {
+  const hold = findRule(preset, (rule) => rule.matchDepNames?.includes('python')
+    && rule.allowedVersions === '<3.15' && rule.matchRepositories, 'Python hold for Ansible repositories');
+  for (const repo of ['jpe-ansible/.github', 'jpe-ansible/ansible-collection-hermes', 'dryvist/homelab-contracts']) {
+    assert.ok(matchesPatterns(repo, hold.matchRepositories), `${repo} must be held below Python 3.15`);
+  }
+  assert.equal(matchesPatterns('JacobPEvans/.github', hold.matchRepositories), false);
+});
