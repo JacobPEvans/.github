@@ -2,10 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Opt-in Renovate preset for Nix repositories.",
-    "Renovate is the only flake.lock writer: first-party inputs update one at a time at any time, and every other input updates through the weekly lock-file maintenance PR."
+    "Renovate updates first-party flake inputs individually. The weekly Nix lock refresh requires a manual merge."
   ],
   "extends": [
-    "local>JacobPEvans/.github"
+    "github>JacobPEvans/.github"
   ],
   "gomod": {
     "enabled": true
@@ -15,7 +15,6 @@
   },
   "lockFileMaintenance": {
     "enabled": true,
-    "automerge": true,
     "updateNotScheduled": false,
     "groupName": "Nix lock file maintenance"
   },
@@ -52,19 +51,14 @@
       "automerge": false
     },
     {
-      "description": "Per-input flake updates need a release timestamp. git-refs supplies none, so inputs under a release-age hold (every non-first-party input) get no per-input PR and update only through weekly lock-file maintenance; first-party inputs have no hold and still update at any time.",
+      "description": "Require a manual merge for the Nix lock refresh because it cannot enforce per-input release age.",
       "matchManagers": [
         "nix"
       ],
       "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch",
-        "digest",
-        "pin",
-        "pinDigest"
+        "lockFileMaintenance"
       ],
-      "minimumReleaseAgeBehaviour": "timestamp-required"
+      "automerge": false
     }
   ]
 }
