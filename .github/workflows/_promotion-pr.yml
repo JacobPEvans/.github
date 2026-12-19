@@ -29,8 +29,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: promotion-pr-${{ github.repository }}
-  cancel-in-progress: false
+  group: promotion-pr-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   promotion-pr:

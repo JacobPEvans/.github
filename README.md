@@ -103,8 +103,9 @@ add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`)
 | Repo Tests | off | once `test_command` is set |
 | Workflow Lint | off | once enabled; actionlint over the caller's workflows |
 
-Stale pull request runs are cancelled natively, by per-PR `concurrency` with `cancel-in-progress: true`.
-The AI Merge Gate also runs on `closed`, so closing a PR cancels its review work.
+CI Gate concurrency is scoped by repository and PR (or ref); a newer `pull_request` run cancels only an
+earlier run for the same PR. `merge_group` and `push` runs are never cancelled by concurrency. The AI Merge
+Gate also runs on `closed`, so closing a PR cancels its review work.
 
 `Agent Patch Guard` keeps agent-authored PRs from making CI green by deleting tests, adding
 suppression directives, skip markers, Terraform `data "external"` blocks, or new scripts under
