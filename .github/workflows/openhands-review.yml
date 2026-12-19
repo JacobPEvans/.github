@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   openhands:
-    uses: JacobPEvans/.github-ai/.github/workflows/openhands-review.yml@v2
+    uses: JacobPEvans/.github-ai/.github/workflows/openhands-review.yml@v4
     permissions:
       contents: read
       pull-requests: write
