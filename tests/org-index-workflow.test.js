@@ -18,6 +18,7 @@ test('the rendered index stays within the lint limits by construction', () => {
   assert.doesNotMatch(render, /\| Repository \| Description \| Topics \|/, 'table rows cannot be wrapped');
   assert.match(render, /groups\(\$archived; " \(archived\)"\)/, 'archived group headings must not repeat the active ones');
   assert.match(render, /printf '# %s\\n\\n<!-- org-index:start -->/, 'a new profile file must start with a top-level heading');
+  assert.doesNotMatch(render, /"_No /, 'empty-state text must use asterisk emphasis, the org markdownlint style');
 });
 
 test('generated README is linted before the index pull request is opened or updated', () => {
