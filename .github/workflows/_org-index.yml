@@ -160,7 +160,7 @@ jobs:
               while ((getline line < replacement) > 0) body = body line "\n"
               close(replacement)
             }
-            $0 == "<!-- org-index:start -->" { print; printf "%s", body; inside = 1; next }
+            $0 == "<!-- org-index:start -->" { print; printf "\n%s\n", body; inside = 1; next }
             $0 == "<!-- org-index:end -->" { inside = 0; print; next }
             !inside { print }
           ' "$OUTPUT_PATH" > "$RUNNER_TEMP/profile.md"

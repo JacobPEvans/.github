@@ -21,6 +21,10 @@ test('the rendered index stays within the lint limits by construction', () => {
   assert.doesNotMatch(render, /"_No /, 'empty-state text must use asterisk emphasis, the org markdownlint style');
 });
 
+test('the generated block is separated from its markers by blank lines', () => {
+  assert.match(workflow, /print; printf "\\n%s\\n", body; inside = 1/, 'formatters add blank lines around the block, so the generator writes them');
+});
+
 test('generated README is linted before the index pull request is opened or updated', () => {
   const lintStep = workflow.indexOf('      - name: Lint the generated repository index');
   const pullRequestStep = workflow.indexOf('      - name: Open or update the index pull request');
