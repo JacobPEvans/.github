@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.3](https://github.com/JacobPEvans/.github/compare/v1.91.2...v1.91.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **ci:** run the OpenHands review from the v4 line ([#412](https://github.com/JacobPEvans/.github/issues/412)) ([a968227](https://github.com/JacobPEvans/.github/commit/a9682271caf06e741130a8a2a2146ca621c02c30))
+
 ## [1.91.2](https://github.com/JacobPEvans/.github/compare/v1.91.1...v1.91.2) (2026-12-19)
 
 
