@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.2](https://github.com/JacobPEvans/.github/compare/v1.91.1...v1.91.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **org-index:** write blank lines around the generated block ([#410](https://github.com/JacobPEvans/.github/issues/410)) ([5671ad7](https://github.com/JacobPEvans/.github/commit/5671ad7ae7a51b922aaaca378bac68d0efe65c82))
+
 ## [1.91.1](https://github.com/JacobPEvans/.github/compare/v1.91.0...v1.91.1) (2026-12-19)
 
 
