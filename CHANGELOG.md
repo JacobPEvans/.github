@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.1](https://github.com/JacobPEvans/.github/compare/v1.91.0...v1.91.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **org-index:** render empty-state text with asterisk emphasis ([#408](https://github.com/JacobPEvans/.github/issues/408)) ([eea7623](https://github.com/JacobPEvans/.github/commit/eea7623d0f120ea4ca126ce6df78ca176b752e00))
+
 ## [1.91.0](https://github.com/JacobPEvans/.github/compare/v1.90.0...v1.91.0) (2026-12-13)
 
 
