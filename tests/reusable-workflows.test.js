@@ -16,6 +16,19 @@ test('the scan finds the shared gate among the reusable workflows', () => {
   }
 });
 
+test('_ci-gate preserves the fork PR runner guard without forcing merge groups hosted', () => {
+  const gate = readWorkflow('_ci-gate.yml');
+  const selectors = gate.split('\n').filter((line) =>
+    /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
+  );
+  assert.equal(selectors.length, 19, 'all caller-selected runners are covered');
+  for (const line of selectors) {
+    assert.doesNotMatch(line, /github\.event_name != 'merge_group'/, line.trim());
+    assert.ok(line.includes('!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository'),
+      `fork PR runner guard missing: ${line.trim()}`);
+  }
+});
+
 // The top-level concurrency block of a workflow, or null when it has none.
 function topLevelConcurrency(text) {
   const match = text.match(/^concurrency:\n((?:  .*\n?)+)/m);

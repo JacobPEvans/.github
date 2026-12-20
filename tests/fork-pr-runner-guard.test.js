@@ -25,7 +25,7 @@ for (const file of [
   });
 }
 
-test('_ci-gate.yml: every caller-selected runner uses GitHub-hosted runners for merge groups', () => {
+test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay hosted', () => {
   const text = readFileSync('.github/workflows/_ci-gate.yml', 'utf8');
   const selectors = text.split('\n').filter((line) =>
     /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
@@ -50,10 +50,12 @@ test('_ci-gate.yml: every caller-selected runner uses GitHub-hosted runners for 
   };
   for (const line of selectors) {
     assert.ok(line.includes(GUARD), `unguarded runner selector: ${line.trim()}`);
-    assert.equal(evaluate(line, 'merge_group', undefined), 'ubuntu-24.04', line.trim());
-    assert.equal(evaluate(line, 'pull_request', 'JacobPEvans/.github') === 'ubuntu-24.04', false, line.trim());
+    const inputName = line.match(/inputs\.(nix_validate_runner_label|light_runner_label|orchestration_runner|runner_label)/)?.[1];
+    assert.ok(inputName, `caller input missing: ${line.trim()}`);
+    assert.equal(evaluate(line, 'merge_group', undefined), inputs[inputName], line.trim());
+    assert.equal(evaluate(line, 'pull_request', 'JacobPEvans/.github'), inputs[inputName], line.trim());
     assert.equal(evaluate(line, 'pull_request', 'contributor/fork'), 'ubuntu-24.04', line.trim());
-    assert.notEqual(evaluate(line, 'push', undefined), 'ubuntu-24.04', line.trim());
+    assert.equal(evaluate(line, 'push', undefined), inputs[inputName], line.trim());
   }
 });
 
