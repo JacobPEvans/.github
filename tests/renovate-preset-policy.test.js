@@ -424,7 +424,7 @@ test('release-age exceptions are limited to first-party, trusted-org, vulnerabil
   }
 });
 
-test('the shared AI workflow stays on the v2 release line', () => {
+test('shared AI workflow dependencies default to the v2 release line', () => {
   const rule = findRule(preset, (rule) => rule.allowedVersions
     && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow release line');
   assert.deepEqual(rule.matchPackageNames, ['JacobPEvans/.github-ai']);
@@ -433,6 +433,28 @@ test('the shared AI workflow stays on the v2 release line', () => {
   const allowed = new RegExp(rule.allowedVersions.slice(1, -1));
   for (const version of ['v2', 'v2.15.0', '2.16.0']) assert.ok(allowed.test(version), version);
   for (const version of ['v3', 'v3.0.0', '20.1.0']) assert.ok(!allowed.test(version), version);
+});
+
+test('only conflict-fix reusable workflow callers move to v4', () => {
+  const rule = findRule(preset, (rule) => rule.matchJsonata?.some((expression) =>
+    expression.includes('cc-conflict-fix.yml')), 'conflict-fix v4 release line');
+  assert.deepEqual(rule.matchPackageNames, ['JacobPEvans/.github-ai']);
+  assert.deepEqual(rule.matchManagers, ['github-actions']);
+  assert.deepEqual(rule.matchDepTypes, ['workflow']);
+  assert.deepEqual(rule.matchJsonata, [
+    "$contains(autoReplaceStringTemplate, '/.github/workflows/cc-conflict-fix.yml@')",
+  ]);
+
+  const defaultRule = findRule(preset, (rule) => rule.allowedVersions
+    && rule.matchPackageNames?.includes('JacobPEvans/.github-ai')
+    && rule.matchManagers?.includes('github-actions') && !rule.matchJsonata, 'default AI workflow release line');
+  assert.ok(preset.packageRules.indexOf(defaultRule) < preset.packageRules.indexOf(rule));
+  const allowed = new RegExp(rule.allowedVersions.slice(1, -1));
+  for (const version of ['v4', 'v4.3.0', '4.3.0']) assert.ok(allowed.test(version), version);
+  for (const version of ['v2', 'v3.0.0', 'v5', '40.0.0']) assert.ok(!allowed.test(version), version);
+  for (const key of ['matchUpdateTypes', 'automerge', 'schedule', 'minimumReleaseAge']) {
+    assert.ok(!Object.hasOwn(rule, key), key);
+  }
 });
 
 test('Determinate Nix stays below 3.25.0, digests included', () => {
