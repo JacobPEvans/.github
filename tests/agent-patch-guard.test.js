@@ -105,7 +105,7 @@ test('the reusable guard runs on pull requests and merge groups', () => {
     guardWorkflow,
     /^    if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}$/m,
   );
-  assert.match(guardWorkflow, /timeout-minutes: \$\{\{ \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) && 5 \|\| 30 \}\}/);
+  assert.match(guardWorkflow, /^    timeout-minutes: 5$/m);
 });
 
 test('the merge-group queue ref resolves the guarded pull request number', (t) => {
