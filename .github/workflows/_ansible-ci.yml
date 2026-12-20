@@ -326,9 +326,33 @@ jobs:
         run: cp .org-ansible-checkout/precommit/configs/yamllint.yml .yamllint
       - name: Remove org config checkout
         run: rm -rf .org-ansible-checkout
-      - uses: ansible/ansible-lint@b74fb6f73d234bf92672372cb1c10768e4018d16 # v26
+      # The pinned action's get_reqs step requires wget, which some private
+      # self-hosted runners do not provide. Its documented CLI installation
+      # route uses the same source ref and lock extra without that step.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          args: ${{ inputs.lint_args }}
+          version: latest
+          enable-cache: true
+          python-version: '3.14'
+          save-cache: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Install pinned ansible-lint
+        env:
+          # renovate: datasource=github-releases depName=ansible/ansible-lint currentValue=v26.11.0
+          ANSIBLE_LINT_REF: b74fb6f73d234bf92672372cb1c10768e4018d16 # v26.11.0
+        run: uv tool install --python 3.14 --with-executables-from ansible-core "ansible-lint[lock] @ git+https://github.com/ansible/ansible-lint@$ANSIBLE_LINT_REF"
+      - name: Run ansible-lint
+        env:
+          ANSIBLE_LINT_ARGS: ${{ inputs.lint_args }}
+        run: |
+          uv run --python 3.14 --no-project python - <<'PY'
+          import os
+          import shlex
+          import subprocess
+
+          subprocess.run(["ansible-lint", "--version"], check=True)
+          args = shlex.split(os.environ["ANSIBLE_LINT_ARGS"])
+          subprocess.run(["ansible-lint", *args], check=True)
+          PY
 
   molecule:
     name: Molecule (${{ matrix.scenario }})

@@ -45,17 +45,19 @@ test('refreshes collections on every run and reconciles roles before lint', () =
   const cacheStart = ansibleLint.indexOf('- name: Cache Ansible Galaxy content');
   const collectionsStart = ansibleLint.indexOf('- name: Install Ansible collections');
   const rolesStart = ansibleLint.indexOf('- name: Install Ansible roles');
-  const lintActionStart = ansibleLint.indexOf('uses: ansible/ansible-lint@');
+  const lintInstallStart = ansibleLint.indexOf('- name: Install pinned ansible-lint');
+  const lintRunStart = ansibleLint.indexOf('- name: Run ansible-lint');
 
   assert.ok(cacheStart >= 0, 'Ansible lint job caches Galaxy content');
   assert.ok(collectionsStart > cacheStart, 'collection install follows cache restore');
   assert.ok(rolesStart > collectionsStart, 'role install follows collection install');
-  assert.ok(lintActionStart > rolesStart, 'ansible-lint runs after dependency reconciliation');
+  assert.ok(lintInstallStart > rolesStart, 'ansible-lint installs after dependency reconciliation');
+  assert.ok(lintRunStart > lintInstallStart, 'ansible-lint runs after the pinned CLI install');
   assert.match(ansibleLint.slice(cacheStart, collectionsStart), /id: galaxy-cache/);
   assert.match(ansibleLint.slice(cacheStart, collectionsStart), /restore-keys:/);
 
   const collections = ansibleLint.slice(collectionsStart, rolesStart);
-  const roles = ansibleLint.slice(rolesStart, lintActionStart);
+  const roles = ansibleLint.slice(rolesStart, lintInstallStart);
   for (const state of COLLECTION_STATES) {
     assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
   }

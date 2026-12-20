@@ -92,7 +92,7 @@ test('org lint config checkout is pinned and runs before ansible-lint', () => {
   assert.match(checkout, /uses: actions\/checkout@[0-9a-f]{40} # v7/);
   assert.match(checkout, /persist-credentials: false/);
   assert.ok(
-    job.indexOf('Checkout org ansible-lint and yamllint configs') < job.indexOf('uses: ansible/ansible-lint@'),
+    job.indexOf('Checkout org ansible-lint and yamllint configs') < job.indexOf('- name: Run ansible-lint'),
     'org config checkout precedes ansible-lint',
   );
 });
@@ -123,10 +123,50 @@ test('org lint config copy steps check every caller config name for their tool',
 test('org config checkout is removed before ansible-lint runs', () => {
   const job = ansibleLintJob();
   const cleanup = job.indexOf('- name: Remove org config checkout');
-  const lint = job.indexOf('uses: ansible/ansible-lint@');
+  const lint = job.indexOf('- name: Run ansible-lint');
   assert.notEqual(cleanup, -1, 'org config cleanup exists in ansible-lint job');
-  assert.notEqual(lint, -1, 'ansible-lint action exists in ansible-lint job');
-  assert.ok(cleanup < lint, 'org config checkout is removed before ansible-lint');
+  assert.notEqual(lint, -1, 'ansible-lint command exists in ansible-lint job');
+  assert.ok(cleanup < lint, 'org config checkout is removed before ansible-lint runs');
+});
+
+test('ansible-lint uses the pinned upstream CLI route without its wget-based action step', () => {
+  const job = ansibleLintJob();
+  const setupUv = job.indexOf('uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2');
+  const install = job.indexOf('- name: Install pinned ansible-lint');
+  const run = job.indexOf('- name: Run ansible-lint');
+
+  assert.ok(setupUv >= 0, 'uv is provisioned by the maintained setup-uv action');
+  assert.ok(install > setupUv, 'the pinned CLI install follows uv setup');
+  assert.ok(run > install, 'ansible-lint runs after the pinned CLI install');
+  assert.match(job.slice(setupUv, install), /python-version: '3\.14'/);
+  assert.match(
+    job.slice(install, run),
+    /uv tool install --python 3\.14 --with-executables-from ansible-core "ansible-lint\[lock\] @ git\+https:\/\/github\.com\/ansible\/ansible-lint@\$ANSIBLE_LINT_REF"/,
+  );
+  assert.match(job.slice(install, run), /ANSIBLE_LINT_REF: b74fb6f73d234bf92672372cb1c10768e4018d16/);
+  const runStep = jobStep(job, 'Run ansible-lint');
+  assert.match(runStep, /ANSIBLE_LINT_ARGS: \$\{\{ inputs\.lint_args \}\}/);
+  assert.match(runStep, /uv run --python 3\.14 --no-project python - <<'PY'/);
+  assert.match(runStep, /args = shlex\.split\(os\.environ\["ANSIBLE_LINT_ARGS"\]\)/);
+  assert.match(runStep, /subprocess\.run\(\["ansible-lint", \*args\], check=True\)/);
+  assert.doesNotMatch(runStep, /shell\s*=\s*True/);
+  assert.doesNotMatch(runStep.slice(runStep.indexOf('run:')), /\$\{\{/);
+  assert.doesNotMatch(job, /uses: ansible\/ansible-lint@|^ {10}wget\b/m);
+
+  const currentCallerArgs = readFileSync('.github/workflows/canary.yml', 'utf8')
+    .match(/^\s+ansible_lint_args: (.*)$/m)?.[1];
+  assert.equal(currentCallerArgs, 'tests/canary/ansible');
+  const splitArgs = (value) => JSON.parse(execFileSync(
+    'python3',
+    ['-c', 'import json, shlex, sys; print(json.dumps(shlex.split(sys.argv[1])))', value],
+    { encoding: 'utf8' },
+  ));
+  assert.deepEqual(splitArgs(currentCallerArgs), ['tests/canary/ansible']);
+  assert.deepEqual(splitArgs('tests/canary/ansible "path with spaces" "$(echo literal)"'), [
+    'tests/canary/ansible',
+    'path with spaces',
+    '$(echo literal)',
+  ]);
 });
 
 test('lint false skips validation jobs; the gate runs and default lint keeps existing selection', () => {
@@ -291,6 +331,23 @@ test('Renovate custom managers track the validator tool and compatible Node pins
     const match = manager.matchStrings.map((pattern) => new RegExp(pattern).exec(line)).find(Boolean);
     assert.equal(match?.groups?.currentValue, version);
   }
+});
+
+test('Renovate tracks the pinned ansible-lint CLI release and commit', () => {
+  const manager = renovatePreset.customManagers.find(
+    (entry) => entry.description === 'Track annotated SHA-pinned Git refs and release-tag comments.',
+  );
+  assert.ok(manager, 'the existing annotated SHA manager is present');
+  const pin = ansibleCi.match(
+    /# renovate: datasource=github-releases depName=ansible\/ansible-lint currentValue=(v\d+\.\d+\.\d+)\n\s+ANSIBLE_LINT_REF: ([0-9a-f]{40})/,
+  );
+  assert.ok(pin, 'the ansible-lint ref has a Renovate release annotation');
+  const source = `# renovate: datasource=github-releases depName=ansible/ansible-lint currentValue=${pin[1]}\nANSIBLE_LINT_REF: ${pin[2]}`;
+  const match = manager.matchStrings.map((pattern) => new RegExp(pattern).exec(source)).find(Boolean);
+  assert.equal(match?.groups?.datasource, 'github-releases');
+  assert.equal(match?.groups?.depName, 'ansible/ansible-lint');
+  assert.equal(match?.groups?.currentValue, pin[1]);
+  assert.equal(match?.groups?.currentDigest, pin[2]);
 });
 
 test('unmapped Molecule paths never fail the run; they select the full profile with a warning per path', () => {
