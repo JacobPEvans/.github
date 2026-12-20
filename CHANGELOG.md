@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.92.1](https://github.com/JacobPEvans/.github/compare/v1.92.0...v1.92.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **renovate:** hold conflict-fix major updates ([#427](https://github.com/JacobPEvans/.github/issues/427)) ([b6bb008](https://github.com/JacobPEvans/.github/commit/b6bb008dc124f8923d956b91c0bf267ca537ef1c))
+
 ## [1.92.0](https://github.com/JacobPEvans/.github/compare/v1.91.7...v1.92.0) (2026-12-20)
 
 
