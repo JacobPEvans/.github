@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const test = require('node:test');
+const { runInNewContext } = require('node:vm');
 
 const GUARD = '!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository';
 
@@ -23,6 +24,38 @@ for (const file of [
     }
   });
 }
+
+test('_ci-gate.yml: every caller-selected runner uses GitHub-hosted runners for merge groups', () => {
+  const text = readFileSync('.github/workflows/_ci-gate.yml', 'utf8');
+  const selectors = text.split('\n').filter((line) =>
+    /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
+  );
+  assert.equal(selectors.length, 19, 'all caller-selected runners are covered');
+  const inputs = {
+    runner_label: 'self-hosted-default',
+    orchestration_runner: 'self-hosted-orchestration',
+    light_runner_label: 'self-hosted-light',
+    nix_validate_runner_label: 'self-hosted-nix',
+  };
+  const evaluate = (line, event_name, pull_request) => {
+    const expression = line.slice(line.indexOf('${{') + 3, line.lastIndexOf('}}')).trim();
+    return runInNewContext(expression, {
+      github: {
+        event_name,
+        repository: 'JacobPEvans/.github',
+        event: pull_request ? { pull_request: { head: { repo: { full_name: pull_request } } } } : {},
+      },
+      inputs,
+    });
+  };
+  for (const line of selectors) {
+    assert.ok(line.includes(GUARD), `unguarded runner selector: ${line.trim()}`);
+    assert.equal(evaluate(line, 'merge_group', undefined), 'ubuntu-24.04', line.trim());
+    assert.equal(evaluate(line, 'pull_request', 'JacobPEvans/.github') === 'ubuntu-24.04', false, line.trim());
+    assert.equal(evaluate(line, 'pull_request', 'contributor/fork'), 'ubuntu-24.04', line.trim());
+    assert.notEqual(evaluate(line, 'push', undefined), 'ubuntu-24.04', line.trim());
+  }
+});
 
 test('_ci-gate.yml: light checks take light_runner_label, falling back to runner_label', () => {
   const text = readFileSync('.github/workflows/_ci-gate.yml', 'utf8');
