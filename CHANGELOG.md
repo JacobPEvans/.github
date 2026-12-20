@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.92.0](https://github.com/JacobPEvans/.github/compare/v1.91.7...v1.92.0) (2026-12-20)
+
+
+### Features
+
+* **renovate:** permit conflict fixer v4 updates ([#424](https://github.com/JacobPEvans/.github/issues/424)) ([0368a5d](https://github.com/JacobPEvans/.github/commit/0368a5de6571a74ce50bd7faf4ae3b46f5069943))
+
 ## [1.91.7](https://github.com/JacobPEvans/.github/compare/v1.91.6...v1.91.7) (2026-12-20)
 
 
