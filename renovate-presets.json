@@ -14,11 +14,13 @@
   ],
   "automergeType": "pr",
   "automergeStrategy": "squash",
-  "dependencyDashboard": false,
-  "dependencyDashboardLabels": [
-    "dependencies"
-  ],
-  "dependencyDashboardOSVVulnerabilitySummary": "unresolved",
+  "dependencyDashboard": {
+    "enabled": false,
+    "labels": [
+      "dependencies"
+    ],
+    "osvVulnerabilitySummary": "unresolved"
+  },
   "prConcurrentLimit": 5,
   "branchConcurrentLimit": 3,
   "prHourlyLimit": 0,
