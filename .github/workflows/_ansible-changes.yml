@@ -378,6 +378,17 @@ jobs:
           sparse-checkout: .github/scripts/select-molecule-scenarios.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Set up Node.js for Molecule scenario selection
+        if: >-
+          ${{ (github.event_name == 'pull_request' ||
+          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+          (inputs.molecule_scenario_filters != '' ||
+          inputs.molecule_contract_filters != '' ||
+          steps.molecule_discovery.outputs.filters != '') }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
       - name: Select scenarios only when every relevant path is covered
         id: scenario_selection
         if: >-

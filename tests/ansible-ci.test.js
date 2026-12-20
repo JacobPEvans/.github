@@ -74,7 +74,7 @@ function ansibleLintJob() {
 
 function jobStep(job, name) {
   const start = job.indexOf(`- name: ${name}`);
-  assert.notEqual(start, -1, `${name} step exists in ansible-lint job`);
+  assert.notEqual(start, -1, `${name} step exists in the job`);
   const rest = job.slice(start);
   const nextStep = /\n      - (?:name:|uses:)/.exec(rest.slice(1));
   return rest.slice(0, nextStep ? nextStep.index + 1 : undefined);
@@ -359,6 +359,19 @@ test('mapped Molecule paths still go through the scenario selector', () => {
   assert.match(ansibleChanges, /run: node \.gh-shared\/\.github\/scripts\/select-molecule-scenarios\.js/);
 });
 
+test('scenario selection provisions Node.js even on a runner without Node on PATH', () => {
+  const setup = jobStep(ansibleChanges, 'Set up Node.js for Molecule scenario selection');
+  const selector = jobStep(ansibleChanges, 'Select scenarios only when every relevant path is covered');
+
+  assert.ok(ansibleChanges.indexOf(setup) < ansibleChanges.indexOf(selector));
+  assert.match(setup, /uses: actions\/setup-node@[0-9a-f]{40}/);
+  assert.match(setup, /node-version: '22'/);
+  assert.match(setup, /package-manager-cache: false/);
+  const selectorCondition = selector.match(/if: >-\n[\s\S]*?\}\}/);
+  assert.ok(selectorCondition, 'scenario selector has an explicit condition');
+  assert.equal(setup.match(/if: >-\n[\s\S]*?\}\}/)?.[0], selectorCondition[0]);
+});
+
 test('lint roles path keeps the repo ansible.cfg roles_path between repo roles/ and Galaxy roles', () => {
   const { writeFileSync } = require('node:fs');
   const step = ansibleCi.match(/- name: Set Ansible roles path\n\s+run: (.*)\n/);
@@ -515,7 +528,7 @@ test('discovered filters feed the same classify filter and selector steps as exp
       /\(inputs\.molecule_scenario_filters != '' \|\|\n {10}inputs\.molecule_contract_filters != '' \|\|\n {10}steps\.molecule_discovery\.outputs\.filters != ''\) \}\}/g,
     ),
   ];
-  assert.equal(selectorGates.length, 2, 'the selector checkout and selection both run with discovered filters');
+  assert.equal(selectorGates.length, 3, 'the selector checkout, Node.js setup and selection all run with discovered filters');
   assert.match(
     ansibleChanges,
     /inputs\.molecule_contract_filters == '' &&\n {10}steps\.molecule_discovery\.outputs\.filters == '' \}\}/,
