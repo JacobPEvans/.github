@@ -67,28 +67,46 @@ permissions:
 jobs:
   guard:
     name: Agent Patch Guard
-    # The checks below need a pull_request event (base commit, PR commits,
-    # labels); a caller invoking this reusable on a push has no PR to guard.
-    if: ${{ github.event_name == 'pull_request' }}
+    # Pull requests provide PR data directly. Merge groups encode the PR in
+    # head_ref and provide the exact queued base/head SHAs.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     steps:
-      # Full history: the assertion-count rung diffs base..HEAD and the
-      # semgrep baseline commit must both resolve. checkout on a pull_request
-      # event is the merge ref, so HEAD^1 is the exact base head.
+      # Full history: the assertion-count rung and semgrep baseline need the
+      # complete range. Pull requests use the merge ref's HEAD^1 base; merge
+      # groups use the exact base/head SHAs from the event payload.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Resolve pull request number
+        id: pr
+        env:
+          PR_NUMBER_EVENT: ${{ github.event.pull_request.number }}
+          MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set -euo pipefail
+          MERGE_GROUP_HEAD_REF=${MERGE_GROUP_HEAD_REF#refs/heads/}
+          if [ -n "$PR_NUMBER_EVENT" ]; then
+            number=$PR_NUMBER_EVENT
+          elif [[ "$MERGE_GROUP_HEAD_REF" =~ ^gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-fA-F]+$ ]]; then
+            number=${BASH_REMATCH[1]}
+          else
+            echo "::error::cannot resolve pull request number from event"
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
 
       - name: Decide enforcement and approval
         id: policy
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
           AGENT_LOGINS: ${{ vars.AGENT_PATCH_GUARD_LOGINS }}
         run: |
           set -euo pipefail
@@ -115,16 +133,28 @@ jobs:
       - name: Resolve PR base commit and modified files
         id: base
         env:
-          BASE_SHA_EVENT: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA_EVENT: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          HEAD_SHA_EVENT: ${{ github.event.merge_group.head_sha || github.sha }}
         run: |
           set -euo pipefail
-          base=$(git rev-parse HEAD^1)
-          if ! git cat-file -e "$base"; then
+          if [ "$EVENT_NAME" = merge_group ]; then
+            base=$BASE_SHA_EVENT
+            head=$HEAD_SHA_EVENT
+          else
+            base=$(git rev-parse HEAD^1)
+            head=HEAD
+          fi
+          if ! git cat-file -e "$base^{commit}"; then
             echo "::error::base commit $base not in history; cannot diff-aware scan"
             exit 1
           fi
+          if ! git cat-file -e "$head^{commit}"; then
+            echo "::error::head commit $head not in history; cannot diff-aware scan"
+            exit 1
+          fi
           printf 'base=%s (event payload: %s)\n' "$base" "$BASE_SHA_EVENT"
-          modified=$(git diff --name-only --diff-filter=M "$base" HEAD | jq -R . | jq -s -c .)
+          modified=$(git diff --name-only --diff-filter=M "$base" "$head" | jq -R . | jq -s -c .)
           echo "sha=$base" >> "$GITHUB_OUTPUT"
           echo "modified=$modified" >> "$GITHUB_OUTPUT"
 
@@ -134,6 +164,10 @@ jobs:
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          # Merge groups have no pull_request payload, so compare the exact
+          # queued base/head pair. PR events keep paths-filter's PR behavior.
+          base: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || '' }}
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || '' }}
           list-files: json
           filters: |
             deleted-test:

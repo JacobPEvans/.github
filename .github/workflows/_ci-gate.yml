@@ -86,16 +86,18 @@
 # is off on private/internal repos (their dependency-graph API 403s), so the
 # job auto-skips there — tolerated via `allowed-skips`, gate stays green. It
 # is NOT filter-gated: on the repos where it runs, it runs on every
-# `pull_request` event when enabled, regardless of which paths changed (a
+# `pull_request` and `merge_group` event when enabled, regardless of changed paths (a
 # supply-chain scan must not be skippable by touching only "safe" paths).
 #
 # `zizmor` (workflow-security scan) is likewise NOT filter-gated — it runs on
-# every `pull_request` event when enabled, regardless of which paths changed,
+# every `pull_request` and `merge_group` event when enabled, regardless of changed paths,
 # since a security scan must not be evadable by touching only untracked paths.
 #
 # `agent_patch_guard` (default true) runs `Agent Patch Guard` on every
-# `pull_request`, also NOT filter-gated — an agent must not choose which paths
-# its own audit watches. It fails only when a commit is authored or committed
+# `pull_request` and `merge_group`, also NOT filter-gated — its child resolves
+# PR commits and labels from the merge queue's PR number and uses the exact
+# queued base/head SHAs. An agent must not choose which paths its own audit
+# watches. It fails only when a commit is authored or committed
 # by a login in the org variable AGENT_PATCH_GUARD_LOGINS (comma list; unset
 # defaults to logins ending in [bot]); every other PR gets warning annotations
 # and passes. The `agent-patch-guard:approved` label is the reviewed escape
@@ -112,8 +114,9 @@
 # child's child) declaring an elevated workflow-level `permissions:` block
 # poisons the whole graph the same way.
 #
-# `osv_scan` (default false) runs `_osv-scan.yml` on every pull_request when
-# enabled — not filter-gated, same reasoning as `dependency_review`. It fits
+# `osv_scan` (default false) runs `_osv-scan.yml` on every pull_request and
+# merge_group when enabled — not filter-gated, same reasoning as `dependency_review`.
+# PR runs are differential; merge_group runs scan the complete queued tree. It fits
 # under this gate because `_osv-scan.yml` runs the scanner binary itself with
 # `contents: read` only (no code-scanning upload), so it stays inside the
 # PERMISSIONS INVARIANT. Scheduled full scans are not part of the gate; a repo
@@ -129,17 +132,18 @@
 # (`is-deps-only`, `is-flake-lock-change`, `is-nix-source-change`) and
 # reused by both jobs.
 #
-# Fork-PR runner guard (central invariant): every `runs-on:`/`runner_label:`
-# in this file resolves through
+# Caller-runner guard (central invariant): every `runs-on:`/`runner_label:`
+# in this file preserves the caller-selected label except for fork PRs:
 #   (!github.event.pull_request ||
 #    github.event.pull_request.head.repo.full_name == github.repository)
 #     && inputs.runner_label || 'ubuntu-24.04'
 # The orchestration jobs (`changes`, `gate`) substitute
 # `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
 # A fork PR must never execute fork-author-controlled code on a caller's
-# self-hosted RunsOn runners; same-repo PRs and non-PR events keep the
-# caller's label. Centralized here so consumers (nix-ai, nix-darwin, ...) no
-# longer repeat the guard on every job. Pattern reference:
+# self-hosted runners. Merge groups use the caller's label, as push and
+# same-repository PR runs do: queue membership already passed branch rules and
+# approval. Centralized here so consumers (nix-ai, nix-darwin, ...) no longer
+# repeat the guard on every job. Pattern reference:
 # runs-on.com/configuration/job-labels (Fork PRs).
 #
 # Callers may include additional filters; this workflow ignores them. To add
@@ -157,8 +161,9 @@ on:
           hotfix/*, or promote/* branches run the full test tier and the Nix build,
           except that documentation-only changes run lint only. In a repository
           whose default branch is this branch, pull requests from its own branches
-          into it take the same rule. Pull requests from forks, and every other
-          pull request, run the relevance tier.
+          into it take the same rule. Merge groups targeting this branch use the
+          same full or documentation-only lint tier. Pull requests from forks,
+          and every other pull request, run the relevance tier.
         type: string
         required: false
         default: main
@@ -348,8 +353,9 @@ on:
         default: false
       osv_scan:
         description: >-
-          Enable `OSV Scanner` on every pull_request (differential scan; not
-          filter-gated). Replaces a standalone osv-scan.yml caller.
+          Enable `OSV Scanner` on every pull_request (differential scan) and
+          merge_group (full queued-tree scan; not filter-gated). Replaces a
+          standalone osv-scan.yml caller.
         type: boolean
         default: false
       osv_config_file:
@@ -362,7 +368,8 @@ on:
           actions/dependency-review-action needs GitHub Advanced Security to
           read the dependency graph, which is off on private/internal repos,
           so the job auto-skips there (tolerated via `allowed-skips`). On
-          repos where it runs, it fires on every `pull_request` event,
+          repos where it runs, it fires on every `pull_request` and
+          `merge_group` event,
           unconditionally — NOT gated on any `filters` output, since a
           supply-chain scan must not be skippable by touching only untracked
           paths.
@@ -381,7 +388,7 @@ on:
       zizmor:
         description: >-
           Enable `Workflow Security (zizmor)`. Runs on every `pull_request`
-          event, unconditionally — NOT gated on any `filters` output, since a
+          and `merge_group` event, unconditionally — NOT gated on any `filters` output, since a
           security scan must not be skippable by touching only untracked
           paths.
         type: boolean
@@ -684,10 +691,11 @@ jobs:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
-          # On a push, comparing to the same long-lived branch makes the
-          # action use the commit immediately before the push as its base.
-          # PR events continue to compare against their PR base branch.
-          base: ${{ github.event_name == 'push' && github.ref || '' }}
+          # Merge groups compare their exact queued base/head SHAs. On a push,
+          # comparing to the same long-lived branch uses the commit immediately
+          # before the push; PR events keep paths-filter's PR-base behavior.
+          base: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event_name == 'push' && github.ref || '' }}
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || '' }}
           filters: ${{ steps.resolve.outputs.filters }}
           # Lists each filter's matched files; `changed-all` (appended by the
           # resolve step under a profile) lists every changed file.
@@ -700,8 +708,9 @@ jobs:
         id: lockfilter
         with:
           # Keep static lock/source classification aligned with the caller's
-          # push range; PR events continue to use their PR base branch.
-          base: ${{ github.event_name == 'push' && github.ref || '' }}
+          # push range, PR base, or exact merge-group base/head pair.
+          base: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event_name == 'push' && github.ref || '' }}
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || '' }}
           filters: |
             flake-lock:
               - 'flake.lock'
@@ -720,16 +729,16 @@ jobs:
         id: tier
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REF: ${{ github.event.merge_group.base_ref || github.base_ref || '' }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref || github.head_ref || '' }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           BASE_REPO: ${{ github.repository }}
           PRODUCTION_BRANCH: ${{ inputs.production_branch }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           NON_DOC: ${{ steps.lockfilter.outputs.non-doc }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         run: |
           fast_path_decision() {
             local event_name="$1" has_label="$2" additions="$3" deletions="$4" changed_files="$5"
@@ -759,11 +768,24 @@ jobs:
           printf 'fast_path size: %s lines / %s files; decision: %s\n' "$fast_path_lines" "$fast_path_files" "$fast_path"
           echo "fast_path=$fast_path" >> "$GITHUB_OUTPUT"
 
+          BASE_REF="${BASE_REF#refs/heads/}"
           production_pr=false
           case "$EVENT_NAME" in
             push) test_tier=full ;;
             pull_request)
               if [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
+                production_pr=true
+                if [[ "$NON_DOC" == true ]]; then
+                  test_tier=full
+                else
+                  test_tier=lint-only
+                fi
+              else
+                test_tier=relevance
+              fi
+              ;;
+            merge_group)
+              if [[ "$BASE_REF" == "$PRODUCTION_BRANCH" ]]; then
                 production_pr=true
                 if [[ "$NON_DOC" == true ]]; then
                   test_tier=full
@@ -825,8 +847,8 @@ jobs:
       - name: Detect Dependency-Only Commits
         id: detect-deps
         env:
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          COMMIT_MSG: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.event.merge_group.head_commit.author.name || '' }}
+          COMMIT_MSG: ${{ github.event.pull_request.title || github.event.merge_group.head_commit.message || '' }}
         run: bash .gh-shared/scripts/ci-gate-detect-deps-only.sh
 
       # Every reusable-workflow `uses:` in the caller must resolve: a missing local
@@ -875,16 +897,18 @@ jobs:
   # targets the production branch from a same-repository develop, hotfix/* or
   # promote/* branch, or from any same-repository branch when the production
   # branch is the default branch (trunk repos). Every other PR takes the fast
-  # path (`nix-validate`), including fork PRs.
+  # path (`nix-validate`), including fork PRs. Merge groups targeting the
+  # production branch use the same production gate as their queued PRs.
   # The base-ref check lives in this `if:` rather than an input default
   # because workflow_call input defaults must be static — they cannot read
-  # `github.base_ref`. Non-PR events (push, schedule, dispatch) keep building.
+  # `github.base_ref`. Non-PR/non-merge_group events (push, schedule,
+  # dispatch) keep building.
   nix-build:
     name: Nix Build
     needs: [changes, scope]
     # Full-tier events bypass dependency-only and scope narrowing; other PRs
     # retain the existing relevance and default-branch gates.
-    if: ${{ !cancelled() && inputs.nix_build && (github.event_name != 'pull_request' || needs.changes.outputs.production_pr == 'true') && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
+    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true') && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
     uses: ./.github/workflows/_nix-build.yml
     with:
       build-command: ${{ inputs.nix_build_command }}
@@ -939,14 +963,14 @@ jobs:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
 
   # dependency-review is intentionally NOT `needs: changes` / filter-gated —
-  # a supply-chain scan must run on every pull_request regardless of which
-  # paths a diff touches. It IS gated to public repos: dependency-review-
+  # a supply-chain scan must run on every pull_request and merge_group
+  # regardless of which paths a diff touches. It IS gated to public repos: dependency-review-
   # action needs GHAS to read the dependency graph, which is off on
   # private/internal repos (403s there) — those skip, which the gate
   # tolerates via allowed-skips.
   dependency-review:
     name: Dependency Review
-    if: ${{ inputs.dependency_review && github.event_name == 'pull_request' && github.event.repository.private == false }}
+    if: ${{ inputs.dependency_review && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.event.repository.private == false }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
     # contents:read ONLY — a called workflow's job may never request more than
@@ -962,13 +986,15 @@ jobs:
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: moderate
+          base-ref: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          head-ref: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
 
   # zizmor is intentionally NOT `needs: changes` / filter-gated — a workflow-
-  # security scan must run on every pull_request regardless of which paths a
+  # security scan must run on every pull_request and merge_group regardless of which paths a
   # diff touches.
   zizmor:
     name: Workflow Security (zizmor)
-    if: ${{ inputs.zizmor && github.event_name == 'pull_request' }}
+    if: ${{ inputs.zizmor && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     uses: ./.github/workflows/_zizmor.yml
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
@@ -979,7 +1005,7 @@ jobs:
   # input above), so non-agent PRs see warnings only and the job passes.
   agent-patch-guard:
     name: Agent Patch Guard
-    if: ${{ inputs.agent_patch_guard && github.event_name == 'pull_request' }}
+    if: ${{ inputs.agent_patch_guard && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     uses: ./.github/workflows/_agent-patch-guard.yml
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
@@ -1041,10 +1067,10 @@ jobs:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
 
   # osv-scan is NOT filter-gated — a vulnerability scan must run on every
-  # pull_request regardless of which paths a diff touches.
+  # pull_request and merge_group regardless of which paths a diff touches.
   osv-scan:
     name: OSV Scanner
-    if: ${{ inputs.osv_scan && github.event_name == 'pull_request' }}
+    if: ${{ inputs.osv_scan && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     uses: ./.github/workflows/_osv-scan.yml
     with:
       config_file: ${{ inputs.osv_config_file }}

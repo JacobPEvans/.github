@@ -555,7 +555,7 @@ jobs:
     permissions:
       contents: read
     concurrency:
-      group: ${{ inputs.serialize_scenario && format('molecule-{0}-{1}', github.repository, matrix.scenario) || format('molecule-{0}-{1}-{2}-{3}', github.repository, github.run_id, github.run_attempt, matrix.scenario) }}
+      group: ${{ inputs.serialize_scenario && format('molecule-{0}-{1}', github.repository, matrix.scenario) || format('molecule-{0}-{1}-{2}-{3}-{4}', github.repository, github.event.pull_request.number || github.ref, github.run_id, github.run_attempt, matrix.scenario) }}
       cancel-in-progress: false
     strategy:
       fail-fast: ${{ inputs.fail_fast }}

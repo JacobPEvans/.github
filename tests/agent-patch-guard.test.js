@@ -96,8 +96,34 @@ test('the gate declares the toggle with a true default and calls the reusable', 
   assert.match(gateWorkflow, /agent_patch_guard:\n {8}description: >-[\s\S]*? {8}default: true\n/);
   assert.match(
     gateWorkflow,
-    /agent-patch-guard:\n {4}name: Agent Patch Guard\n {4}if: \$\{\{ inputs\.agent_patch_guard && github\.event_name == 'pull_request' \}\}\n {4}uses: \.\/\.github\/workflows\/_agent-patch-guard\.yml\n/,
+    /agent-patch-guard:\n {4}name: Agent Patch Guard\n {4}if: \$\{\{ inputs\.agent_patch_guard && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) \}\}\n {4}uses: \.\/\.github\/workflows\/_agent-patch-guard\.yml\n/,
   );
+});
+
+test('the reusable guard runs on pull requests and merge groups', () => {
+  assert.match(
+    guardWorkflow,
+    /^    if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}$/m,
+  );
+  assert.match(guardWorkflow, /^    timeout-minutes: 5$/m);
+});
+
+test('the merge-group queue ref resolves the guarded pull request number', (t) => {
+  const script = stepScript(guardWorkflow, 'Resolve pull request number');
+  for (const headRef of [
+    'gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
+    'refs/heads/gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
+  ]) {
+    const { run, outputs } = runScript(t, script, {
+      PR_NUMBER_EVENT: '',
+      MERGE_GROUP_HEAD_REF: headRef,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(outputs.number, '416');
+  }
+  assert.match(guardWorkflow, /PR_NUMBER_EVENT: \$\{\{ github\.event\.pull_request\.number \}\}/);
+  assert.match(guardWorkflow, /MERGE_GROUP_HEAD_REF: \$\{\{ github\.event\.merge_group\.head_ref \}\}/);
+  assert.match(guardWorkflow, /PR_NUMBER: \$\{\{ steps\.pr\.outputs\.number \}\}/);
 });
 
 test('the Merge Gate needs the guard job and tolerates its event-based skips', () => {
@@ -279,27 +305,63 @@ function gitFixture(t, file, baseContent, headContent) {
   const directory = mkdtempSync(join(tmpdir(), 'agent-patch-guard-git-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const git = (...args) => spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+  const runGit = (...args) => {
+    const result = git(...args);
+    assert.equal(result.status, 0, `${args.join(' ')}\n${result.stderr}`);
+    return result;
+  };
   for (const args of [
     ['init', '-q', '-b', 'main'],
     ['config', 'user.email', 'test@example.com'],
     ['config', 'user.name', 'Test'],
-  ]) assert.equal(git(...args).status, 0, args.join(' '));
+  ]) runGit(...args);
   const write = (content) => {
     const target = join(directory, file);
     mkdirSync(target.slice(0, target.lastIndexOf('/')), { recursive: true });
     writeFileSync(target, content);
-    assert.equal(git('add', file).status, 0);
+    runGit('add', file);
   };
   write(baseContent);
-  assert.equal(git('commit', '-qm', 'base').status, 0);
+  runGit('commit', '-qm', 'base');
   write(headContent);
-  assert.equal(git('commit', '-qam', 'head').status, 0);
-  const base = git('rev-parse', 'HEAD~1');
+  runGit('commit', '-qam', 'head');
+  const base = runGit('rev-parse', 'HEAD~1');
   return { directory, base: base.stdout.trim() };
 }
 
 const baseTest = 'a();\nassert x;\nself.assertEqual(1, 1);\nexpect(z).toBe(2);\n';
 const shrunkTest = 'a();\nassert x;\n';
+
+test('merge-group diff detection uses the event base and head SHA pair', (t) => {
+  const fixture = gitFixture(t, 'pkg/first.test.js', 'before();\n', 'middle();\n');
+  const runGit = (...args) => {
+    const result = spawnSync('git', args, { cwd: fixture.directory, encoding: 'utf8' });
+    assert.equal(result.status, 0, `${args.join(' ')}\n${result.stderr}`);
+    return result;
+  };
+  const queuedFile = join(fixture.directory, 'pkg/queued.test.js');
+  writeFileSync(queuedFile, 'queued();\n');
+  runGit('add', 'pkg/queued.test.js');
+  runGit('commit', '-qm', 'test: add queued test fixture');
+  writeFileSync(queuedFile, 'queued();\nassert queued;\n');
+  runGit('add', 'pkg/queued.test.js');
+  runGit('commit', '-qm', 'test: update queued test fixture');
+  const queuedHead = runGit('rev-parse', 'HEAD').stdout.trim();
+
+  const script = stepScript(guardWorkflow, 'Resolve PR base commit and modified files');
+  const { run, outputs } = runScript(t, script, {
+    EVENT_NAME: 'merge_group',
+    BASE_SHA_EVENT: fixture.base,
+    HEAD_SHA_EVENT: queuedHead,
+  }, { directory: fixture.directory, cwd: fixture.directory });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(outputs.sha, fixture.base);
+  assert.deepEqual(JSON.parse(outputs.modified), ['pkg/first.test.js']);
+  assert.match(guardWorkflow, /BASE_SHA_EVENT: \$\{\{ github\.event\.merge_group\.base_sha \|\| github\.event\.pull_request\.base\.sha \}\}/);
+  assert.match(guardWorkflow, /HEAD_SHA_EVENT: \$\{\{ github\.event\.merge_group\.head_sha \|\| github\.sha \}\}/);
+  assert.match(guardWorkflow, /base: \$\{\{ github\.event_name == 'merge_group' && github\.event\.merge_group\.base_sha \|\| '' \}\}/);
+  assert.match(guardWorkflow, /ref: \$\{\{ github\.event_name == 'merge_group' && github\.event\.merge_group\.head_sha \|\| '' \}\}/);
+});
 
 test('a modified test file that loses assertions fails when enforced', (t) => {
   const { directory, base } = gitFixture(t, 'pkg/calc.test.js', baseTest, shrunkTest);
