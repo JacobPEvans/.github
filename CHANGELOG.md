@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.6](https://github.com/JacobPEvans/.github/compare/v1.91.5...v1.91.6) (2026-12-20)
+
+
+### Bug Fixes
+
+* **renovate:** enforce dependency age and floating workflow policy ([#407](https://github.com/JacobPEvans/.github/issues/407)) ([41fe497](https://github.com/JacobPEvans/.github/commit/41fe497458c11602810375e856ce91a0fa25e89b))
+
 ## [1.91.5](https://github.com/JacobPEvans/.github/compare/v1.91.4...v1.91.5) (2026-12-20)
 
 
