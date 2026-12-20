@@ -664,6 +664,22 @@
       "allowedVersions": "/^v?2(?:[.]|$)/"
     },
     {
+      "description": "Update conflict-fix reusable workflow callers to the stable v4 release line.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "workflow"
+      ],
+      "matchPackageNames": [
+        "JacobPEvans/.github-ai"
+      ],
+      "matchJsonata": [
+        "$contains(autoReplaceStringTemplate, '/.github/workflows/cc-conflict-fix.yml@')"
+      ],
+      "allowedVersions": "/^v?4(?:[.]|$)/"
+    },
+    {
       "description": "The same v2 hold for shared AI workflow major tags that the regex managers track.",
       "matchManagers": [
         "custom.regex"
