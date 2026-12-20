@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.4](https://github.com/JacobPEvans/.github/compare/v1.91.3...v1.91.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **renovate:** write the dependency dashboard settings as one nested object ([#415](https://github.com/JacobPEvans/.github/issues/415)) ([c199e68](https://github.com/JacobPEvans/.github/commit/c199e68003e64f75126a9314640c1b3b9eaf31ec))
+
 ## [1.91.3](https://github.com/JacobPEvans/.github/compare/v1.91.2...v1.91.3) (2026-12-19)
 
 
