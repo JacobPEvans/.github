@@ -131,17 +131,29 @@ test('org config checkout is removed before ansible-lint runs', () => {
 
 test('ansible-lint uses the pinned upstream CLI route without its wget-based action step', () => {
   const job = ansibleLintJob();
-  const setupUv = job.indexOf('uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2');
+  const setupUvRef = 'uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2';
+  const galaxySetupUv = job.indexOf(setupUvRef);
+  const lintSetupUv = job.indexOf(setupUvRef, galaxySetupUv + setupUvRef.length);
   const install = job.indexOf('- name: Install pinned ansible-lint');
   const run = job.indexOf('- name: Run ansible-lint');
 
-  assert.ok(setupUv >= 0, 'uv is provisioned by the maintained setup-uv action');
-  assert.ok(install > setupUv, 'the pinned CLI install follows uv setup');
+  assert.ok(galaxySetupUv >= 0, 'uv setup exists for molecule requirements');
+  assert.ok(lintSetupUv > galaxySetupUv, 'a separate uv setup exists when molecule requirements are absent');
+  assert.ok(install > lintSetupUv, 'the pinned CLI install follows uv setup');
   assert.ok(run > install, 'ansible-lint runs after the pinned CLI install');
-  assert.match(job.slice(setupUv, install), /python-version: '3\.14'/);
+  assert.match(job.slice(galaxySetupUv, lintSetupUv), /if: \$\{\{ hashFiles\(inputs\.molecule_requirements\) != '' \}\}/);
+  assert.match(job.slice(lintSetupUv, install), /if: \$\{\{ hashFiles\(inputs\.molecule_requirements\) == '' \}\}/);
+  assert.match(job.slice(lintSetupUv, install), /enable-cache: false/);
+  assert.doesNotMatch(job.slice(lintSetupUv, install), /save-cache|cache-dependency-glob/);
+  assert.match(job.slice(lintSetupUv, install), /python-version: '3\.14'/);
   assert.match(
     job.slice(install, run),
     /uv tool install --python 3\.14 --with-executables-from ansible-core "ansible-lint\[lock\] @ git\+https:\/\/github\.com\/ansible\/ansible-lint@\$ANSIBLE_LINT_REF"/,
+  );
+  const installStep = jobStep(job, 'Install pinned ansible-lint');
+  assert.ok(
+    installStep.indexOf('uv tool dir --bin >> "$GITHUB_PATH"') > installStep.indexOf('uv tool install'),
+    'the installed tool directory is added to PATH after installation',
   );
   assert.match(job.slice(install, run), /ANSIBLE_LINT_REF: b74fb6f73d234bf92672372cb1c10768e4018d16/);
   const runStep = jobStep(job, 'Run ansible-lint');
