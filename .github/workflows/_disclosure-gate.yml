@@ -180,3 +180,6 @@ jobs:
           bash .gh-shared/scripts/disclosure-denylist-scan.sh \
             "$RUNNER_TEMP/denylist.txt" "$base" \
             .gh-shared/scripts/disclosure-denylist-allowlist.txt
+    concurrency:
+      group: reusable-disclosure-gate-scan-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

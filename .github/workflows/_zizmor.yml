@@ -59,3 +59,6 @@ jobs:
           --persona=regular --min-severity=medium --min-confidence=medium
           --config .central-config/zizmor.yml
           .github/workflows
+    concurrency:
+      group: reusable-zizmor-zizmor-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

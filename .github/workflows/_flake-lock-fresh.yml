@@ -128,3 +128,6 @@ jobs:
           GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
           REPO: ${{ github.repository }}
         run: gh api "repos/$REPO/dispatches" -f event_type=update-flake-input
+    concurrency:
+      group: reusable-flake-lock-fresh-fresh-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

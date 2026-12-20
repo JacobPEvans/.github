@@ -28,12 +28,11 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: promotion-pr-${{ github.repository }}
-  cancel-in-progress: false
-
 jobs:
   promotion-pr:
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('reusable-promotion-pr-promotion-pr-{0}-{1}', github.workflow_ref, github.event.pull_request.number) || format('promotion-pr-{0}', github.repository) }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     name: Open promotion pull request
     runs-on: ubuntu-26.04
     timeout-minutes: 5

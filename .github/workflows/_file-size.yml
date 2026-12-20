@@ -51,3 +51,6 @@ jobs:
         env:
           FILE_SIZE_DEFAULTS_CONFIG: .gh-shared/configs/file-size-defaults.yml
         run: bash .gh-shared/scripts/check-file-sizes.sh
+    concurrency:
+      group: reusable-file-size-check-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

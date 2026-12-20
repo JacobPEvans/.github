@@ -607,6 +607,9 @@ jobs:
   # ============================================================================
   # CHANGE DETECTION
   # ============================================================================
+    concurrency:
+      group: reusable-ci-gate-scope-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   changes:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
@@ -866,6 +869,9 @@ jobs:
   # Disabled or untouched paths skip; the gate aggregate accepts configured skips.
   # ============================================================================
   # Optional caller-configured freshness check; the default age disables this job.
+    concurrency:
+      group: reusable-ci-gate-changes-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   flake-lock-fresh:
     name: Flake Lock Fresh
     if: ${{ inputs.flake_lock_max_age_days > 0 }}
@@ -875,6 +881,9 @@ jobs:
     with:
       max_age_days: ${{ inputs.flake_lock_max_age_days }}
 
+    concurrency:
+      group: reusable-ci-gate-flake-lock-fresh-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   nix-validate:
     name: Nix Validate
     needs: [changes, scope]
@@ -903,6 +912,9 @@ jobs:
   # because workflow_call input defaults must be static — they cannot read
   # `github.base_ref`. Non-PR/non-merge_group events (push, schedule,
   # dispatch) keep building.
+    concurrency:
+      group: reusable-ci-gate-nix-validate-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   nix-build:
     name: Nix Build
     needs: [changes, scope]
@@ -913,6 +925,9 @@ jobs:
     with:
       build-command: ${{ inputs.nix_build_command }}
 
+    concurrency:
+      group: reusable-ci-gate-nix-build-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   markdown-lint:
     name: Markdown Lint
     needs: changes
@@ -921,6 +936,9 @@ jobs:
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
+    concurrency:
+      group: reusable-ci-gate-markdown-lint-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   file-size:
     name: File Size
     needs: changes
@@ -929,14 +947,21 @@ jobs:
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
+    concurrency:
+      group: reusable-ci-gate-file-size-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   token-limits:
     name: Token Limits
     needs: [changes, scope]
     if: ${{ !cancelled() && inputs.token_limits && needs.changes.outputs.markdown == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.test_tier == 'lint-only' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
     uses: ./.github/workflows/_token-limits.yml
     with:
+      concurrency_scope: ci-gate
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
+    concurrency:
+      group: reusable-ci-gate-token-limits-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   python-security:
     name: Python Security
     needs: [changes, scope]
@@ -950,6 +975,9 @@ jobs:
     # secrets, and unconditional inheritance trips zizmor's secrets-inherit
     # audit. (Divergence from the JacobPEvans-personal original, on purpose.)
 
+    concurrency:
+      group: reusable-ci-gate-python-security-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   python-ci:
     name: Python CI
     needs: [changes, scope]
@@ -968,6 +996,9 @@ jobs:
   # action needs GHAS to read the dependency graph, which is off on
   # private/internal repos (403s there) — those skip, which the gate
   # tolerates via allowed-skips.
+    concurrency:
+      group: reusable-ci-gate-python-ci-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   dependency-review:
     name: Dependency Review
     if: ${{ inputs.dependency_review && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.event.repository.private == false }}
@@ -992,6 +1023,9 @@ jobs:
   # zizmor is intentionally NOT `needs: changes` / filter-gated — a workflow-
   # security scan must run on every pull_request and merge_group regardless of which paths a
   # diff touches.
+    concurrency:
+      group: reusable-ci-gate-dependency-review-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   zizmor:
     name: Workflow Security (zizmor)
     if: ${{ inputs.zizmor && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
@@ -1003,6 +1037,9 @@ jobs:
   # an agent must not be able to shrink its own audit's blast radius by
   # touching only some paths. Enforcement is commit-author based (see the
   # input above), so non-agent PRs see warnings only and the job passes.
+    concurrency:
+      group: reusable-ci-gate-zizmor-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   agent-patch-guard:
     name: Agent Patch Guard
     if: ${{ inputs.agent_patch_guard && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
@@ -1012,6 +1049,9 @@ jobs:
 
   # Deliberately NOT in `gate.needs` — advisory pilot, warns only (see
   # _agent-pr-body.yml); not gated on `changes` (no path filter applies).
+    concurrency:
+      group: reusable-ci-gate-agent-patch-guard-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   agent-pr-body:
     name: Agent PR Body
     if: ${{ inputs.agent_pr_body && github.event_name == 'pull_request' }}
@@ -1023,6 +1063,9 @@ jobs:
   # No caller currently sets `ansible_ci: true` here (ansible repos call
   # `_ansible-ci.yml` directly, with their own local molecule handling) -
   # this wiring is inert today, kept correct for whenever one does.
+    concurrency:
+      group: reusable-ci-gate-agent-pr-body-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   ansible-ci:
     name: Ansible CI
     needs: [changes, scope]
@@ -1045,6 +1088,9 @@ jobs:
   # SKIP a toggled-on check on every such caller, going green having never
   # run. A toggled-on job must never skip for that reason, so this runs
   # unconditionally once `inputs.renovate_annotations` is true.
+    concurrency:
+      group: reusable-ci-gate-ansible-ci-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   renovate-annotations:
     name: Renovate Annotations
     needs: changes
@@ -1053,6 +1099,9 @@ jobs:
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
+    concurrency:
+      group: reusable-ci-gate-renovate-annotations-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   tofu-ci:
     name: OpenTofu CI
     needs: [changes, scope]
@@ -1068,6 +1117,9 @@ jobs:
 
   # osv-scan is NOT filter-gated — a vulnerability scan must run on every
   # pull_request and merge_group regardless of which paths a diff touches.
+    concurrency:
+      group: reusable-ci-gate-tofu-ci-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   osv-scan:
     name: OSV Scanner
     if: ${{ inputs.osv_scan && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
@@ -1079,6 +1131,9 @@ jobs:
   # The caller's own unit tests, run as one gate check so they can block a
   # merge. Set `test_command` to the exact command the repo runs locally. Not
   # filter-gated: when set, it runs on every event, like renovate-annotations.
+    concurrency:
+      group: reusable-ci-gate-osv-scan-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   repo-tests:
     name: Repo Tests
     needs: changes
@@ -1112,6 +1167,9 @@ jobs:
   # actionlint over the caller's workflows, so a broken reusable-workflow
   # contract fails here instead of making the run a missing check. Not
   # filter-gated. The binary is a pinned release, checksum-verified by the script.
+    concurrency:
+      group: reusable-ci-gate-repo-tests-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   workflow-lint:
     name: Workflow Lint
     if: ${{ inputs.workflow_lint }}
@@ -1144,6 +1202,9 @@ jobs:
   # once. Waiting holds no runner. For an instant release, a repo admin presses
   # "Start all waiting jobs" on the PR's CI Gate run. Every other pull request
   # skips this job.
+    concurrency:
+      group: reusable-ci-gate-workflow-lint-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   release-settle:
     name: Release Settle
     if: >-
@@ -1162,6 +1223,9 @@ jobs:
   # MERGE GATE — the only check that branch protection requires.
   # `name:` MUST stay "Merge Gate" (matches existing required_status_checks).
   # ============================================================================
+    concurrency:
+      group: reusable-ci-gate-release-settle-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   gate:
     name: Merge Gate
     needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
@@ -1263,3 +1327,6 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: bash .gh-shared/scripts/ci-gate-run-report.sh
 
+    concurrency:
+      group: reusable-ci-gate-gate-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -188,3 +188,6 @@ jobs:
             exit 1
           fi
           echo "No new vulnerabilities introduced by this PR."
+    concurrency:
+      group: reusable-osv-scan-osv-scan-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -272,7 +272,7 @@ jobs:
   discover:
     name: Select Molecule scenarios
     runs-on: ${{ inputs.discover_runner }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_discover_timeout_minutes > 360 && 360 || inputs.pull_request_discover_timeout_minutes > 0 && inputs.pull_request_discover_timeout_minutes || 15) || inputs.discover_timeout_minutes }} # pr-policy: bounded-timeout-input caller PR timeout capped at 360 minutes
+    timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_discover_timeout_minutes > 60 && 60 || inputs.pull_request_discover_timeout_minutes > 0 && inputs.pull_request_discover_timeout_minutes || 15) || (inputs.discover_timeout_minutes > 60 && 60 || inputs.discover_timeout_minutes > 0 && inputs.discover_timeout_minutes || 15) }} # pr-policy: bounded-timeout-input job timeout capped at 60 minutes
     permissions:
       contents: read
     outputs:
@@ -546,17 +546,20 @@ jobs:
           print(f"Selected {len(selected)} Molecule scenario(s)")
           PY
 
+    concurrency:
+      group: reusable-molecule-discover-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   test:
     name: Molecule (${{ matrix.scenario }})
     needs: discover
     if: ${{ needs.discover.outputs.has_scenarios == 'true' }}
     runs-on: ${{ inputs.public_and_fork_hosted && (github.event.repository.private == false || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_timeout_minutes > 360 && 360 || inputs.pull_request_timeout_minutes > 0 && inputs.pull_request_timeout_minutes || 25) || (inputs.timeout_minutes < fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] && fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] || inputs.timeout_minutes) }} # pr-policy: bounded-timeout-input caller PR timeout capped at 360 minutes
+    timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_timeout_minutes > 60 && 60 || inputs.pull_request_timeout_minutes > 0 && inputs.pull_request_timeout_minutes || 25) || (inputs.timeout_minutes > 60 && 60 || fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] > 60 && 60 || inputs.timeout_minutes < fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] && fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] || inputs.timeout_minutes > 0 && inputs.timeout_minutes || 25) }} # pr-policy: bounded-timeout-input job timeout capped at 60 minutes
     permissions:
       contents: read
     concurrency:
-      group: ${{ inputs.serialize_scenario && format('molecule-{0}-{1}', github.repository, matrix.scenario) || format('molecule-{0}-{1}-{2}-{3}-{4}', github.repository, github.event.pull_request.number || github.ref, github.run_id, github.run_attempt, matrix.scenario) }}
-      cancel-in-progress: false
+      group: ${{ github.event_name == 'pull_request' && format('reusable-molecule-test-{0}-{1}-{2}', github.workflow_ref, github.event.pull_request.number, matrix.scenario) || (inputs.serialize_scenario && format('molecule-reusable-molecule-test-{0}-{1}', github.repository, matrix.scenario) || format('reusable-molecule-test-{0}-{1}-{2}-{3}-{4}', github.repository, github.ref, github.run_id, github.run_attempt, matrix.scenario)) }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: ${{ inputs.fail_fast }}
       max-parallel: ${{ inputs.max_parallel || 256 }}

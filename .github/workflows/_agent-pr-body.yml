@@ -50,3 +50,6 @@ jobs:
           script: |
             const run = require('./.org-policy/.github/scripts/agent-pr-body.js');
             await run({ context, core });
+    concurrency:
+      group: reusable-agent-pr-body-check-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

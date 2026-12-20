@@ -163,6 +163,9 @@ jobs:
             echo "::endgroup::"
           done
 
+    concurrency:
+      group: reusable-tofu-ci-tofu-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   terraform:
     name: Terraform
     if: ${{ contains(fromJSON(inputs.engines), 'terraform') }}
@@ -211,6 +214,9 @@ jobs:
             echo "::endgroup::"
           done
 
+    concurrency:
+      group: reusable-tofu-ci-terraform-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   security:
     name: Security scan
     if: ${{ inputs.security_scan }}
@@ -257,6 +263,9 @@ jobs:
           : > "$RUNNER_TEMP/pinned-source.tflint.hcl"
           tflint --recursive --config "$RUNNER_TEMP/pinned-source.tflint.hcl" --only terraform_module_pinned_source -f compact
 
+    concurrency:
+      group: reusable-tofu-ci-security-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   docs:
     name: terraform-docs
     if: ${{ inputs.docs_check }}
@@ -293,3 +302,6 @@ jobs:
 
       - name: terraform-docs check
         run: terraform-docs --output-check .
+    concurrency:
+      group: reusable-tofu-ci-docs-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

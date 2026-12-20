@@ -20,6 +20,11 @@ on:
         type: string
         required: false
         default: ubuntu-24.04
+      concurrency_scope:
+        description: Distinguish separate token-limits calls from the same caller workflow.
+        type: string
+        required: false
+        default: default
 
 permissions: {}
 
@@ -66,3 +71,6 @@ jobs:
         env:
           TIKTOKEN_CACHE_DIR: ${{ runner.temp }}/tiktoken
         run: python3 .gh-shared/scripts/check-token-limits.py
+    concurrency:
+      group: reusable-token-limits-check-${{ github.workflow_ref }}-${{ inputs.concurrency_scope }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

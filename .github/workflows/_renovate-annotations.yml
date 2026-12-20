@@ -70,3 +70,6 @@ jobs:
         env:
           PIN_CHECK_MODE: ${{ inputs.pin_enforce && 'enforce' || 'warn' }}
         run: bash .gh-shared/scripts/check-renovate-annotations.sh
+    concurrency:
+      group: reusable-renovate-annotations-check-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

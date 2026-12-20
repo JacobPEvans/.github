@@ -91,6 +91,9 @@ jobs:
         if: steps.pre-commit-cache.outputs.cache-hit != 'true'
         run: uv run --extra dev pre-commit gc
 
+    concurrency:
+      group: reusable-python-ci-gate-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   test:
     name: Test
     runs-on: ${{ inputs.runner_label }}
@@ -112,3 +115,6 @@ jobs:
 
       - name: Test
         run: uv run --extra dev pytest
+    concurrency:
+      group: reusable-python-ci-test-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

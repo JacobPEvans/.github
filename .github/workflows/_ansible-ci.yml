@@ -226,6 +226,9 @@ jobs:
       molecule_contract_filters: ${{ inputs.molecule_contract_filters }}
       runner_label: ${{ inputs.runner_label }}
 
+    concurrency:
+      group: reusable-ansible-ci-changes-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   ansible-lint:
     name: Ansible Lint
     needs: changes
@@ -330,6 +333,9 @@ jobs:
         with:
           args: ${{ inputs.lint_args }}
 
+    concurrency:
+      group: reusable-ansible-ci-ansible-lint-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   molecule:
     name: Molecule (${{ matrix.scenario }})
     needs: changes
@@ -426,6 +432,9 @@ jobs:
   # unreachable for the whole fleet. It is a no-op in a repo with no
   # .token-limits.yaml, so adding it changes nothing until a repo opts in by
   # committing one.
+    concurrency:
+      group: reusable-ansible-ci-molecule-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   token-limits:
     name: Token Limits
     needs: changes
@@ -434,6 +443,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/_token-limits.yml
     with:
+      concurrency_scope: ansible-ci
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
 
   # Reachability: every Ansible repo in the org calls THIS workflow directly,
@@ -441,6 +451,9 @@ jobs:
   # unreachable for the whole fleet, the same gap token-limits had above.
   # Opt-in (unlike token-limits, this is NOT a no-op-by-absence check, so it
   # stays behind its own toggle rather than running unconditionally).
+    concurrency:
+      group: reusable-ansible-ci-token-limits-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   renovate-annotations:
     name: Renovate Annotations
     needs: changes
@@ -452,6 +465,9 @@ jobs:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
       pin_enforce: ${{ inputs.pin_enforce }}
 
+    concurrency:
+      group: reusable-ansible-ci-renovate-annotations-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   renovate_config:
     name: Renovate Config Validate
     needs: changes
@@ -460,6 +476,9 @@ jobs:
     with:
       config_file: renovate.json
 
+    concurrency:
+      group: reusable-ansible-ci-renovate_config-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   gate:
     name: ${{ inputs.emit_gate && 'Merge Gate' || 'Result Validation' }}
     needs: [changes, ansible-lint, molecule, token-limits, renovate-annotations, renovate_config]
@@ -483,3 +502,6 @@ jobs:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, token-limits, renovate-annotations, renovate_config
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
+    concurrency:
+      group: reusable-ansible-ci-gate-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

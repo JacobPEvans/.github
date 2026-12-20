@@ -46,7 +46,7 @@ jobs:
     # The `|| '15'` literal is likewise required: an unset variable interpolates
     # to an empty string, fromJSON('') errors, and fork PRs resolve org
     # variables empty.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || fromJSON(vars.GH_ACTION_TIMEOUT_NIX || '15') }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || (fromJSON(vars.GH_ACTION_TIMEOUT_NIX || '15') > 60 && 60 || fromJSON(vars.GH_ACTION_TIMEOUT_NIX || '15')) }}
     permissions:
       contents: read
     steps:
@@ -99,3 +99,6 @@ jobs:
             BUILD_COMMAND="nix build .#homeConfigurations.$(whoami).activationPackage --print-build-logs"
           fi
           eval "$BUILD_COMMAND"
+    concurrency:
+      group: reusable-nix-build-build-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

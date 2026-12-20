@@ -80,3 +80,6 @@ jobs:
             # gh-aw-sync-upstream workflow, so its formatting is not ours to
             # fix. Excluded like node_modules — third-party, machine-managed.
             !**/.github/aw/imports/**
+    concurrency:
+      group: reusable-markdown-lint-lint-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

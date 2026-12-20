@@ -82,6 +82,9 @@ jobs:
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
 
+    concurrency:
+      group: reusable-release-release-please-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   promote-major-tag:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
@@ -96,6 +99,9 @@ jobs:
 
   # A release commit on develop, or a push to main (the previous promotion
   # merged), opens the next promotion. Git-flow repositories only.
+    concurrency:
+      group: reusable-release-promote-major-tag-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   promotion-pr:
     if: >-
       ${{ github.event_name == 'push'
@@ -107,3 +113,6 @@ jobs:
     permissions: {}
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
+    concurrency:
+      group: reusable-release-promotion-pr-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}

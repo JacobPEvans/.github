@@ -75,3 +75,6 @@ jobs:
         with:
           project-url: ${{ inputs.project-url }}
           github-token: ${{ steps.app-token.outputs.token }}
+    concurrency:
+      group: reusable-project-router-route-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
