@@ -71,7 +71,7 @@ jobs:
     # head_ref and provide the exact queued base/head SHAs.
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 5 || 30 }}
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
