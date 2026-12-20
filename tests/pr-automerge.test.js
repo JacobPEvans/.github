@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const test = require('node:test');
 
@@ -52,4 +53,80 @@ test('PR Auto-Merge arms a merge commit into main on git-flow repos and a squash
   ));
   assert.ok(body.includes('gh pr merge "$PR" --auto "$METHOD"'));
   assert.ok(!body.includes('--auto --squash'), 'the method is never hard-coded');
+});
+
+const gateQuery = workflow.match(/gh api "repos\/\$REPO\/rules\/branches\/\$BASE" --jq '([^']+)'/);
+const rulesFor = (...contexts) => [{
+  type: 'required_status_checks',
+  parameters: { required_status_checks: contexts.map(context => ({ context })) },
+}];
+
+for (const [name, rules, expected, adopted = false] of [
+  ['legacy gate', rulesFor('gate / Merge Gate'), true],
+  ['unprefixed legacy gate', rulesFor('Merge Gate'), true],
+  ['classified gate', rulesFor('gate / AI Merge Gate'), false, true],
+  ['both gates', rulesFor('gate / Merge Gate', 'gate / AI Merge Gate'), false, true],
+  ['gates in separate rules', [...rulesFor('gate / Merge Gate'), ...rulesFor('gate / AI Merge Gate')], false, true],
+  ['different classified context', rulesFor('gate / Merge Gate', 'other / AI Merge Gate'), true],
+  ['unrequired classified context', [...rulesFor('gate / Merge Gate'), {
+    type: 'other', parameters: { required_status_checks: [{ context: 'gate / AI Merge Gate' }] },
+  }], true],
+  ['no rules', [], false],
+  ['unrelated required check', rulesFor('test'), false],
+  ['missing parameters', [{ type: 'required_status_checks' }], false],
+  ['non-string context', rulesFor(null, 42), false],
+]) {
+  test(`PR Auto-Merge rules: ${name}`, () => {
+    assert.ok(gateQuery, 'uses the live base-branch rules endpoint');
+    const result = spawnSync('jq', ['-r', gateQuery[1]], {
+      input: JSON.stringify(rules), encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), `adopted=${adopted}\nready=${expected}`);
+  });
+}
+
+test('PR Auto-Merge reports adopted rules as informational and missing rules as a warning', () => {
+  const defer = workflow.match(/- name: Defer to the classified PR pipeline\n([\s\S]*?)(?=\n      - name: )/)[1];
+  assert.ok(defer.includes("steps.gate.outputs.adopted == 'true'"));
+  assert.ok(defer.includes('run: echo '));
+  assert.ok(!defer.includes('::warning::'));
+  const warning = workflow.match(/- name: Warn when no required Merge Gate is active\n([\s\S]*?)(?=\n      - name: )/)[1];
+  assert.ok(warning.includes("steps.gate.outputs.ready != 'true'"));
+  assert.ok(warning.includes("steps.gate.outputs.adopted != 'true'"));
+  assert.ok(warning.includes('::warning::No active rule on $BASE requires a Merge Gate check; auto-merge not enabled.'));
+});
+
+test('PR Auto-Merge fails closed for unreadable rules', () => {
+  assert.ok(gateQuery);
+  for (const input of ['null', 'invalid JSON', '{"message":"Not Found"}']) {
+    const result = spawnSync('jq', ['-r', gateQuery[1]], { input, encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.ok(!result.stdout.includes('ready=true'));
+  }
+  assert.ok(!workflow.includes('continue-on-error'));
+  const arming = workflow.match(/- name: Enable auto-merge\n([\s\S]*?)(?=\n      - name: )/)[1];
+  assert.ok(arming.includes("steps.gate.outputs.ready == 'true'"));
+  assert.ok(!workflow.includes('--admin'));
+});
+
+test('PR Auto-Merge stops when the live rules API fails', () => {
+  const command = workflow.match(/run: (gh api "repos\/\$REPO\/rules\/branches\/\$BASE"[^\n]+)/)[1];
+  const result = spawnSync('bash', ['-e', '-c', `gh() { return 1; }\n${command}`], {
+    env: { PATH: process.env.PATH, GITHUB_OUTPUT: '/dev/stdout', REPO: 'owner/repo', BASE: 'main' },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+});
+
+test('PR Auto-Merge retains late human-review holds independently of the gate', () => {
+  const hold = workflow.slice(workflow.indexOf('\n  hold:'));
+  assert.ok(hold.includes("github.event.label.name == 'human:review'"));
+  assert.ok(hold.includes('gh pr merge "$PR" --disable-auto'));
+  assert.ok(!hold.includes('steps.gate.outputs'));
+  const heldTransition = workflow.match(/- name: Turn auto-merge off for a held PR\n([\s\S]*?)(?=\n  hold:)/)[1];
+  assert.ok(heldTransition.includes("steps.state.outputs.state == 'held,armed'"));
+  assert.ok(heldTransition.includes('gh pr merge "$PR" --disable-auto'));
+  assert.ok(!heldTransition.includes('steps.gate.outputs'));
 });

@@ -6,7 +6,7 @@
 # Pull requests from any other author, including agent Apps, are never armed;
 # Renovate pull requests follow the Renovate preset's own automerge rules.
 #
-# Release-please PRs (head release-please--) are armed like every other release
+# With legacy rules, release-please PRs (head release-please--) are armed like every other release
 # App PR, so each one merges as soon as its required checks pass. This workflow
 # is the one place a release PR is armed; _release-please.yml arms nothing.
 # Auto-merge is not enabled for draft PRs, PRs from forks, promotions (develop
@@ -24,7 +24,9 @@
 #
 # Auto-merge waits only for checks an active rule requires, so it is armed only
 # when the base branch's active rules require a "Merge Gate" status check.
-# Without one, the job warns and arms nothing.
+# When the exact "gate / AI Merge Gate" context is required, the classified
+# exact-head PR pipeline owns arming instead. Without either required gate,
+# this job warns and arms nothing.
 #
 # The merge is armed with the release App's token, not github.token, so the
 # resulting push still triggers the base branch's workflows. Without the App
@@ -82,13 +84,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.pull_request.base.ref }}
-        run: gh api "repos/$REPO/rules/branches/$BASE" --jq '"ready=" + ((([.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context | select(type == "string" and test("(^|/ )Merge Gate$"))] | length) > 0) | tostring)' >> "$GITHUB_OUTPUT"
+        run: gh api "repos/$REPO/rules/branches/$BASE" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context | select(type == "string")] | {adopted:index("gate / AI Merge Gate") != null,legacy:any(test("(^|/ )Merge Gate$"))} | "adopted=\(.adopted)", "ready=\((.adopted | not) and .legacy)"' >> "$GITHUB_OUTPUT"
+      - name: Defer to the classified PR pipeline
+        if: ${{ steps.gate.outputs.adopted == 'true' }}
+        run: echo "The required gate / AI Merge Gate delegates arming to the classified exact-head PR pipeline."
       - name: Warn when no required Merge Gate is active
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
           && !github.event.pull_request.draft
           && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')
-          && steps.gate.outputs.ready != 'true' }}
+          && steps.gate.outputs.ready != 'true'
+          && steps.gate.outputs.adopted != 'true' }}
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
         run: echo "::warning::No active rule on $BASE requires a Merge Gate check; auto-merge not enabled."
