@@ -36,6 +36,21 @@ function concurrencyProblem(block) {
   return null;
 }
 
+// The job-level lock used by a workflow_call reusable.
+function jobConcurrency(text, name) {
+  const jobsStart = text.indexOf('\njobs:\n');
+  if (jobsStart === -1) return null;
+  const jobs = text.slice(jobsStart);
+  const marker = `  ${name}:\n`;
+  const start = jobs.indexOf(marker);
+  if (start === -1) return null;
+  const body = jobs.slice(start + marker.length);
+  const nextJob = body.search(/^  [a-z0-9_-]+:\n/m);
+  const job = nextJob === -1 ? body : body.slice(0, nextJob);
+  const match = job.match(/^    concurrency:\n((?:      .*\n?)+)/m);
+  return match ? match[1] : null;
+}
+
 test('a reusable workflow carries a concurrency block only as a non-cancelling, repository-keyed lock', () => {
   const offenders = [];
   for (const name of reusables) {
@@ -56,6 +71,20 @@ test('the concurrency rule rejects a cancelling group and a github.workflow grou
     concurrencyProblem('  group: flake-lock-${{ github.repository }}\n  cancel-in-progress: false\n'),
     null,
   );
+});
+
+test('_org-index uses a repository-keyed non-cancelling job lock', () => {
+  const block = jobConcurrency(readWorkflow('_org-index.yml'), 'regenerate');
+  assert.ok(block, 'regenerate job concurrency exists');
+  assert.match(block, /^      group: org-index-\$\{\{ github\.repository \}\}$/m);
+  assert.equal(concurrencyProblem(block.replace(/^ {4}/gm, '')), null);
+});
+
+test('_release-please uses a repository-keyed non-cancelling job lock', () => {
+  const block = jobConcurrency(readWorkflow('_release-please.yml'), 'release-please');
+  assert.ok(block, 'release-please job concurrency exists');
+  assert.match(block, /^      group: release-please-\$\{\{ github\.repository \}\}-\$\{\{ github\.ref \}\}$/m);
+  assert.equal(concurrencyProblem(block.replace(/^ {4}/gm, '')), null);
 });
 
 test('ansible_lint_args is declared on the gate and forwarded to lint_args', () => {
