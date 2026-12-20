@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.7](https://github.com/JacobPEvans/.github/compare/v1.91.6...v1.91.7) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** defer adopted gate auto-merge to classified pipeline ([#422](https://github.com/JacobPEvans/.github/issues/422)) ([03feea4](https://github.com/JacobPEvans/.github/commit/03feea46e09468134ac59cf8bfa3734c6060eed1))
+
 ## [1.91.6](https://github.com/JacobPEvans/.github/compare/v1.91.5...v1.91.6) (2026-12-20)
 
 
