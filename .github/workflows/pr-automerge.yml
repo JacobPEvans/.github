@@ -84,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.pull_request.base.ref }}
-        run: gh api "repos/$REPO/rules/branches/$BASE" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context | select(type == "string")] | {adopted:index("gate / AI Merge Gate") != null,legacy:any(test("(^|/ )Merge Gate$"))} | "adopted=\(.adopted)", "ready=\((.adopted | not) and .legacy)"' >> "$GITHUB_OUTPUT"
+        run: gh api "repos/$REPO/rules/branches/$BASE" --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context | select(type == "string")] | {adopted:(index("gate / AI Merge Gate") != null),legacy:(any(test("(^|/ )Merge Gate$")))} | "adopted=\(.adopted)", "ready=\((.adopted | not) and .legacy)"' >> "$GITHUB_OUTPUT"
       - name: Defer to the classified PR pipeline
         if: ${{ steps.gate.outputs.adopted == 'true' }}
         run: echo "The required gate / AI Merge Gate delegates arming to the classified exact-head PR pipeline."
