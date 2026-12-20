@@ -94,9 +94,10 @@
 # since a security scan must not be evadable by touching only untracked paths.
 #
 # `agent_patch_guard` (default true) runs `Agent Patch Guard` on every
-# `pull_request`, also NOT filter-gated — its child needs PR commits and labels,
-# so it remains PR-only in merge groups. An agent must not choose which paths
-# its own audit watches. It fails only when a commit is authored or committed
+# `pull_request` and `merge_group`, also NOT filter-gated — its child resolves
+# PR commits and labels from the merge queue's PR number and uses the exact
+# queued base/head SHAs. An agent must not choose which paths its own audit
+# watches. It fails only when a commit is authored or committed
 # by a login in the org variable AGENT_PATCH_GUARD_LOGINS (comma list; unset
 # defaults to logins ending in [bot]); every other PR gets warning annotations
 # and passes. The `agent-patch-guard:approved` label is the reviewed escape
@@ -1005,7 +1006,7 @@ jobs:
   # input above), so non-agent PRs see warnings only and the job passes.
   agent-patch-guard:
     name: Agent Patch Guard
-    if: ${{ inputs.agent_patch_guard && github.event_name == 'pull_request' }}
+    if: ${{ inputs.agent_patch_guard && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     uses: ./.github/workflows/_agent-patch-guard.yml
     with:
       runner_label: ${{ github.event_name != 'merge_group' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
