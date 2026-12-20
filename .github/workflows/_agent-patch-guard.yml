@@ -75,6 +75,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    concurrency:
+      group: reusable-agent-patch-guard-guard-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       # Full history: the assertion-count rung and semgrep baseline need the
       # complete range. Pull requests use the merge ref's HEAD^1 base; merge
@@ -349,6 +352,3 @@ jobs:
             exit 1
           fi
           echo "Agent Patch Guard enforced and clean."
-    concurrency:
-      group: reusable-agent-patch-guard-guard-${{ github.workflow_ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
