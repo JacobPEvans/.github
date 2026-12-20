@@ -90,6 +90,7 @@ jobs:
           MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
         run: |
           set -euo pipefail
+          MERGE_GROUP_HEAD_REF=${MERGE_GROUP_HEAD_REF#refs/heads/}
           if [ -n "$PR_NUMBER_EVENT" ]; then
             number=$PR_NUMBER_EVENT
           elif [[ "$MERGE_GROUP_HEAD_REF" =~ ^gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-fA-F]+$ ]]; then

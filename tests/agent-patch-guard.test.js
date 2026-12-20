@@ -110,12 +110,17 @@ test('the reusable guard runs on pull requests and merge groups', () => {
 
 test('the merge-group queue ref resolves the guarded pull request number', (t) => {
   const script = stepScript(guardWorkflow, 'Resolve pull request number');
-  const { run, outputs } = runScript(t, script, {
-    PR_NUMBER_EVENT: '',
-    MERGE_GROUP_HEAD_REF: 'gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(outputs.number, '416');
+  for (const headRef of [
+    'gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
+    'refs/heads/gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
+  ]) {
+    const { run, outputs } = runScript(t, script, {
+      PR_NUMBER_EVENT: '',
+      MERGE_GROUP_HEAD_REF: headRef,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(outputs.number, '416');
+  }
   assert.match(guardWorkflow, /PR_NUMBER_EVENT: \$\{\{ github\.event\.pull_request\.number \}\}/);
   assert.match(guardWorkflow, /MERGE_GROUP_HEAD_REF: \$\{\{ github\.event\.merge_group\.head_ref \}\}/);
   assert.match(guardWorkflow, /PR_NUMBER: \$\{\{ steps\.pr\.outputs\.number \}\}/);
