@@ -108,7 +108,7 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | OSV Scanner | off | once enabled, every PR and merge-group event (not filter-gated) |
 | Dependency Review | on | public-repo PR and merge-group events only (needs Advanced Security) |
 | Workflow Security (zizmor) | on | every PR and merge-group event (not filter-gated) |
-| Agent Patch Guard | on | every PR (not filter-gated); requires PR commits and labels |
+| Agent Patch Guard | on | every pull request and merge-group event (not filter-gated); resolves queue PR from `head_ref` |
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 | Workflow Lint | off | once enabled; actionlint over the caller's workflows |
@@ -118,8 +118,8 @@ earlier run for the same PR. `merge_group` and `push` runs are never cancelled b
 Gate also runs on `closed`, so closing a PR cancels its review work.
 
 Merge-group change detection compares `merge_group.base_sha` with `merge_group.head_sha`. Required checks run
-for the queued commit; `Agent Patch Guard` remains PR-only because its child workflow needs the original PR's
-commit list and labels.
+for the queued commit. `Agent Patch Guard` runs on `pull_request` and `merge_group`; for merge groups, it
+resolves the PR number from the queue `head_ref` before reading the original PR's commit list and labels.
 
 `Agent Patch Guard` keeps agent-authored PRs from making CI green by deleting tests, adding
 suppression directives, skip markers, Terraform `data "external"` blocks, or new scripts under
