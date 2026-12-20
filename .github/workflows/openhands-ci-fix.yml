@@ -84,7 +84,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: JacobPEvans/.github-ai/.github/workflows/cc-conflict-fix.yml@v4
+    uses: JacobPEvans/.github-ai/.github/workflows/cc-conflict-fix.yml@v2
     with:
       conflict_pr: ${{ matrix.pr }}
       runner_label: review
