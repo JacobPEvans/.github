@@ -83,6 +83,16 @@ repositories use trunk flow and are not ruleset targets, so the workflow skips a
 add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`) and the
 `Merge Gate` check aggregates the following named jobs, each with its own input toggle:
 
+To report the required `Merge Gate` check in GitHub merge queues, each caller's own
+`.github/workflows/ci-gate.yml` must include `merge_group` in its `on:` block:
+
+```yaml
+  merge_group:
+    types: [checks_requested]
+```
+
+Add this alongside the caller's existing events. The reusable workflow cannot add an event trigger to callers.
+
 | Job | Default | Runs when |
 | --- | --- | --- |
 | Classify CI scope (Jev) | always | every event; narrows other checks, never widens them |
@@ -93,12 +103,12 @@ add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`)
 | Token Limits | off | the `markdown` filter matches |
 | Python Security / Python CI | off | the `python` filter matches |
 | Ansible CI | off | the `ansible` filter matches |
-| Renovate Annotations | off | once enabled, every PR (not filter-gated) |
+| Renovate Annotations | off | once enabled, every event (not filter-gated) |
 | OpenTofu CI | off | the `terraform` filter matches |
-| OSV Scanner | off | once enabled, every PR (not filter-gated) |
-| Dependency Review | on | public-repo PRs only (needs Advanced Security) |
-| Workflow Security (zizmor) | on | every PR (not filter-gated) |
-| Agent Patch Guard | on | every PR (not filter-gated); fails only agent-authored PRs |
+| OSV Scanner | off | once enabled, every PR and merge-group event (not filter-gated) |
+| Dependency Review | on | public-repo PR and merge-group events only (needs Advanced Security) |
+| Workflow Security (zizmor) | on | every PR and merge-group event (not filter-gated) |
+| Agent Patch Guard | on | every PR (not filter-gated); requires PR commits and labels |
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 | Workflow Lint | off | once enabled; actionlint over the caller's workflows |
@@ -106,6 +116,10 @@ add one thin job (`uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1`)
 CI Gate concurrency is scoped by repository and PR (or ref); a newer `pull_request` run cancels only an
 earlier run for the same PR. `merge_group` and `push` runs are never cancelled by concurrency. The AI Merge
 Gate also runs on `closed`, so closing a PR cancels its review work.
+
+Merge-group change detection compares `merge_group.base_sha` with `merge_group.head_sha`. Required checks run
+for the queued commit; `Agent Patch Guard` remains PR-only because its child workflow needs the original PR's
+commit list and labels.
 
 `Agent Patch Guard` keeps agent-authored PRs from making CI green by deleting tests, adding
 suppression directives, skip markers, Terraform `data "external"` blocks, or new scripts under
