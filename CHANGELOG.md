@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.91.5](https://github.com/JacobPEvans/.github/compare/v1.91.4...v1.91.5) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** isolate shared CI concurrency and add merge queue checks ([#418](https://github.com/JacobPEvans/.github/issues/418)) ([04245fc](https://github.com/JacobPEvans/.github/commit/04245fc1706d918befd99930cf74fb0e3a60af39))
+
 ## [1.91.4](https://github.com/JacobPEvans/.github/compare/v1.91.3...v1.91.4) (2026-12-20)
 
 
