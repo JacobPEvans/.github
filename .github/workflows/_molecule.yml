@@ -189,7 +189,7 @@ on:
         type: number
         required: false
       serialize_scenario:
-        description: Serialize matching scenarios per repository and PR/ref; pull request runs can cancel earlier matching runs.
+        description: Serialize matching scenarios per repository and PR/ref without cancelling in-progress jobs.
         type: boolean
         required: false
         default: false
@@ -555,23 +555,8 @@ jobs:
     permissions:
       contents: read
     concurrency:
-      group: >-
-        ${{ inputs.serialize_scenario
-        && format(
-          'molecule-{0}-{1}-{2}',
-          github.repository,
-          github.event.pull_request.number || github.ref,
-          matrix.scenario
-        )
-        || format(
-          'molecule-{0}-{1}-{2}-{3}-{4}',
-          github.repository,
-          github.event.pull_request.number || github.ref,
-          github.run_id,
-          github.run_attempt,
-          matrix.scenario
-        ) }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: ${{ inputs.serialize_scenario && format('molecule-{0}-{1}-{2}', github.repository, github.event.pull_request.number || github.ref, matrix.scenario) || format('molecule-{0}-{1}-{2}-{3}-{4}', github.repository, github.event.pull_request.number || github.ref, github.run_id, github.run_attempt, matrix.scenario) }}
+      cancel-in-progress: false
     strategy:
       fail-fast: ${{ inputs.fail_fast }}
       max-parallel: ${{ inputs.max_parallel || 256 }}
