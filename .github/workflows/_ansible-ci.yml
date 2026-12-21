@@ -466,7 +466,8 @@ jobs:
       config_file: renovate.json
 
   gate:
-    name: ${{ inputs.emit_gate && 'Merge Gate' || 'Result Validation' }}
+    # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
+    name: ${{ !inputs.emit_gate && 'Result Validation' || github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
     needs: [changes, ansible-lint, molecule, token-limits, renovate-annotations, renovate_config]
     if: ${{ always() && !cancelled() }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
