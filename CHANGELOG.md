@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.93.2](https://github.com/JacobPEvans/.github/compare/v1.93.1...v1.93.2) (2026-12-21)
+
+
+### Performance
+
+* **ci:** install only the Galaxy collections that changed ([#437](https://github.com/JacobPEvans/.github/issues/437)) ([0b1d86c](https://github.com/JacobPEvans/.github/commit/0b1d86c46edbc69a99094d1f63784796418148f1))
+
 ## [1.93.1](https://github.com/JacobPEvans/.github/compare/v1.93.0...v1.93.1) (2026-12-21)
 
 
