@@ -532,3 +532,12 @@ test('third-party agent skills are read before they merge, first-party packages 
     assert.equal(resolvePackagePolicy(name, 'major', 'apm').automerge, true, name);
   }
 });
+
+test('every first-party rule names the same owners', () => {
+  const lists = preset.packageRules
+    .flatMap((rule) => rule.matchPackageNames ?? [])
+    .map((pattern) => pattern.match(/\(JacobPEvans\|[^)]*\)/)?.[0])
+    .filter(Boolean);
+  assert.ok(lists.length > 1);
+  assert.equal(new Set(lists).size, 1);
+});
