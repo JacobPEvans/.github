@@ -112,6 +112,8 @@ done < <(
     -not -path "./.git/*" \
     -not -path "./.worktrees/*" \
     -not -path "./node_modules/*" \
+    -not -path "./.claude/skills/*" \
+    -not -path "./.agents/skills/*" \
     -not -path "./result/*" \
     -not -name "*.lock" \
     -not -name "package-lock.json" \
