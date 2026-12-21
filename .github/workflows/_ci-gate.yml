@@ -65,7 +65,8 @@
 # skip be skippable itself.
 # https://docs.jacobpevans.com/d/decisions/ci-scope-follows-the-change/
 #
-# Filter name convention (caller defines these in `filters:` input):
+# Filter name convention (caller defines these in `filters:` input; the gate
+# adds `agent-packages`, which gates the job of that name, for every caller):
 #
 #   nix            -> gates `nix_validate` (profile nix enables it); `nix_build` is opt-in
 #   markdown       -> gates `markdown_lint`, `file_size`, and `token_limits`
@@ -618,6 +619,7 @@ jobs:
       ansible: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.ansible == 'true' || (inputs.profile == 'ansible' && steps.unmapped.outputs.full == 'true'))) }}
       terraform: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.terraform == 'true' || (inputs.profile == 'tofu' && steps.unmapped.outputs.full == 'true'))) }}
       extra: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && steps.filter.outputs.extra == 'true') }}
+      agent-packages: ${{ steps.filter.outputs.agent-packages == 'true' }}
       test_tier: ${{ steps.tier.outputs.test_tier }}
       production_pr: ${{ steps.tier.outputs.production_pr }}
       profile-unmapped: ${{ steps.unmapped.outputs.full == 'true' }}
@@ -683,6 +685,11 @@ jobs:
           if [[ -n "$PROFILE" ]]; then
             body="$body"$'\n'"changed-all:"$'\n'"  - \"**\""
           fi
+          # Every caller gets this filter, so no caller has to list these paths.
+          body="$body"$'\n'"agent-packages:"
+          for path in apm.yml apm.lock.yaml apm-policy.yml '.claude/skills/**' '.agents/skills/**'; do
+            body="$body"$'\n'"  - \"$path\""
+          done
           {
             echo "filters<<RESOLVED_FILTERS_EOF"
             printf '%s\n' "$body"
@@ -837,6 +844,7 @@ jobs:
           ANSIBLE: ${{ steps.filter.outputs.ansible_files }}
           TERRAFORM: ${{ steps.filter.outputs.terraform_files }}
           EXTRA: ${{ steps.filter.outputs.extra_files }}
+          AGENT_PACKAGES: ${{ steps.filter.outputs.agent-packages_files }}
         run: bash .gh-shared/scripts/ci-gate-unmapped.sh
 
       # Milliseconds, and it is the only thing standing between a stale author
@@ -934,6 +942,16 @@ jobs:
     needs: [changes, scope]
     if: ${{ !cancelled() && inputs.token_limits && needs.changes.outputs.markdown == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.test_tier == 'lint-only' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
     uses: ./.github/workflows/_token-limits.yml
+    with:
+      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+
+  # Skills and policies of Agent Package Manager. Read from the diff alone, so
+  # a repository without them never starts the job.
+  agent-packages:
+    name: Agent Packages
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.agent-packages == 'true' }}
+    uses: ./.github/workflows/_agent-packages.yml
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
@@ -1165,7 +1183,7 @@ jobs:
   gate:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
-    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
+    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
@@ -1202,7 +1220,7 @@ jobs:
           CI_GATE_ALLOWED_SKIPS: >-
             flake-lock-fresh,
             nix-validate, nix-build, markdown-lint, file-size, token-limits,
-            python-security, python-ci, ansible-ci, renovate-annotations,
+            agent-packages, python-security, python-ci, ansible-ci, renovate-annotations,
             tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard,
             repo-tests, workflow-lint, release-settle
           CI_GATE_ALLOWED_FAILURES: scope

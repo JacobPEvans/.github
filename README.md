@@ -101,6 +101,7 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | Markdown Lint | on | the `markdown` filter matches |
 | File Size | on | the `nix`, `markdown` or `terraform` filters match |
 | Token Limits | off | the `markdown` filter matches |
+| Agent Packages | always | the change touches `apm.yml`, `apm.lock.yaml`, `apm-policy.yml`, `.claude/skills/` or `.agents/skills/` |
 | Python Security / Python CI | off | the `python` filter matches |
 | Ansible CI | off | the `ansible` filter matches |
 | Renovate Annotations | off | once enabled, every event (not filter-gated) |

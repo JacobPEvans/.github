@@ -1,0 +1,39 @@
+# Where agent skills may come from. Every organization's .github repository
+# extends this file and can only tighten it: allow lists intersect, deny lists
+# add up. `owner/repo/**` covers the folders of a repository, not its root.
+# Format: https://microsoft.github.io/apm/reference/policy-schema/
+name: JacobPEvans agent package policy
+version: 0.1.0
+enforcement: warn
+
+dependencies:
+  allow:
+    # Our packages
+    - github.com/jpe-ai-agents/agent-skills/**
+    - github.com/jpe-ansible/agent-skills/**
+    - github.com/jpe-cribl/agent-skills/**
+    - github.com/jpe-nix/agent-skills/**
+    - github.com/jpe-opentofu/agent-skills/**
+    - github.com/jpe-splunk/agent-skills/**
+    # Third-party skills that our packages include
+    - github.com/Agents365-ai/drawio-skill/**
+    - github.com/agent-sh/agnix/**
+    - github.com/anthropics/claude-plugins-official/**
+    - github.com/anthropics/skills/**
+    - github.com/antonbabenko/terraform-skill/**
+    - github.com/Cribl-Community/claude-cribl-app-plugins/**
+    - github.com/csthink/dashmotion/**
+    - github.com/DietrichGebert/ponytail/**
+    - github.com/github/gh-stack/**
+    - github.com/GoogleChrome/modern-web-guidance/**
+    - github.com/hashicorp/agent-skills/**
+    - github.com/huggingface/skills/**
+    - github.com/jl-cmd-projects/claude-dev-env/**
+    - github.com/langfuse/skills/**
+    - github.com/leogallego/ai-skills-ansible/**
+    - github.com/mattpocock/skills/**
+    - github.com/muratcankoylan/Agent-Skills-for-Context-Engineering/**
+    - github.com/splunk/splunk-agent-skills/**
+    - github.com/TerminalSkills/skills/**
+    - github.com/tonbistudio/flock-check
+    - github.com/trailofbits/skills/**
