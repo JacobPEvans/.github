@@ -346,7 +346,7 @@ test('collections install every run while all Galaxy installs retry with bounded
       step,
       isRole
         ? /command: ansible-galaxy role install -r requirements\.yml --force -p "\$HOME\/\.ansible\/roles"/
-        : /command: ansible-galaxy collection install -r requirements\.yml --force/,
+        : /dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/,
     );
   }
 

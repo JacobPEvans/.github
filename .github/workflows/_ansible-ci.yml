@@ -255,8 +255,9 @@ jobs:
         env:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
-      # Collections are force-installed on every run so moved Git tags are
-      # picked up immediately. Roles are force-installed on cache misses; an
+      # The collection install runs on every run and keeps cached Galaxy
+      # collections that match. The contracts tag moves without a new version, so
+      # its cached copy is dropped first. Roles are force-installed on cache misses; an
       # exact cache hit already has the current requirements' roles.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache
@@ -268,7 +269,7 @@ jobs:
           key: ansible-galaxy-v2-${{ runner.os }}-${{ hashFiles('requirements.yml') }}
           # A branch that edits requirements.yml gets a new key. A partial
           # restore keeps unchanged dependencies warm; the explicit install
-          # below force-reconciles restored content against the current pins.
+          # below replaces whatever does not match the current pins.
           restore-keys: |
             ansible-galaxy-v2-${{ runner.os }}-
       - name: Note when there is nothing to install
@@ -281,7 +282,9 @@ jobs:
           max_attempts: 3
           retry_wait_seconds: 30
           timeout_minutes: 5
-          command: ansible-galaxy collection install -r requirements.yml --force
+          command: |
+            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
+            ansible-galaxy collection install -r requirements.yml
       # Roles install to ~/.ansible/roles, outside the checkout, so ansible-lint
       # never lints vendored Galaxy role code. Without -p, ansible-galaxy writes
       # to the first roles_path in ansible.cfg (roles/), inside the linted tree.
@@ -369,8 +372,8 @@ jobs:
         env:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
-      # Cache Galaxy content keyed on requirements.yml. Collections are
-      # force-installed on every run so moved Git tags are picked up immediately;
+      # Cache Galaxy content keyed on requirements.yml. The collection install
+      # keeps cached versions that match, except the contracts collection;
       # roles are reinstalled only on misses and partial restores.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache
@@ -390,7 +393,9 @@ jobs:
           max_attempts: 3
           retry_wait_seconds: 30
           timeout_minutes: 5
-          command: ansible-galaxy collection install -r requirements.yml --force
+          command: |
+            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
+            ansible-galaxy collection install -r requirements.yml
       # `collection install` ignores a `roles:` key, so any role a repo pins in
       # requirements.yml (e.g. splunk.splunk, the shared inventory_resolve) was
       # never installed. Skips cleanly when the file has no `roles:` entries.
