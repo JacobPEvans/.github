@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.93.1](https://github.com/JacobPEvans/.github/compare/v1.93.0...v1.93.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **renovate:** list Molecule verify files among the covered paths ([#436](https://github.com/JacobPEvans/.github/issues/436)) ([56eafd2](https://github.com/JacobPEvans/.github/commit/56eafd21dce39c17d24fb9caff4871ad53c9f99d))
+
 ## [1.93.0](https://github.com/JacobPEvans/.github/compare/v1.92.3...v1.93.0) (2026-12-21)
 
 
