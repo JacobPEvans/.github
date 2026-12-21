@@ -62,7 +62,7 @@ test('refreshes collections on every run and reconciles roles before lint', () =
   for (const state of ROLE_STATES) {
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
-  assert.ok(collections.includes('command: ansible-galaxy collection install -r requirements.yml\n'));
+  assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
   assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });
 
@@ -93,6 +93,6 @@ test('refreshes Molecule collections on every run and installs roles on a cache 
   for (const state of ROLE_STATES) {
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
-  assert.ok(collections.includes('command: ansible-galaxy collection install -r requirements.yml\n'));
+  assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
   assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });

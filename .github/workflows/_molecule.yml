@@ -175,7 +175,7 @@ on:
         required: false
         default: 60
       galaxy_refresh_contracts_v5:
-        description: "Ignored. Every run installs the collections whose version changed."
+        description: "Ignored. Every run reinstalls the contracts collection."
         type: string
         required: false
         default: never
@@ -649,7 +649,8 @@ jobs:
           key: ${{ inputs.galaxy_cache_prefix }}${{ runner.os }}-${{ hashFiles('requirements.yml') }}
           restore-keys: ${{ inputs.galaxy_cache_restore_prefix }}
 
-      # Runs on every run so a floating tag that moved to a new version is picked up.
+      # Runs on every run. The contracts tag moves without a new version, so its
+      # cached copy is dropped first.
       - name: Install Ansible Galaxy requirements
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
@@ -661,6 +662,7 @@ jobs:
             if [[ "$GALAXY_SERVER_TIMEOUT_SECONDS" -gt 0 ]]; then
               export ANSIBLE_GALAXY_SERVER_TIMEOUT="$GALAXY_SERVER_TIMEOUT_SECONDS"
             fi
+            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
             case "$GALAXY_INSTALL_MODE" in
               requirements)
                 if [[ -f requirements.yml ]]; then
