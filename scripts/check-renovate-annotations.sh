@@ -36,7 +36,7 @@
 #   2 — instrument error: zero files matched the covered path set. A repo
 #       that opts into this check but has no covered files is misconfigured
 #       (wrong ROOT, or none of roles/*/defaults|vars|tasks|templates,
-#       inventory/, group_vars/, host_vars/, playbooks/, scripts/,
+#       inventory/, group_vars/, host_vars/, playbooks/, molecule/*/verify, scripts/,
 #       requirements*.yml exist here) — NOT evidence of a clean repo. A
 #       "0 files, 0 unannotated" run must never look identical to "OK".
 #       Also an unknown PIN_CHECK_MODE.
