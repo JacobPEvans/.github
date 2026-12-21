@@ -1160,10 +1160,11 @@ jobs:
 
   # ============================================================================
   # MERGE GATE — the only check that branch protection requires.
-  # `name:` MUST stay "Merge Gate" (matches existing required_status_checks).
+  # On pull requests `name:` MUST stay "Merge Gate" (matches existing required_status_checks).
   # ============================================================================
   gate:
-    name: Merge Gate
+    # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
+    name: ${{ github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
     needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
