@@ -29,6 +29,11 @@ test('PR Auto-Merge never arms agent sandbox pull requests', () => {
   assert.ok(expression.includes("!startsWith(github.event.pull_request.head.ref, 'agent/zcode/')"));
 });
 
+test('PR Auto-Merge leaves Renovate pull requests to the Renovate preset', () => {
+  const expression = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m)[1].replace(/\s+/g, ' ');
+  assert.ok(expression.includes("!startsWith(github.event.pull_request.head.ref, 'renovate/')"));
+});
+
 test('PR Auto-Merge arms release-please pull requests, the one place they are armed', () => {
   assert.ok(automergeJob, 'automerge job exists');
   const condition = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m);
