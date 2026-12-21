@@ -95,6 +95,12 @@ class CheckRenovateAnnotationsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("unannotated version pin", result.stderr)
 
+    def test_unannotated_molecule_verify_pin_fails(self):
+        scenario = self.tmp / "molecule" / "default"
+        scenario.mkdir(parents=True)
+        (scenario / "verify.yml").write_text('foo_version: "1.2.3"\n')
+        self.assertEqual(self._run().returncode, 1)
+
     def test_zero_covered_files_is_instrument_error(self):
         (self.tmp / "README.md").write_text("nothing covered here\n")
         result = self._run()
