@@ -124,4 +124,4 @@ moving parts, the docs are the assembly diagram.
 
 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository says otherwise.
 
-_Live long and merge._ 🖖
+*Live long and merge.* 🖖
