@@ -175,7 +175,7 @@ on:
         required: false
         default: 60
       galaxy_refresh_contracts_v5:
-        description: "Ignored. Collections are force-installed on every run."
+        description: "Ignored. Every run installs the collections whose version changed."
         type: string
         required: false
         default: never
@@ -649,7 +649,7 @@ jobs:
           key: ${{ inputs.galaxy_cache_prefix }}${{ runner.os }}-${{ hashFiles('requirements.yml') }}
           restore-keys: ${{ inputs.galaxy_cache_restore_prefix }}
 
-      # Runs on every run so collections pinned to a moved floating tag are refreshed.
+      # Runs on every run so a floating tag that moved to a new version is picked up.
       - name: Install Ansible Galaxy requirements
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
