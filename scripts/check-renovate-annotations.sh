@@ -65,6 +65,7 @@ PATH_ARGS=(
   -o -path '*/group_vars/*.yml' -o -path '*/group_vars/*.yaml'
   -o -path '*/host_vars/*.yml' -o -path '*/host_vars/*.yaml'
   -o -path '*/playbooks/*.yml' -o -path '*/playbooks/*.yaml'
+  -o -path '*/molecule/*/verify.yml' -o -path '*/molecule/*/verify.yaml'
   -o -path '*/scripts/*'
   -o -name 'requirements*.yml' -o -name 'requirements*.yaml'
 )
