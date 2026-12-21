@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.94.0](https://github.com/JacobPEvans/.github/compare/v1.93.4...v1.94.0) (2026-12-21)
+
+
+### Features
+
+* **agent-packages:** add the shared package policy and check ([#446](https://github.com/JacobPEvans/.github/issues/446)) ([c6e7b9f](https://github.com/JacobPEvans/.github/commit/c6e7b9f5eea99b185d0d122a4678750dc13712c0))
+
 ## [1.93.4](https://github.com/JacobPEvans/.github/compare/v1.93.3...v1.93.4) (2026-12-21)
 
 
