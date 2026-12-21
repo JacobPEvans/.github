@@ -40,6 +40,7 @@ moving parts, the docs are the assembly diagram.
 | [dryvist](https://github.com/dryvist) | The original portfolio, now moving out to the orgs above | Retiring with full honors |
 
 <!-- org-index:start -->
+
 ## Repositories
 
 ### Other
@@ -98,7 +99,8 @@ moving parts, the docs are the assembly diagram.
 
 ## Archived repositories (0)
 
-_No archived repositories._
+*No archived repositories.*
+
 <!-- org-index:end -->
 
 ## House rules
@@ -122,4 +124,4 @@ _No archived repositories._
 
 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) unless a repository says otherwise.
 
-_Live long and merge._ 🖖
+*Live long and merge.* 🖖
