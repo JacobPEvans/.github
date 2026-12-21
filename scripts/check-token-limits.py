@@ -57,7 +57,7 @@ errors = 0
 for root, dirs, files in os.walk("."):
     dirs[:] = [
         d for d in dirs
-        if d not in SKIP and os.path.relpath(os.path.join(root, d)) not in INSTALLED
+        if d not in SKIP and os.path.normpath(os.path.join(root, d)) not in INSTALLED
     ]
     for name in files:
         path = os.path.relpath(os.path.join(root, name), ".")
