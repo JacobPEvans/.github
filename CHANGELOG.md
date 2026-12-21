@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.92.3](https://github.com/JacobPEvans/.github/compare/v1.92.2...v1.92.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **renovate:** hold Python below 3.15 in the shared Ansible workflow repository ([#414](https://github.com/JacobPEvans/.github/issues/414)) ([c740c6f](https://github.com/JacobPEvans/.github/commit/c740c6faf56eb2ac5bf3c797ea95f55c35c61029))
+
 ## [1.92.2](https://github.com/JacobPEvans/.github/compare/v1.92.1...v1.92.2) (2026-12-20)
 
 
