@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.93.0](https://github.com/JacobPEvans/.github/compare/v1.92.3...v1.93.0) (2026-12-21)
+
+
+### Features
+
+* **renovate:** track annotated pins in Molecule verify files ([#434](https://github.com/JacobPEvans/.github/issues/434)) ([81c048d](https://github.com/JacobPEvans/.github/commit/81c048de79338f58288eb92c31e1cb84789075be))
+
 ## [1.92.3](https://github.com/JacobPEvans/.github/compare/v1.92.2...v1.92.3) (2026-12-21)
 
 
