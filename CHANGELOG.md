@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.93.3](https://github.com/JacobPEvans/.github/compare/v1.93.2...v1.93.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ci:** name the push run's merge gate separately ([#441](https://github.com/JacobPEvans/.github/issues/441)) ([b384468](https://github.com/JacobPEvans/.github/commit/b3844682207707b21e36a3125c39c0b4c6af14de))
+
 ## [1.93.2](https://github.com/JacobPEvans/.github/compare/v1.93.1...v1.93.2) (2026-12-21)
 
 
