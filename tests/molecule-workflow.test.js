@@ -125,7 +125,7 @@ test('Galaxy cache and installation controls cover caller modes', () => {
   assert.match(inputDeclaration('galaxy_refresh_contracts_v5'), /Ignored/);
   assert.doesNotMatch(workflow, /homelab-contracts\.git#\/ansible\/,v5/);
   assert.doesNotMatch(workflow, /- name: Install Ansible Galaxy requirements\n\s+if:/);
-  assert.match(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
+  assert.doesNotMatch(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
   assert.match(inputDeclaration('galaxy_force_install'), /type: boolean[\s\S]*?default: false/);
   assert.match(workflow, /inputs\.galaxy_force_install/);
   assert.match(workflow, /GALAXY_FORCE_INSTALL: \$\{\{ inputs\.galaxy_force_install \}\}/);
