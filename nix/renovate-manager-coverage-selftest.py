@@ -52,6 +52,7 @@ WIDENED_MUST_MATCH = [
     "roles/hermes_agent/tasks/main.yml",
     "roles/hermes_agent/templates/config.yml.j2",
     "playbooks/site.yml",
+    "molecule/wyoming/verify.yml",
     "group_vars/all.yml",
 ]
 

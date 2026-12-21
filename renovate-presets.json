@@ -139,6 +139,7 @@
         "/group_vars/.+\\.ya?ml$/",
         "/host_vars/.+\\.ya?ml$/",
         "/playbooks/.+\\.ya?ml$/",
+        "/(^|/)molecule/[^/]+/verify\\.ya?ml$/",
         "/scripts/.+/",
         "/(^|/)\\.env\\.example$/",
         "/\\.sh$/"
