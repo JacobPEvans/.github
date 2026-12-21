@@ -662,7 +662,7 @@ jobs:
             if [[ "$GALAXY_SERVER_TIMEOUT_SECONDS" -gt 0 ]]; then
               export ANSIBLE_GALAXY_SERVER_TIMEOUT="$GALAXY_SERVER_TIMEOUT_SECONDS"
             fi
-            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
+            rm -rf "$ANSIBLE_COLLECTIONS_PATH/ansible_collections/dryvist/homelab"
             case "$GALAXY_INSTALL_MODE" in
               requirements)
                 if [[ -f requirements.yml ]]; then
