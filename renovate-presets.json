@@ -631,7 +631,7 @@
     {
       "description": "First-party updates from the listed owners open their own PR at any time, with no release-age hold, and auto-merge once checks are green.",
       "matchPackageNames": [
-        "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+        "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
       "groupName": null,
       "schedule": [
@@ -684,6 +684,27 @@
       "matchUpdateTypes": [
         "major"
       ],
+      "automerge": false
+    },
+    {
+      "description": "First-party agent packages follow their major tag, such as v0. Lock-file maintenance moves the lockfile to the commit that tag names.",
+      "matchManagers": [
+        "apm"
+      ],
+      "matchPackageNames": [
+        "/^(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)$"
+    },
+    {
+      "description": "Third-party agent skills are instructions that agents follow, so each update gets its own pull request and is read before it merges.",
+      "matchManagers": [
+        "apm"
+      ],
+      "matchPackageNames": [
+        "!/^(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+      ],
+      "groupName": "third-party agent skills",
       "automerge": false
     }
   ],
