@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.93.4](https://github.com/JacobPEvans/.github/compare/v1.93.3...v1.93.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* **pr-automerge:** leave Renovate pull requests to the Renovate preset ([#443](https://github.com/JacobPEvans/.github/issues/443)) ([ac2f5ed](https://github.com/JacobPEvans/.github/commit/ac2f5edf773e11beb0dcb302dd63c0a4cbec0d5e))
+
 ## [1.93.3](https://github.com/JacobPEvans/.github/compare/v1.93.2...v1.93.3) (2026-12-21)
 
 
