@@ -685,6 +685,14 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "Cribl packs get no dependency updates.",
+      "matchRepositories": [
+        "jpe-cribl/cc-*",
+        "vct-cribl/cc-*"
+      ],
+      "enabled": false
     }
   ],
   "updateNotScheduled": false
