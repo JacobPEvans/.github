@@ -30,7 +30,7 @@ test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay h
   const selectors = text.split('\n').filter((line) =>
     /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
   );
-  assert.equal(selectors.length, 19, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 20, 'all caller-selected runners are covered');
   const inputs = {
     runner_label: 'self-hosted-default',
     orchestration_runner: 'self-hosted-orchestration',
@@ -62,7 +62,7 @@ test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay h
 test('_ci-gate.yml: light checks take light_runner_label, falling back to runner_label', () => {
   const text = readFileSync('.github/workflows/_ci-gate.yml', 'utf8');
   const jobs = text.split(/\n(?=  [a-z0-9_-]+:\n)/);
-  const light = ['markdown-lint', 'file-size', 'token-limits', 'zizmor', 'agent-patch-guard', 'agent-pr-body',
+  const light = ['markdown-lint', 'file-size', 'token-limits', 'agent-packages', 'zizmor', 'agent-patch-guard', 'agent-pr-body',
     'renovate-annotations'];
   for (const name of light) {
     const block = jobs.find((j) => j.startsWith(`  ${name}:\n`));

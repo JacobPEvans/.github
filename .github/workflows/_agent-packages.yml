@@ -1,0 +1,68 @@
+# Reusable: Agent Packages
+#
+# For repositories that install agent skills with Agent Package Manager
+# (https://github.com/microsoft/apm). The job fails when:
+#   - no organization policy can be found,
+#   - an installed skill file differs from apm.lock.yaml or is missing,
+#   - apm.yml and apm.lock.yaml disagree,
+#   - the policy is set to `block` and refuses a source.
+# A repository that holds an apm-policy.yml gets that file checked too. A
+# repository with neither file passes.
+#
+# The job audits and never installs: `apm install --frozen` puts a deleted skill
+# file back, which would hide it from the audit.
+name: _agent-packages
+
+on:
+  workflow_call:
+    inputs:
+      runner_label:
+        description: >-
+          GitHub Actions runner label. Defaults to ubuntu-24.04. Pass a
+          RunsOn label (see runs-on.com/configuration/job-labels) to opt
+          the calling repo into self-hosted runners.
+        type: string
+        required: false
+        default: ubuntu-24.04
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    env:
+      # Raises the API rate limit for reading public packages and policies.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set the Agent Package Manager version
+        id: version
+        run: |
+          # renovate: datasource=github-releases depName=microsoft/apm
+          VERSION="v1.0.0"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Agent Package Manager
+        if: hashFiles('apm.yml', 'apm-policy.yml') != ''
+        uses: microsoft/apm-action@64544310be26812256300543071bfbaa8bc93aad # v1.12.0
+        with:
+          setup-only: true
+          apm-version: ${{ steps.version.outputs.version }}
+
+      - name: Check the policy file
+        if: hashFiles('apm-policy.yml') != ''
+        run: apm policy status --policy-source apm-policy.yml --check
+
+      - name: Check the installed packages
+        if: hashFiles('apm.yml') != ''
+        run: |
+          apm policy status --check
+          apm audit --ci --policy org --no-fail-fast

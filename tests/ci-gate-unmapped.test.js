@@ -69,3 +69,14 @@ test('no changed files at all is not an error', () => {
   assert.equal(run1.status, 0);
   assert.equal(run1.written.trim(), 'full=false');
 });
+
+test('agent package files are mapped, so a skill update does not run the full profile', () => {
+  const run1 = run({
+    ALL: '["apm.lock.yaml",".claude/skills/x/run.sh"]',
+    AGENT_PACKAGES: '["apm.lock.yaml",".claude/skills/x/run.sh"]',
+  });
+
+  assert.equal(run1.status, 0);
+  assert.doesNotMatch(run1.stdout, /::warning::/);
+  assert.equal(run1.written.trim(), 'full=false');
+});

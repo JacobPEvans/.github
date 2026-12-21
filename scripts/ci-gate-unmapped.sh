@@ -4,7 +4,7 @@
 #
 # Reads dorny/paths-filter `list-files: json` output from the environment:
 #   ALL        every changed file (the resolve step's `changed-all` key)
-#   NIX, MARKDOWN, PYTHON, ANSIBLE, TERRAFORM, EXTRA
+#   NIX, MARKDOWN, PYTHON, ANSIBLE, TERRAFORM, EXTRA, AGENT_PACKAGES
 #              the files each convention filter matched
 # Each variable is a JSON array; an empty or unset one counts as [].
 #
@@ -21,7 +21,8 @@ unmapped=$(jq -r -n \
   --argjson ansible "${ANSIBLE:-[]}" \
   --argjson terraform "${TERRAFORM:-[]}" \
   --argjson extra "${EXTRA:-[]}" \
-  '($nix + $markdown + $python + $ansible + $terraform + $extra) as $mapped
+  --argjson packages "${AGENT_PACKAGES:-[]}" \
+  '($nix + $markdown + $python + $ansible + $terraform + $extra + $packages) as $mapped
    | $all[] | select(endswith(".md") | not)
    | select(IN("VERSION", ".release-please-manifest.json", "release-please-config.json") | not)
    | . as $f
