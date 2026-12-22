@@ -435,6 +435,16 @@ test('the shared AI workflow stays on the v2 release line', () => {
   for (const version of ['v3', 'v3.0.0', '20.1.0']) assert.ok(!allowed.test(version), version);
 });
 
+test('callers of the AI Merge Gate follow newer release lines, after the v2 hold', () => {
+  const forGate = (rule) => rule.matchJsonata?.some((query) => query.includes('/_ai-merge-gate'));
+  const rule = findRule(preset, forGate, 'AI Merge Gate release line');
+  assert.deepEqual(rule.matchPackageNames, ['JacobPEvans/.github-ai']);
+  assert.ok(new RegExp(rule.allowedVersions.slice(1, -1)).test('v4'));
+  const hold = preset.packageRules.findLastIndex((other) => other.allowedVersions && !forGate(other)
+    && other.matchPackageNames?.includes('JacobPEvans/.github-ai'));
+  assert.ok(preset.packageRules.indexOf(rule) > hold, 'a later rule wins');
+});
+
 test('Determinate Nix stays below 3.25.0, digests included', () => {
   const rule = findRule(preset, (rule) => rule.allowedVersions
     && rule.matchPackageNames?.includes('DeterminateSystems/determinate-nix-action'), 'Determinate Nix hold');
