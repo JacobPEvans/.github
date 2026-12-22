@@ -7,7 +7,8 @@
 #
 # This repository is public, so its run logs are public. The token is therefore
 # limited to the organization's public repositories: Renovate cannot reach a private
-# repository, and no private repository name reaches a log.
+# repository, and no private repository name reaches a log. The cc-edge-* repositories
+# are updated by hand, so the token does not cover them.
 #
 # dryvist, jpe-ansible and jpe-nix have the hosted Renovate App; running it here too
 # would open every pull request twice. A manual run defaults to `lookup`, which logs
@@ -70,7 +71,7 @@ jobs:
           OWNER: ${{ matrix.owner }}
         run: |
           names=$(gh api --paginate "orgs/$OWNER/repos?type=public&per_page=100" \
-            --jq '.[] | select(.archived | not) | select(.fork | not) | .name' | paste -sd, -)
+            --jq '.[] | select(.archived | not) | select(.fork | not) | .name | select(startswith("cc-edge-") | not)' | paste -sd, -)
           echo "names=$names" >> "$GITHUB_OUTPUT"
           [[ -n "$names" ]] || echo "::notice::$OWNER has no public repositories to update."
 
