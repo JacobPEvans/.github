@@ -118,6 +118,7 @@ done < <(
     -not -name "*.lock" \
     -not -name "package-lock.json" \
     -not -name "pnpm-lock.yaml" \
+    -not -name "apm.lock.yaml" \
     -print0
 )
 

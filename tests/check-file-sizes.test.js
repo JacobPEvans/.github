@@ -57,8 +57,12 @@ test('a file over the limit still fails and gets no 90% band line', () => {
   assert.doesNotMatch(run.stdout, /\(90%\+\)/);
 });
 
-test('installed skill files are not checked', () => {
-  const run = runWithFiles({ '.claude/skills/x/SKILL.md': 13000, '.agents/skills/x/SKILL.md': 13000 });
+test('installed skill files and their lock file are not checked', () => {
+  const run = runWithFiles({
+    '.claude/skills/x/SKILL.md': 13000,
+    '.agents/skills/x/SKILL.md': 13000,
+    'apm.lock.yaml': 13000,
+  });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
