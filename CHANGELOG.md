@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.97.0](https://github.com/JacobPEvans/.github/compare/v1.96.2...v1.97.0) (2026-12-22)
+
+
+### Features
+
+* **ci:** run the shared checks from one configuration ([#458](https://github.com/JacobPEvans/.github/issues/458)) ([9f5386e](https://github.com/JacobPEvans/.github/commit/9f5386e8e40755dc3454bd3613320c0604eee6df))
+
+
+### Bug Fixes
+
+* **index:** write the empty-state text without emphasis ([#460](https://github.com/JacobPEvans/.github/issues/460)) ([c602121](https://github.com/JacobPEvans/.github/commit/c6021218e471dcc1ae1d48e4e133df1297a657a5))
+* **renovate:** let AI Merge Gate callers follow new release lines ([#455](https://github.com/JacobPEvans/.github/issues/455)) ([9a861cd](https://github.com/JacobPEvans/.github/commit/9a861cdb24b320d83f5d325386742dfdca0f4982))
+
 ## [1.96.2](https://github.com/JacobPEvans/.github/compare/v1.96.1...v1.96.2) (2026-12-22)
 
 
