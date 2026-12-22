@@ -24,7 +24,8 @@ if not limits:
 
 enc = tiktoken.get_encoding("o200k_base")
 SKIP = {".git", "node_modules", "result", ".terraform", ".direnv", ".gh-shared"}
-# Where Agent Package Manager installs skills; its own audit checks those files.
+# Where Agent Package Manager installs skills; its own audit checks those files
+# and its lock file.
 INSTALLED = {".claude/skills", ".agents/skills"}
 
 
@@ -61,7 +62,7 @@ for root, dirs, files in os.walk("."):
     ]
     for name in files:
         path = os.path.relpath(os.path.join(root, name), ".")
-        if changed is not None and path not in changed:
+        if name == "apm.lock.yaml" or changed is not None and path not in changed:
             continue
         if any(hit(path, name, e) for e in exclude):
             continue

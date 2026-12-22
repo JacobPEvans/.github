@@ -35,7 +35,7 @@ class TokenLimitsScanScope(unittest.TestCase):
         run_git(self.tmp, "config", "user.email", "test@example.com")
         run_git(self.tmp, "config", "user.name", "test")
         (self.tmp / ".token-limits.yaml").write_text(
-            "limits:\n  '*.txt': 3\n"
+            "limits:\n  '*.txt': 3\n  '*.lock.yaml': 3\n"
         )
         # Pre-existing oversized file, already on the base branch.
         (self.tmp / "already-big.txt").write_text("one two three four five\n")
@@ -64,11 +64,12 @@ class TokenLimitsScanScope(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("already-big.txt", result.stdout)
 
-    def test_installed_skills_are_not_checked(self):
+    def test_installed_packages_are_not_checked(self):
         (self.tmp / "already-big.txt").unlink()
         for folder in (".claude/skills/x", ".agents/skills/x"):
             (self.tmp / folder).mkdir(parents=True)
             (self.tmp / folder / "big.txt").write_text("one two three four five\n")
+        (self.tmp / "apm.lock.yaml").write_text("one two three four five\n")
         result = run_script(self.tmp)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
