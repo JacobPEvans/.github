@@ -12,7 +12,7 @@
 # `hash-pin` default.
 #
 # First-party owners (`dryvist/*`, `JacobPEvans/*`,
-# `JacobPEvans-personal/*`, `JacobPEvans-ai/*`, `JacobPEvans-human/*`,
+# `JacobPEvans-ai/*`, `JacobPEvans-human/*`,
 # `jpe-ai-agents/*`, `jpe-ansible/*`, `jpe-claude/*`, `jpe-cribl/*`,
 # `jpe-nix/*`, `jpe-openbao-plugin-secrets/*`, `jpe-private/*`,
 # `jpe-splunk/*`) float on major tags
@@ -56,7 +56,6 @@ rules:
         # First-party: floating major tags, checked by pr-policy.yml.
         dryvist/*: ref-pin
         JacobPEvans/*: ref-pin
-        JacobPEvans-personal/*: ref-pin
         JacobPEvans-ai/*: ref-pin
         JacobPEvans-human/*: ref-pin
         jpe-ai-agents/*: ref-pin

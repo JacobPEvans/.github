@@ -949,7 +949,7 @@ jobs:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     # No `secrets: inherit` — _python-security.yml declares and consumes no
     # secrets, and unconditional inheritance trips zizmor's secrets-inherit
-    # audit. (Divergence from the JacobPEvans-personal original, on purpose.)
+    # audit.
 
   python-ci:
     name: Python CI
