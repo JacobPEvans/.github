@@ -127,10 +127,8 @@ test('Galaxy cache and installation controls cover caller modes', () => {
   assert.doesNotMatch(workflow, /- name: Install Ansible Galaxy requirements\n\s+if:/);
   assert.doesNotMatch(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
   assert.match(workflow, /rm -rf "\$ANSIBLE_COLLECTIONS_PATH\/ansible_collections\/dryvist\/homelab"\n +case "\$GALAXY_INSTALL_MODE"/);
-  assert.match(inputDeclaration('galaxy_force_install'), /type: boolean[\s\S]*?default: false/);
-  assert.match(workflow, /inputs\.galaxy_force_install/);
-  assert.match(workflow, /GALAXY_FORCE_INSTALL: \$\{\{ inputs\.galaxy_force_install \}\}/);
-  assert.match(workflow, /ansible-galaxy install -r requirements\.yml --force/);
+  assert.match(inputDeclaration('galaxy_force_install'), /Ignored/);
+  assert.doesNotMatch(workflow, /ansible-galaxy [^\n]*--force/);
 });
 
 test('optional static checks run once in discovery and pre-Molecule scripts are caller-relative', () => {
@@ -173,8 +171,11 @@ test('Galaxy cache and Ansible search paths share the configured Ansible home', 
   assert.match(homeStep, /echo "ansible_home=\$ansible_home" >> "\$GITHUB_OUTPUT"/);
 
   const cacheStep = workflow.split('- name: Cache Ansible Galaxy content\n')[1]?.split('\n      - name: Install Ansible Galaxy requirements')[0] ?? '';
-  assert.match(cacheStep, /\$\{\{ steps\.ansible-home\.outputs\.ansible_home \}\}\/collections/);
-  assert.match(cacheStep, /\$\{\{ steps\.ansible-home\.outputs\.ansible_home \}\}\/roles/);
+  const ansibleCi = readFileSync(new URL('../.github/workflows/_ansible-ci.yml', import.meta.url), 'utf8');
+  for (const part of ['collections', 'roles']) {
+    const sharedPath = cacheStep.match(new RegExp(`'shared' && '([^']+)' \\|\\| steps\\.ansible-home\\.outputs\\.ansible_home \\}\\}/${part}`))?.[1];
+    assert.ok(sharedPath && ansibleCi.includes(`            ${sharedPath}/${part}\n`), `${part}: both workflows name the same path text`);
+  }
   assert.doesNotMatch(cacheStep, /\$\{\{\s*env\.ANSIBLE_HOME/);
 });
 

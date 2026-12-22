@@ -329,12 +329,7 @@ test('collections install every run while all Galaxy installs retry with bounded
     const isRole = match[1] === 'roles';
 
     assert.match(step, /^      - name: Install Ansible (collections|roles)$/m);
-    assert.match(
-      step,
-      isRole
-        ? /^        if: \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && hashFiles\('requirements\.yml'\) != '' \}\}$/m
-        : /^        if: \$\{\{ hashFiles\('requirements\.yml'\) != '' \}\}$/m,
-    );
+    assert.match(step, /^        if: \$\{\{ hashFiles\('requirements\.yml'\) != '' \}\}$/m);
     assert.match(step, /^        uses: nick-fields\/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4\.0\.0$/m);
     assert.match(step, /^          max_attempts: 3$/m);
     assert.match(step, /^          retry_wait_seconds: 30$/m);
@@ -345,7 +340,7 @@ test('collections install every run while all Galaxy installs retry with bounded
     assert.match(
       step,
       isRole
-        ? /command: ansible-galaxy role install -r requirements\.yml --force -p "\$HOME\/\.ansible\/roles"/
+        ? /ansible-galaxy role install -r requirements\.yml -p "\$HOME\/\.ansible\/roles"\n +\$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}/
         : /dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/,
     );
   }

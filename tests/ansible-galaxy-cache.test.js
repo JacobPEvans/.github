@@ -30,14 +30,9 @@ function runsWhen(slice, { cacheHit, requirements }) {
   return new Function(`return (${expr});`)();
 }
 
-const COLLECTION_STATES = [
+const INSTALL_STATES = [
   { cacheHit: 'false', requirements: 'digest', runs: true },
   { cacheHit: 'true', requirements: 'digest', runs: true },
-  { cacheHit: 'false', requirements: '', runs: false },
-];
-const ROLE_STATES = [
-  { cacheHit: 'false', requirements: 'digest', runs: true },
-  { cacheHit: 'true', requirements: 'digest', runs: false },
   { cacheHit: 'false', requirements: '', runs: false },
 ];
 
@@ -56,14 +51,11 @@ test('refreshes collections on every run and reconciles roles before lint', () =
 
   const collections = ansibleLint.slice(collectionsStart, rolesStart);
   const roles = ansibleLint.slice(rolesStart, lintActionStart);
-  for (const state of COLLECTION_STATES) {
+  for (const state of INSTALL_STATES) {
     assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
-  }
-  for (const state of ROLE_STATES) {
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
   assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
-  assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });
 
 test('uses a fresh, versioned Galaxy cache namespace in both jobs', () => {
@@ -76,7 +68,7 @@ test('uses a fresh, versioned Galaxy cache namespace in both jobs', () => {
   assert.equal(workflow.includes(legacyPrefix), false);
 });
 
-test('refreshes Molecule collections on every run and installs roles on a cache miss', () => {
+test('refreshes Molecule collections and roles on every run', () => {
   const collectionsStart = molecule.indexOf('- name: Install Ansible collections');
   const rolesStart = molecule.indexOf('- name: Install Ansible roles');
   const moleculeTestStart = molecule.indexOf('run: molecule test');
@@ -87,12 +79,9 @@ test('refreshes Molecule collections on every run and installs roles on a cache 
 
   const collections = molecule.slice(collectionsStart, rolesStart);
   const roles = molecule.slice(rolesStart, moleculeTestStart);
-  for (const state of COLLECTION_STATES) {
+  for (const state of INSTALL_STATES) {
     assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
-  }
-  for (const state of ROLE_STATES) {
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
   assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
-  assert.ok(roles.includes('command: ansible-galaxy role install -r requirements.yml --force'));
 });
