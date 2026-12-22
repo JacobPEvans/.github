@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.96.0](https://github.com/JacobPEvans/.github/compare/v1.95.0...v1.96.0) (2026-12-22)
+
+
+### Features
+
+* **renovate:** add rules for agent packages ([#445](https://github.com/JacobPEvans/.github/issues/445)) ([e677a35](https://github.com/JacobPEvans/.github/commit/e677a351a4f94eb4875d058442ab5f82bee8376b))
+
 ## [1.95.0](https://github.com/JacobPEvans/.github/compare/v1.94.0...v1.95.0) (2026-12-22)
 
 
