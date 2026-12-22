@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.97.1](https://github.com/JacobPEvans/.github/compare/v1.97.0...v1.97.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* drop a retired account name from the first-party owner lists ([#462](https://github.com/JacobPEvans/.github/issues/462)) ([b517804](https://github.com/JacobPEvans/.github/commit/b51780420d51ae605d3e788aa0546769451b8952))
+
+
+### Performance
+
+* **ci:** share one Galaxy cache between lint and Molecule ([#464](https://github.com/JacobPEvans/.github/issues/464)) ([cb26109](https://github.com/JacobPEvans/.github/commit/cb26109411213527ba3c537a928777c4f72865cb))
+
 ## [1.97.0](https://github.com/JacobPEvans/.github/compare/v1.96.2...v1.97.0) (2026-12-22)
 
 
