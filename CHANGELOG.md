@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.96.1](https://github.com/JacobPEvans/.github/compare/v1.96.0...v1.96.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent-packages:** match the allowed sources to the packages ([#451](https://github.com/JacobPEvans/.github/issues/451)) ([4fb3711](https://github.com/JacobPEvans/.github/commit/4fb3711a75676a3fee792322990f75875181e6c9))
+
 ## [1.96.0](https://github.com/JacobPEvans/.github/compare/v1.95.0...v1.96.0) (2026-12-22)
 
 
