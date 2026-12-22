@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.95.0](https://github.com/JacobPEvans/.github/compare/v1.94.0...v1.95.0) (2026-12-22)
+
+
+### Features
+
+* **checks:** skip installed agent skills ([#444](https://github.com/JacobPEvans/.github/issues/444)) ([4a5c20d](https://github.com/JacobPEvans/.github/commit/4a5c20dc0d8bedd6f47e8edfafe102f22b6b0994))
+
 ## [1.94.0](https://github.com/JacobPEvans/.github/compare/v1.93.4...v1.94.0) (2026-12-21)
 
 
