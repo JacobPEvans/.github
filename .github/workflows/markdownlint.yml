@@ -49,7 +49,8 @@ jobs:
           {
             echo 'files<<CHANGED_MD_EOF'
             git diff --name-only --diff-filter=ACMR HEAD^1 HEAD -- '*.md' \
-              ':!CHANGELOG.md' ':!**/node_modules/**' ':!**/.github/aw/imports/**' ':!.org-github/**'
+              ':!CHANGELOG.md' ':!**/node_modules/**' ':!**/.github/aw/imports/**' ':!.org-github/**' \
+              ':!.claude/skills/**' ':!.agents/skills/**'
             echo 'CHANGED_MD_EOF'
           } >> "$GITHUB_OUTPUT"
 
@@ -68,3 +69,5 @@ jobs:
           globs: |
             **/*.md
             !.org-github/**
+            !.claude/skills/**
+            !.agents/skills/**

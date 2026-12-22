@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -18,6 +18,7 @@ function runWithFiles(sizes) {
     const config = join(root, 'config.yml');
     writeFileSync(config, CONFIG);
     for (const [name, bytes] of Object.entries(sizes)) {
+      mkdirSync(dirname(join(root, name)), { recursive: true });
       writeFileSync(join(root, name), Buffer.alloc(bytes, 'x'));
     }
     return spawnSync('bash', [script], {
@@ -54,4 +55,10 @@ test('a file over the limit still fails and gets no 90% band line', () => {
   assert.equal(run.status, 1, run.stdout + run.stderr);
   assert.match(run.stdout, /^::error file=\.\/over\.md::/m);
   assert.doesNotMatch(run.stdout, /\(90%\+\)/);
+});
+
+test('installed skill files are not checked', () => {
+  const run = runWithFiles({ '.claude/skills/x/SKILL.md': 13000, '.agents/skills/x/SKILL.md': 13000 });
+
+  assert.equal(run.status, 0, run.stdout + run.stderr);
 });

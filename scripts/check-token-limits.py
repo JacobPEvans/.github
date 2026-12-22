@@ -24,6 +24,8 @@ if not limits:
 
 enc = tiktoken.get_encoding("o200k_base")
 SKIP = {".git", "node_modules", "result", ".terraform", ".direnv", ".gh-shared"}
+# Where Agent Package Manager installs skills; its own audit checks those files.
+INSTALLED = {".claude/skills", ".agents/skills"}
 
 
 def hit(path, name, pat):
@@ -53,7 +55,10 @@ changed = pr_diff_paths()
 
 errors = 0
 for root, dirs, files in os.walk("."):
-    dirs[:] = [d for d in dirs if d not in SKIP]
+    dirs[:] = [
+        d for d in dirs
+        if d not in SKIP and os.path.normpath(os.path.join(root, d)) not in INSTALLED
+    ]
     for name in files:
         path = os.path.relpath(os.path.join(root, name), ".")
         if changed is not None and path not in changed:
