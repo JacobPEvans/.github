@@ -194,7 +194,7 @@ test('majors never ride in the grouped PR', () => {
 test('first-party updates on any base branch auto-merge at any time, one PR per dependency', () => {
   const owners = [
     'JacobPEvans', 'JacobPEvans-ai', 'JacobPEvans-personal', 'dryvist', 'jpe-ai-agents', 'jpe-ansible', 'jpe-claude',
-    'jpe-cribl', 'jpe-nix', 'jpe-openbao-plugin-secrets', 'jpe-private', 'jpe-splunk',
+    'jpe-cribl', 'jpe-nix', 'jpe-openbao-plugin-secrets', 'jpe-opentofu', 'jpe-private', 'jpe-splunk',
   ];
   const cases = [
     ['github-tags', 'major'], ['github-releases', 'minor'], ['github-tags', 'patch'],
@@ -512,4 +512,32 @@ test('the Python hold covers the shared Ansible workflow repository and the Ansi
     assert.ok(matchesPatterns(repo, hold.matchRepositories), `${repo} must be held below Python 3.15`);
   }
   assert.equal(matchesPatterns('JacobPEvans/.github', hold.matchRepositories), false);
+});
+
+test('third-party agent skills are read before they merge, first-party packages stay on their major tag', () => {
+  for (const name of ['anthropics/claude-plugins-official', 'hashicorp/agent-skills', 'jpe-other/agent-skills']) {
+    for (const updateType of ['major', 'minor', 'patch', 'digest']) {
+      const policy = resolvePackagePolicy(name, updateType, 'apm');
+      assert.equal(policy.automerge, false, `${name} ${updateType}`);
+      assert.equal(policy.groupName, 'third-party agent skills', `${name} ${updateType}`);
+    }
+  }
+
+  const majorTag = findRule(preset, (rule) => rule.matchManagers?.includes('apm') && rule.versioning, 'agent package major tags');
+  const versions = new RegExp(majorTag.versioning.replace('regex:', ''));
+  assert.ok(versions.test('v0'));
+  assert.ok(!versions.test('v0.1.0'));
+  for (const name of ['jpe-ai-agents/agent-skills', 'jpe-ansible/agent-skills', 'jpe-opentofu/agent-skills']) {
+    assert.ok(matchesPatterns(name, majorTag.matchPackageNames), name);
+    assert.equal(resolvePackagePolicy(name, 'major', 'apm').automerge, true, name);
+  }
+});
+
+test('every first-party rule names the same owners', () => {
+  const lists = preset.packageRules
+    .flatMap((rule) => rule.matchPackageNames ?? [])
+    .map((pattern) => pattern.match(/\(JacobPEvans\|[^)]*\)/)?.[0])
+    .filter(Boolean);
+  assert.ok(lists.length > 1);
+  assert.equal(new Set(lists).size, 1);
 });
