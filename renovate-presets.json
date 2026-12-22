@@ -696,6 +696,26 @@
       "allowedVersions": "/^v?[0-9]/"
     },
     {
+      "description": "Callers of the repair workflows follow every release line, except in the repositories excluded here. A major is merged by hand, because its caller may need a new permission.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "JacobPEvans/.github-ai"
+      ],
+      "matchRepositories": [
+        "!dryvist/**",
+        "!jpe-cribl/**",
+        "!JacobPEvans/tofu-github",
+        "!JacobPEvans-ai/ai-assistant-instructions"
+      ],
+      "matchJsonata": [
+        "$contains(autoReplaceStringTemplate, /workflows\\/(cc-(ci-fix|conflict-fix|pr-review-responder)|openhands-pr-fix)/)"
+      ],
+      "allowedVersions": "/^v?[0-9]/",
+      "automerge": false
+    },
+    {
       "description": "Keep major updates manual in these Ansible and Nix repositories.",
       "matchRepositories": [
         "dryvist/ansible-*",

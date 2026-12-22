@@ -435,14 +435,20 @@ test('the shared AI workflow stays on the v2 release line', () => {
   for (const version of ['v3', 'v3.0.0', '20.1.0']) assert.ok(!allowed.test(version), version);
 });
 
-test('callers of the AI Merge Gate follow newer release lines, after the v2 hold', () => {
-  const forGate = (rule) => rule.matchJsonata?.some((query) => query.includes('/_ai-merge-gate'));
-  const rule = findRule(preset, forGate, 'AI Merge Gate release line');
-  assert.deepEqual(rule.matchPackageNames, ['JacobPEvans/.github-ai']);
-  assert.ok(new RegExp(rule.allowedVersions.slice(1, -1)).test('v4'));
-  const hold = preset.packageRules.findLastIndex((other) => other.allowedVersions && !forGate(other)
-    && other.matchPackageNames?.includes('JacobPEvans/.github-ai'));
-  assert.ok(preset.packageRules.indexOf(rule) > hold, 'a later rule wins');
+test('callers of the review gate and the repair workflows follow newer release lines, after the v2 hold', () => {
+  const callers = preset.packageRules.filter((rule) => rule.matchPackageNames?.includes('JacobPEvans/.github-ai')
+    && new RegExp(rule.allowedVersions?.slice(1, -1)).test('v4'));
+  const hold = preset.packageRules.findLastIndex((rule) => rule.allowedVersions && !callers.includes(rule)
+    && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'));
+  const [gate, repair] = ['/_ai-merge-gate', 'openhands-pr-fix'].map((name) => {
+    const rule = callers.find((candidate) => candidate.matchJsonata?.some((query) => query.includes(name)));
+    assert.ok(preset.packageRules.indexOf(rule) > hold, `a later rule wins for ${name}`);
+    return rule;
+  });
+  assert.notEqual(gate, repair);
+  assert.equal(repair.automerge, false);
+  assert.ok(preset.packageRules.indexOf(repair) > preset.packageRules.findLastIndex((rule) => rule.automerge === true),
+    'no later rule merges a repair caller by itself');
 });
 
 test('Determinate Nix stays below 3.25.0, digests included', () => {
