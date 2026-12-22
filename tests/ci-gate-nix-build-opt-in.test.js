@@ -9,7 +9,7 @@ const workflow = readFileSync(
 
 const nixBuildJob = workflow.slice(
   workflow.indexOf('\n  nix-build:\n'),
-  workflow.indexOf('\n  markdown-lint:\n'),
+  workflow.indexOf('\n  # The checks every repository shares'),
 );
 
 test('nix-build is gated on the nix_build toggle alone, not on profile nix', () => {

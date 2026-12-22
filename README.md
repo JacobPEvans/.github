@@ -98,9 +98,7 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | Classify CI scope (Jev) | always | every event; narrows other checks, never widens them |
 | Detect Changes | always | every event; computes the caller's path filters |
 | Nix Validate / Nix Build | off | the `nix` filter matches (Nix Build also needs its toggle) |
-| Markdown Lint | on | the `markdown` filter matches |
-| File Size | on | the `nix`, `markdown` or `terraform` filters match |
-| Token Limits | off | the `markdown` filter matches |
+| Shared Checks | on | every event (not filter-gated); runs `precommit/shared.yaml`, the file the Git hooks run too |
 | Agent Packages | always | the change touches `apm.yml`, `apm.lock.yaml`, `apm-policy.yml`, `.claude/skills/` or `.agents/skills/` |
 | Python Security / Python CI | off | the `python` filter matches |
 | Ansible CI | off | the `ansible` filter matches |
@@ -108,11 +106,9 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | OpenTofu CI | off | the `terraform` filter matches |
 | OSV Scanner | off | once enabled, every PR and merge-group event (not filter-gated) |
 | Dependency Review | on | public-repo PR and merge-group events only (needs Advanced Security) |
-| Workflow Security (zizmor) | on | every PR and merge-group event (not filter-gated) |
 | Agent Patch Guard | on | every pull request and merge-group event (not filter-gated); resolves queue PR from `head_ref` |
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
-| Workflow Lint | off | once enabled; actionlint over the caller's workflows |
 
 CI Gate concurrency is scoped by repository and PR (or ref); a newer `pull_request` run cancels only an
 earlier run for the same PR. `merge_group` and `push` runs are never cancelled by concurrency. The AI Merge

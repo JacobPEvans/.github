@@ -136,7 +136,7 @@ test('lint false skips validation jobs; the gate runs and default lint keeps exi
   assert.ok(lintDefault, 'lint is a boolean workflow input with a default');
   assert.equal(lintDefault[1], 'true');
 
-  for (const jobName of ['ansible-lint', 'molecule', 'token-limits', 'renovate-annotations', 'renovate_config']) {
+  for (const jobName of ['ansible-lint', 'molecule', 'shared-checks', 'renovate-annotations', 'renovate_config']) {
     assert.equal(jobRuns(jobName, false), false, `${jobName} skips when lint is false`);
     assert.equal(jobRuns(jobName, lintDefault[1] === 'true'), true, `${jobName} remains selected when lint defaults true`);
   }
@@ -145,7 +145,7 @@ test('lint false skips validation jobs; the gate runs and default lint keeps exi
   assert.equal(jobRuns('gate', lintDefault[1] === 'true'), true, 'the aggregate gate runs with default lint');
   assert.match(
     ansibleCi,
-    /CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, token-limits, renovate-annotations, renovate_config/,
+    /CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config/,
   );
 });
 
@@ -245,7 +245,7 @@ test('shared Ansible CI runs strict Renovate validation for renovate.json change
     /if: \$\{\{ inputs\.lint && needs\.changes\.outputs\.renovate_config_present == 'true' && \(inputs\.full_suite \|\| needs\.changes\.outputs\.renovate_config == 'true'\) \}\}/,
   );
   assert.match(ansibleCi, /uses: \.\/\.github\/workflows\/renovate-config-validate\.yml/);
-  assert.match(ansibleCi, /needs: \[changes, ansible-lint, molecule, token-limits, renovate-annotations, renovate_config\]/);
+  assert.match(ansibleCi, /needs: \[changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config\]/);
   assert.match(ansibleCi, /CI_GATE_ALLOWED_SKIPS: .*renovate_config/);
   assert.match(renovateValidator, /workflow_call:/);
   assert.match(renovateValidator, /config_file:/);

@@ -50,7 +50,7 @@ test('fast-path skips only the opted-in Nix build and Molecule suite', () => {
   assert.match(workflow.jobs['nix-build'].if, /needs\.changes\.outputs\.fast_path != 'true'/);
   assert.match(workflow.jobs['ansible-ci'].with.molecule, /needs\.changes\.outputs\.fast_path != 'true'/);
 
-  for (const jobName of ['zizmor', 'workflow-lint', 'markdown-lint', 'repo-tests']) {
+  for (const jobName of ['shared-checks', 'repo-tests']) {
     assert.doesNotMatch(
       JSON.stringify(workflow.jobs[jobName]),
       /fast_path/,

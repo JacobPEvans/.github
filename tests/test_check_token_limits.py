@@ -21,9 +21,9 @@ def run_git(cwd, *args):
     subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
 
 
-def run_script(cwd):
+def run_script(cwd, *files):
     return subprocess.run(
-        [sys.executable, str(SCRIPT)], cwd=cwd, capture_output=True, text=True
+        [sys.executable, str(SCRIPT), *files], cwd=cwd, capture_output=True, text=True
     )
 
 
@@ -63,6 +63,13 @@ class TokenLimitsScanScope(unittest.TestCase):
         result = run_script(self.tmp)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("already-big.txt", result.stdout)
+
+    def test_file_arguments_limit_the_scan(self):
+        (self.tmp / "given-big.txt").write_text("six seven eight nine ten\n")
+        result = run_script(self.tmp, "given-big.txt")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("given-big.txt", result.stdout)
+        self.assertNotIn("already-big.txt", result.stdout)
 
     def test_installed_packages_are_not_checked(self):
         (self.tmp / "already-big.txt").unlink()

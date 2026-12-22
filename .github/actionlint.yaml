@@ -1,4 +1,7 @@
 self-hosted-runner:
   labels:
     - proxmox
+    - review
+    - heavy
+    - repair
     - ubuntu-26.04

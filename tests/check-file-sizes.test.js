@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL('../scripts/check-file-sizes.sh', import.me
 const CONFIG = 'defaults:\n  warn: 6144\n  error: 12288\nscan:\n  - .md\nexempt:\n  - CHANGELOG\n';
 
 // Writes each file as N bytes into a throwaway repo root, runs the checker there, removes it.
-function runWithFiles(sizes) {
+function runWithFiles(sizes, args = []) {
   const root = mkdtempSync(join(tmpdir(), 'file-size-'));
   try {
     const config = join(root, 'config.yml');
@@ -21,7 +21,7 @@ function runWithFiles(sizes) {
       mkdirSync(dirname(join(root, name)), { recursive: true });
       writeFileSync(join(root, name), Buffer.alloc(bytes, 'x'));
     }
-    return spawnSync('bash', [script], {
+    return spawnSync('bash', [script, ...args], {
       cwd: root,
       encoding: 'utf8',
       env: { PATH: process.env.PATH, FILE_SIZE_DEFAULTS_CONFIG: config },
@@ -65,4 +65,12 @@ test('installed skill files and their lock file are not checked', () => {
   });
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('file arguments limit the check to those files with a scanned extension', () => {
+  const run = runWithFiles({ 'given.md': 13000, 'other.md': 13000, 'given.txt': 13000 }, ['given.md', 'given.txt']);
+
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /^::error file=given\.md::.*split or shorten it$/m);
+  assert.match(run.stdout, /^File size check: 1 error\(s\)/m);
 });

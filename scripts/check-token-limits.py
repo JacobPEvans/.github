@@ -23,7 +23,7 @@ if not limits:
     sys.exit(0)
 
 enc = tiktoken.get_encoding("o200k_base")
-SKIP = {".git", "node_modules", "result", ".terraform", ".direnv", ".gh-shared"}
+SKIP = {".git", "node_modules", "result", ".terraform", ".direnv", ".gh-shared", ".worktrees"}
 # Where Agent Package Manager installs skills; its own audit checks those files
 # and its lock file.
 INSTALLED = {".claude/skills", ".agents/skills"}
@@ -52,7 +52,8 @@ def pr_diff_paths():
     return set(diff.stdout.splitlines()) if diff.returncode == 0 else None
 
 
-changed = pr_diff_paths()
+# File arguments limit the scan; the pre-commit hook passes them.
+changed = set(sys.argv[1:]) or pr_diff_paths()
 
 errors = 0
 for root, dirs, files in os.walk("."):
@@ -74,7 +75,7 @@ for root, dirs, files in os.walk("."):
         except (UnicodeDecodeError, OSError):
             continue
         if tokens > lim:
-            print(f"::error file={path}::{path} is {tokens} tokens (exceeds {lim})")
+            print(f"::error file={path}::{path} is {tokens} tokens (exceeds {lim}); split or shorten it")
             errors += 1
 
 sys.exit(1 if errors else 0)

@@ -1,0 +1,89 @@
+# Reusable: the checks every repository shares
+#
+# Runs precommit/shared.yaml, the file the Git hooks on a workstation run too.
+# A pull request gets two passes: the hooks that judge the whole repository,
+# then every hook on the files the pull request changes. Any other event gets
+# one pass over the whole repository. detect-private-key judges changed files
+# only, because test fixtures hold sample keys.
+name: _shared-checks
+
+on:
+  workflow_call:
+    inputs:
+      runner_label:
+        description: Runner label. Defaults to ubuntu-24.04.
+        type: string
+        required: false
+        default: ubuntu-24.04
+      skip:
+        description: Comma-separated hook ids of precommit/shared.yaml that never run.
+        type: string
+        required: false
+        default: ''
+      changed_files_only:
+        description: Comma-separated hook ids that judge only the files a pull request changes.
+        type: string
+        required: false
+        default: ''
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2 # the merge commit and its base, which give the changed files
+          persist-credentials: false
+
+      - name: Sparse-checkout the shared checks from this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: JacobPEvans/.github
+          ref: ${{ job.workflow_sha }}
+          path: .gh-shared
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actionlint.yaml
+            .markdownlint-cli2.yaml
+            configs/file-size-defaults.yml
+            precommit/shared.yaml
+            scripts/check-file-sizes.sh
+            scripts/check-token-limits.py
+            zizmor.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+
+      - name: Restore the installed hooks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/pre-commit
+          key: shared-checks-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ hashFiles('.gh-shared/precommit/shared.yaml') }}
+
+      - name: Run the shared checks
+        env:
+          NEVER: ${{ inputs.skip }}
+          CHANGED_ONLY: detect-private-key,${{ inputs.changed_files_only }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          # renovate: datasource=pypi depName=pre-commit
+          PRE_COMMIT_VERSION="4.5.1"
+          export SHARED_CHECKS="$PWD/.gh-shared" TIKTOKEN_CACHE_DIR="$HOME/.cache/pre-commit/tiktoken"
+          checks() { uvx "pre-commit@$PRE_COMMIT_VERSION" run --config "$SHARED_CHECKS/precommit/shared.yaml" --color always "$@"; }
+          failed=0
+          if [ "$PULL_REQUEST" = true ]; then
+            CHANGED_ONLY="$CHANGED_ONLY,markdownlint,token-limits"
+            SKIP="$NEVER" checks --from-ref HEAD^1 --to-ref HEAD || failed=1
+          fi
+          SKIP="$NEVER,$CHANGED_ONLY" checks --all-files || failed=1
+          exit "$failed"
