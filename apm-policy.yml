@@ -20,8 +20,8 @@ dependencies:
     - github.com/anthropics/claude-plugins-official/**
     - github.com/anthropics/skills/**
     - github.com/antonbabenko/terraform-skill/**
-    - github.com/Cribl-Community/claude-cribl-app-plugins/**
     - github.com/boshu2/agentops/**
+    - github.com/Cribl-Community/claude-cribl-app-plugins/**
     - github.com/csthink/dashmotion/**
     - github.com/github/gh-stack/**
     - github.com/hashicorp/agent-skills/**
