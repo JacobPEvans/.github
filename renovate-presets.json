@@ -656,6 +656,14 @@
       "automerge": false
     },
     {
+      "description": "Cribl packs get no dependency updates.",
+      "matchRepositories": [
+        "jpe-cribl/cc-*",
+        "vct-cribl/cc-*"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Keep shared AI workflow dependencies on the v2 release line.",
       "matchManagers": [
         "github-actions"
