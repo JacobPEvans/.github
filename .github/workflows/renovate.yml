@@ -9,9 +9,9 @@
 # limited to the organization's public repositories: Renovate cannot reach a private
 # repository, and no private repository name reaches a log.
 #
-# dryvist keeps the hosted Renovate App; running it here too would open every pull
-# request twice. A manual run defaults to `lookup`, which logs the updates Renovate
-# would make and opens nothing.
+# dryvist, jpe-ansible and jpe-nix have the hosted Renovate App; running it here too
+# would open every pull request twice. A manual run defaults to `lookup`, which logs
+# the updates Renovate would make and opens nothing.
 name: Renovate
 
 on:
@@ -58,11 +58,10 @@ jobs:
       matrix:
         owner:
           - JacobPEvans
-          - jpe-ansible
           - jpe-cribl
+          - jpe-opentofu
           - jpe-splunk
           - jpe-openbao-plugin-secrets
-          - jpe-nix
     steps:
       - name: List public repositories
         id: repos
