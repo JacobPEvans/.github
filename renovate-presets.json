@@ -683,6 +683,19 @@
       "allowedVersions": "/^v?2(?:[.]|$)/"
     },
     {
+      "description": "Callers of the AI Merge Gate follow every release line of the shared AI workflows.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "JacobPEvans/.github-ai"
+      ],
+      "matchJsonata": [
+        "$contains(autoReplaceStringTemplate, '/.github/workflows/_ai-merge-gate')"
+      ],
+      "allowedVersions": "/^v?[0-9]/"
+    },
+    {
       "description": "Keep major updates manual in these Ansible and Nix repositories.",
       "matchRepositories": [
         "dryvist/ansible-*",
