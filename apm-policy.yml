@@ -17,15 +17,13 @@ dependencies:
     - github.com/jpe-splunk/agent-skills/**
     # Third-party skills that our packages include
     - github.com/Agents365-ai/drawio-skill/**
-    - github.com/agent-sh/agnix/**
     - github.com/anthropics/claude-plugins-official/**
     - github.com/anthropics/skills/**
     - github.com/antonbabenko/terraform-skill/**
     - github.com/Cribl-Community/claude-cribl-app-plugins/**
+    - github.com/boshu2/agentops/**
     - github.com/csthink/dashmotion/**
-    - github.com/DietrichGebert/ponytail/**
     - github.com/github/gh-stack/**
-    - github.com/GoogleChrome/modern-web-guidance/**
     - github.com/hashicorp/agent-skills/**
     - github.com/huggingface/skills/**
     - github.com/jl-cmd-projects/claude-dev-env/**
@@ -35,5 +33,4 @@ dependencies:
     - github.com/muratcankoylan/Agent-Skills-for-Context-Engineering/**
     - github.com/splunk/splunk-agent-skills/**
     - github.com/TerminalSkills/skills/**
-    - github.com/tonbistudio/flock-check
     - github.com/trailofbits/skills/**
