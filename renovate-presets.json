@@ -439,7 +439,6 @@
         "nix-systems/**",
         "NixOS/**",
         "numtide/**",
-        "obra/**",
         "open-telemetry/**",
         "opentofu/**",
         "ossf/**",
