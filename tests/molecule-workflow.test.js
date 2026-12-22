@@ -128,7 +128,7 @@ test('Galaxy cache and installation controls cover caller modes', () => {
   assert.doesNotMatch(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
   assert.match(workflow, /rm -rf "\$ANSIBLE_COLLECTIONS_PATH\/ansible_collections\/dryvist\/homelab"\n +case "\$GALAXY_INSTALL_MODE"/);
   assert.match(inputDeclaration('galaxy_force_install'), /Ignored/);
-  assert.doesNotMatch(workflow, /ansible-galaxy [^\n]*--force/);
+  assert.match(workflow, /ansible-galaxy role install -r requirements\.yml \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}\n +ansible-galaxy install -r requirements\.yml\n/);
 });
 
 test('optional static checks run once in discovery and pre-Molecule scripts are caller-relative', () => {

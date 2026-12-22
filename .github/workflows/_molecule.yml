@@ -668,6 +668,8 @@ jobs:
             case "$GALAXY_INSTALL_MODE" in
               requirements)
                 if [[ -f requirements.yml ]]; then
+                  # Without --force, ansible-galaxy keeps an installed role that has another version.
+                  ansible-galaxy role install -r requirements.yml ${{ steps.galaxy-cache.outputs.cache-hit != 'true' && '--force' || '' }}
                   ansible-galaxy install -r requirements.yml
                 else
                   echo "::notice::no requirements.yml, nothing to install"
