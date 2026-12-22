@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.96.2](https://github.com/JacobPEvans/.github/compare/v1.96.1...v1.96.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **checks:** skip the package manager's lock file in both size checks ([#456](https://github.com/JacobPEvans/.github/issues/456)) ([8a5c97c](https://github.com/JacobPEvans/.github/commit/8a5c97c3db4118300867451f206173724ebf1bee))
+* **renovate:** hold updates from an outside skill author ([#454](https://github.com/JacobPEvans/.github/issues/454)) ([0b91d5b](https://github.com/JacobPEvans/.github/commit/0b91d5b3d9ae19c7e9f4865b3de2cfb5adabbfac))
+* **renovate:** run one Renovate per organization ([#457](https://github.com/JacobPEvans/.github/issues/457)) ([75a3580](https://github.com/JacobPEvans/.github/commit/75a3580f2b594510e6854385af1d3a349fc65c8f))
+* **renovate:** stop dependency updates in Cribl packs ([#440](https://github.com/JacobPEvans/.github/issues/440)) ([fc442bb](https://github.com/JacobPEvans/.github/commit/fc442bbd2fb5cc9b73b242cf1118f6a7ec33f033))
+
 ## [1.96.1](https://github.com/JacobPEvans/.github/compare/v1.96.0...v1.96.1) (2026-12-22)
 
 
