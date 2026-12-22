@@ -193,7 +193,7 @@ test('majors never ride in the grouped PR', () => {
 
 test('first-party updates on any base branch auto-merge at any time, one PR per dependency', () => {
   const owners = [
-    'JacobPEvans', 'JacobPEvans-ai', 'JacobPEvans-personal', 'dryvist', 'jpe-ai-agents', 'jpe-ansible', 'jpe-claude',
+    'JacobPEvans', 'JacobPEvans-ai', 'dryvist', 'jpe-ai-agents', 'jpe-ansible', 'jpe-claude',
     'jpe-cribl', 'jpe-nix', 'jpe-openbao-plugin-secrets', 'jpe-opentofu', 'jpe-private', 'jpe-splunk',
   ];
   const cases = [
@@ -282,7 +282,7 @@ test('the first-party rule matches only exact first-party owners', () => {
 
 test('internal GitHub Actions refs ride their floating major tag and third-party refs stay digest-pinned', () => {
   for (const baseBranch of ['develop', 'main']) {
-    for (const packageName of ['JacobPEvans/example', 'JacobPEvans-ai/example', 'JacobPEvans-personal/example', 'dryvist/example', 'jpe-nix/example']) {
+    for (const packageName of ['JacobPEvans/example', 'JacobPEvans-ai/example', 'dryvist/example', 'jpe-nix/example']) {
       const digest = resolvePackagePolicy(packageName, 'digest', 'github-actions', { baseBranch, datasource: 'github-digest' });
       assert.equal(digest.pinDigests, false, packageName);
       assert.equal(digest.automerge, true, packageName);

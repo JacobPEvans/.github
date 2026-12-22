@@ -630,7 +630,7 @@
     {
       "description": "First-party updates from the listed owners open their own PR at any time, with no release-age hold, and auto-merge once checks are green.",
       "matchPackageNames": [
-        "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+        "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
       "groupName": null,
       "schedule": [
@@ -712,7 +712,7 @@
         "apm"
       ],
       "matchPackageNames": [
-        "/^(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+        "/^(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
       "versioning": "regex:^v(?<major>\\d+)$"
     },
@@ -722,7 +722,7 @@
         "apm"
       ],
       "matchPackageNames": [
-        "!/^(JacobPEvans|JacobPEvans-ai|JacobPEvans-personal|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
+        "!/^(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
       "groupName": "third-party agent skills",
       "automerge": false

@@ -30,7 +30,7 @@ if [ "${1:-}" = --pr ]; then base=${2:?--pr needs a base lock path}; shift 2; fi
 lock=${1:-flake.lock}
 [ -f "$lock" ] || { echo "no $lock, nothing to check"; exit 0; }
 # The one list of owners whose flake inputs are ours. JacobPEvans redirects to dryvist.
-OWNED="dryvist JacobPEvans JacobPEvans-personal"
+OWNED="dryvist JacobPEvans"
 OWNERS=${OWNERS:-$OWNED}
 remote_base=${FLAKE_LOCK_REMOTE_BASE:-https://github.com}
 [ -n "${STALE_NAMES_FILE:-}" ] && : >"$STALE_NAMES_FILE"
