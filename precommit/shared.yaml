@@ -33,8 +33,8 @@ repos:
         name: Workflow lint (actionlint)
         language: python
         additional_dependencies: [actionlint-py==1.7.12.24, shellcheck-py==0.11.0.1]
-        # actionlint 1.7.12 does not define job.workflow_sha (rhysd/actionlint#707).
-        entry: sh -c 'exec actionlint -config-file "$SHARED_CHECKS/.github/actionlint.yaml" -ignore "property \"workflow_sha\" is not defined" "$@"' --
+        # actionlint 1.7.12 defines neither job.workflow_sha (rhysd/actionlint#707) nor the key cache-mode (rhysd/actionlint#762).
+        entry: sh -c 'exec actionlint -config-file "$SHARED_CHECKS/.github/actionlint.yaml" -ignore "property \"workflow_sha\" is not defined" -ignore "unexpected key \"cache-mode\"" "$@"' --
         files: ^\.github/workflows/[^/]+\.ya?ml$
       - id: commit-sha-length
         name: Action pinned to a malformed commit SHA (it has exactly 40 hex characters)
