@@ -150,7 +150,7 @@ on:
         required: false
         default: scripts/install_galaxy_requirements.py
       galaxy_force_install:
-        description: Run built-in requirements installation on cache hits and pass --force.
+        description: "Ignored. Every run installs each requirement that is missing or has another version."
         type: boolean
         required: false
         default: false
@@ -643,9 +643,11 @@ jobs:
         if: ${{ inputs.galaxy_cache_enabled }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
+          # GitHub shares a cache only between steps that name the same path text,
+          # so shared mode uses the text of _ansible-ci.yml.
           path: |
-            ${{ steps.ansible-home.outputs.ansible_home }}/collections
-            ${{ steps.ansible-home.outputs.ansible_home }}/roles
+            ${{ inputs.ansible_home_mode == 'shared' && '~/.ansible' || steps.ansible-home.outputs.ansible_home }}/collections
+            ${{ inputs.ansible_home_mode == 'shared' && '~/.ansible' || steps.ansible-home.outputs.ansible_home }}/roles
           key: ${{ inputs.galaxy_cache_prefix }}${{ runner.os }}-${{ hashFiles('requirements.yml') }}
           restore-keys: ${{ inputs.galaxy_cache_restore_prefix }}
 
@@ -666,11 +668,9 @@ jobs:
             case "$GALAXY_INSTALL_MODE" in
               requirements)
                 if [[ -f requirements.yml ]]; then
-                  if [[ "$GALAXY_FORCE_INSTALL" == true ]]; then
-                    ansible-galaxy install -r requirements.yml --force
-                  else
-                    ansible-galaxy install -r requirements.yml
-                  fi
+                  # Without --force, ansible-galaxy keeps an installed role that has another version.
+                  ansible-galaxy role install -r requirements.yml ${{ steps.galaxy-cache.outputs.cache-hit != 'true' && '--force' || '' }}
+                  ansible-galaxy install -r requirements.yml
                 else
                   echo "::notice::no requirements.yml, nothing to install"
                 fi
@@ -689,7 +689,6 @@ jobs:
         env:
           GALAXY_INSTALL_MODE: ${{ inputs.galaxy_install_mode }}
           GALAXY_INSTALL_SCRIPT: ${{ inputs.galaxy_install_script }}
-          GALAXY_FORCE_INSTALL: ${{ inputs.galaxy_force_install }}
           GALAXY_SERVER_TIMEOUT_SECONDS: ${{ inputs.galaxy_server_timeout_seconds }}
 
       - name: Install Nix for selected scenarios
