@@ -27,7 +27,7 @@ jobs:
       id-token: write
       issues: write
       pull-requests: write
-    uses: JacobPEvans/.github-ai/.github/workflows/cc-ci-fix-oidc.yml@v2
+    uses: JacobPEvans/.github-ai/.github/workflows/cc-ci-fix-oidc.yml@v4
     with:
       runner_label: review
       repo_context: This repository provides reusable GitHub workflows for generic CI, releases, linting, validation, and repository policy.
@@ -84,7 +84,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: JacobPEvans/.github-ai/.github/workflows/cc-conflict-fix.yml@v2
+    uses: JacobPEvans/.github-ai/.github/workflows/cc-conflict-fix.yml@v4
     with:
       conflict_pr: ${{ matrix.pr }}
       runner_label: review
