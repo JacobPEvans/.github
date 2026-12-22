@@ -11,6 +11,15 @@ dryvist repo. Two consumption paths share these artifacts.
   checkouts, external contributor clones) copy `templates/<profile>.yaml`
   at scaffold time. Renovate keeps `rev:` pins fresh.
 
+The checks every repository shares stand in `shared.yaml`. The CI Gate runs that
+file (`_shared-checks.yml`), and a Git hook can run the same file from a checkout
+of this repository, so no repository needs a copy:
+
+```bash
+SHARED_CHECKS=<checkout> pre-commit run \
+  --config <checkout>/precommit/shared.yaml --all-files
+```
+
 Both paths reference the same canonical config files in `configs/` for
 tools that demand a config file on disk (ansible-lint, yamllint, tflint).
 Markdown lint config lives at the JacobPEvans/.github root
@@ -25,6 +34,7 @@ precommit/
 │   ├── ansible-lint.yml         # canonical .ansible-lint
 │   ├── tflint.hcl               # canonical .tflint.hcl
 │   └── yamllint.yml             # canonical .yamllint.yml
+├── shared.yaml                  # the checks of every repository, run by CI too
 ├── templates/
 │   ├── base.yaml                # common 80% (no language-specific hooks)
 │   ├── terraform.yaml           # base + terraform_fmt/validate/tflint/docs

@@ -12,12 +12,12 @@ const workflow = readFileSync(
 
 const ansibleLintStart = workflow.indexOf('  ansible-lint:\n');
 const moleculeStart = workflow.indexOf('\n  molecule:\n', ansibleLintStart);
-const tokenLimitsStart = workflow.indexOf('\n  token-limits:\n', moleculeStart);
+const sharedChecksStart = workflow.indexOf('\n  shared-checks:\n', moleculeStart);
 assert.notEqual(ansibleLintStart, -1, 'Ansible lint job is present');
 assert.notEqual(moleculeStart, -1, 'Molecule job follows Ansible lint');
-assert.notEqual(tokenLimitsStart, -1, 'Token limits job follows Molecule');
+assert.notEqual(sharedChecksStart, -1, 'Shared checks job follows Molecule');
 const ansibleLint = workflow.slice(ansibleLintStart, moleculeStart);
-const molecule = workflow.slice(moleculeStart, tokenLimitsStart);
+const molecule = workflow.slice(moleculeStart, sharedChecksStart);
 
 // Evaluates a Galaxy install step's `if:` for a cache state and a
 // requirements.yml digest, so the tests assert when the step runs rather than

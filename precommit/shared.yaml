@@ -1,0 +1,49 @@
+# The checks every repository shares. The Git hooks on a workstation and the
+# CI Gate (_shared-checks.yml) run this same file, so the two cannot differ.
+# SHARED_CHECKS names the checkout of JacobPEvans/.github that holds it.
+default_stages: [pre-commit, pre-push]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: detect-private-key
+  - repo: local
+    hooks:
+      - id: markdownlint
+        name: Markdown lint (try `markdownlint-cli2 --fix <file>`)
+        language: node
+        additional_dependencies: [markdownlint-cli2@0.24.0]
+        entry: sh -c 'exec markdownlint-cli2 --config "$SHARED_CHECKS/.markdownlint-cli2.yaml" "$@"' --
+        types: [markdown]
+        exclude: (^|/)(CHANGELOG\.md$|node_modules/|\.github/aw/imports/)|^\.(claude|agents)/skills/
+      - id: token-limits
+        name: Token limits (.token-limits.yaml)
+        language: python
+        additional_dependencies: [tiktoken==0.12.0, pyyaml==6.0.3]
+        entry: sh -c 'exec python "$SHARED_CHECKS/scripts/check-token-limits.py" "$@"' --
+        require_serial: true
+      - id: file-size
+        name: File size (.file-size.yml)
+        language: system
+        entry: sh -c 'FILE_SIZE_DEFAULTS_CONFIG="$SHARED_CHECKS/configs/file-size-defaults.yml" exec bash "$SHARED_CHECKS/scripts/check-file-sizes.sh" "$@"' --
+        exclude: ^((node_modules|result)/|\.(claude|agents)/skills/)|(^|/)(package-lock\.json|pnpm-lock\.yaml|apm\.lock\.yaml|[^/]*\.lock)$
+        require_serial: true
+      - id: actionlint
+        name: Workflow lint (actionlint)
+        language: python
+        additional_dependencies: [actionlint-py==1.7.12.24, shellcheck-py==0.11.0.1]
+        # actionlint 1.7.12 does not define job.workflow_sha (rhysd/actionlint#707).
+        entry: sh -c 'exec actionlint -config-file "$SHARED_CHECKS/.github/actionlint.yaml" -ignore "property \"workflow_sha\" is not defined" "$@"' --
+        files: ^\.github/workflows/[^/]+\.ya?ml$
+      - id: commit-sha-length
+        name: Action pinned to a malformed commit SHA (it has exactly 40 hex characters)
+        language: pygrep
+        entry: uses:\s*\S+/[^\s@]+@([0-9a-fA-F]{39}|[0-9a-fA-F]{41,})([^0-9a-fA-F]|$)
+        files: ^\.github/workflows/[^/]+\.ya?ml$
+      - id: zizmor
+        name: Workflow security (zizmor)
+        language: python
+        additional_dependencies: [zizmor==1.26.1]
+        entry: sh -c 'exec zizmor --no-progress --persona=regular --min-severity=medium --min-confidence=medium --config "$SHARED_CHECKS/zizmor.yml" "$@"' --
+        files: ^\.github/workflows/[^/]+\.ya?ml$

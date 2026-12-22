@@ -2,5 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>JacobPEvans/.github"
-  ]
+  ],
+  "pre-commit": {
+    "managerFilePatterns": ["/^precommit/shared\\.yaml$/"]
+  }
 }

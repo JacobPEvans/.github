@@ -29,13 +29,11 @@
 # that fails, or has no TYPESAFE_API_KEY plumbed through this file's own
 # caller yet, defers ENTIRELY to the pre-existing filter - "the classifier
 # is unreachable" behaves exactly like "this feature doesn't exist yet",
-# never like "skip everything". `dependency-review`, `zizmor`, `osv-scan`,
-# `agent-patch-guard`,
+# never like "skip everything". `dependency-review`, `shared-checks`,
+# `osv-scan`, `agent-patch-guard`,
 # and `renovate-annotations` are deliberately NOT gated on `scope` - each
 # has its own documented reason a supply-chain/workflow-security scan must
 # never be skippable by ANY signal, deterministic or classified.
-# `markdown-lint` and `file-size` depend only on their path filters, never on
-# `scope`: the classifier may narrow optional jobs, not these two.
 # A pull request labeled `fast-path` skips only `nix-build` and Molecule when
 # its current GitHub API diff is under 15 added-plus-deleted lines and under
 # 5 changed files; the label never overrides either size limit.
@@ -69,8 +67,7 @@
 # adds `agent-packages`, which gates the job of that name, for every caller):
 #
 #   nix            -> gates `nix_validate` (profile nix enables it); `nix_build` is opt-in
-#   markdown       -> gates `markdown_lint`, `file_size`, and `token_limits`
-#                     (`file_size` also fires on `nix` and `terraform`)
+#   markdown       -> an output for the caller; `shared-checks` runs on every event
 #   python         -> gates `python_security`
 #   ansible        -> gates `ansible_ci`
 #   terraform      -> gates `tofu_ci`; the opt-in extras `tofu_engines`,
@@ -90,9 +87,9 @@
 # `pull_request` and `merge_group` event when enabled, regardless of changed paths (a
 # supply-chain scan must not be skippable by touching only "safe" paths).
 #
-# `zizmor` (workflow-security scan) is likewise NOT filter-gated — it runs on
-# every `pull_request` and `merge_group` event when enabled, regardless of changed paths,
-# since a security scan must not be evadable by touching only untracked paths.
+# `shared-checks` runs precommit/shared.yaml, the file the Git hooks run too, on
+# every event and is NOT filter-gated: a security scan must not be evadable by
+# touching only untracked paths. An input per check turns that check off.
 #
 # `agent_patch_guard` (default true) runs `Agent Patch Guard` on every
 # `pull_request` and `merge_group`, also NOT filter-gated — its child resolves
@@ -261,20 +258,20 @@ on:
         required: false
         default: 0
       markdown_lint:
-        description: Enable `Markdown Lint` (gated on `markdown` filter)
+        description: Run markdownlint in `Shared Checks` (on a pull request, over the changed files)
         type: boolean
         default: true
       file_size:
-        description: Enable `File Size` (gated on `nix`, `markdown`, or `terraform` filter — the org byte limits scan .md, .nix and .tf)
+        description: Run the file-size check in `Shared Checks` (the org byte limits scan .md, .nix and .tf)
         type: boolean
         default: true
       token_limits:
         description: >-
-          Enable `Token Limits` (gated on `markdown` filter). Budgets AI-read
-          docs via tiktoken per .token-limits.yaml; pairs with `file_size`,
-          which skips token-gated files. No secret required.
+          Run the token budgets in `Shared Checks`: AI-read docs, counted with
+          tiktoken per .token-limits.yaml, and nothing without that file. Pairs
+          with `file_size`, which skips token-gated files.
         type: boolean
-        default: false
+        default: true
       python_security:
         description: Enable `Python Security` (gated on `python` filter)
         type: boolean
@@ -388,10 +385,8 @@ on:
 
       zizmor:
         description: >-
-          Enable `Workflow Security (zizmor)`. Runs on every `pull_request`
-          and `merge_group` event, unconditionally — NOT gated on any `filters` output, since a
-          security scan must not be skippable by touching only untracked
-          paths.
+          Run zizmor, the workflow-security scan, in `Shared Checks`. It judges
+          every workflow on every event.
         type: boolean
         default: true
 
@@ -413,7 +408,7 @@ on:
         description: >-
           GitHub Actions runner label for the check jobs in this workflow.
           Also passed through to every child reusable workflow this gate calls
-          (`Nix Validate`, `Markdown Lint`, `File Size`, `Python Security`),
+          (`Nix Validate`, `Shared Checks`, `Python Security`),
           so a single input migrates the whole gate. The orchestration jobs
           (`Detect Changes`, `Merge Gate`) use
           `orchestration_runner` instead.
@@ -447,9 +442,8 @@ on:
 
       light_runner_label:
         description: >-
-          Runner label for the light checks only: `Markdown Lint`, `File Size`,
-          `Token Limits`, `Workflow Security (zizmor)`, `Agent Patch Guard`,
-          `Agent PR Body` and `Renovate Annotations`. They need no private
+          Runner label for the light checks only: `Shared Checks`, `Agent Packages`,
+          `Agent Patch Guard`, `Agent PR Body` and `Renovate Annotations`. They need no private
           network or large machine, so a caller whose `runner_label` is a small
           self-hosted pool can send them elsewhere and keep that pool for the
           heavy checks. Empty (default) means "same as runner_label". Subject
@@ -479,10 +473,10 @@ on:
 
       workflow_lint:
         description: >-
-          Enable `Workflow Lint`: actionlint over the caller's `.github/workflows/`,
-          so a broken reusable-workflow contract (an unknown input, a missing
-          file) fails the gate instead of making the run a missing check. Not
-          filter-gated. Off by default during rollout.
+          Let actionlint in `Shared Checks` judge every workflow of the caller, so
+          a broken reusable-workflow contract (an unknown input, a missing file)
+          fails the gate instead of making the run a missing check. Off, it judges
+          only the workflows a pull request changes.
         type: boolean
         default: false
 
@@ -921,29 +915,18 @@ jobs:
     with:
       build-command: ${{ inputs.nix_build_command }}
 
-  markdown-lint:
-    name: Markdown Lint
-    needs: changes
-    if: ${{ !cancelled() && inputs.markdown_lint && needs.changes.outputs.markdown == 'true' }}
-    uses: ./.github/workflows/_markdown-lint.yml
+  # The checks every repository shares, from the file the Git hooks run too.
+  # NOT filter-gated and not gated on `scope`: pre-commit picks the files per
+  # check, and a security scan must run whatever paths a diff touches.
+  shared-checks:
+    name: Shared Checks
+    uses: ./.github/workflows/_shared-checks.yml
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
-
-  file-size:
-    name: File Size
-    needs: changes
-    if: ${{ !cancelled() && inputs.file_size && (needs.changes.outputs.nix == 'true' || needs.changes.outputs.markdown == 'true' || needs.changes.outputs.terraform == 'true') }}
-    uses: ./.github/workflows/_file-size.yml
-    with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
-
-  token-limits:
-    name: Token Limits
-    needs: [changes, scope]
-    if: ${{ !cancelled() && inputs.token_limits && needs.changes.outputs.markdown == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.test_tier == 'lint-only' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
-    uses: ./.github/workflows/_token-limits.yml
-    with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      skip: >-
+        ${{ !inputs.markdown_lint && 'markdownlint' || '' }},${{ !inputs.file_size && 'file-size' || '' }},${{
+        !inputs.token_limits && 'token-limits' || '' }},${{ !inputs.zizmor && 'zizmor' || '' }}
+      changed_files_only: ${{ !inputs.workflow_lint && 'actionlint,commit-sha-length' || '' }}
 
   # Skills and policies of Agent Package Manager. Read from the diff alone, so
   # a repository without them never starts the job.
@@ -1006,16 +989,6 @@ jobs:
           fail-on-severity: moderate
           base-ref: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           head-ref: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
-
-  # zizmor is intentionally NOT `needs: changes` / filter-gated — a workflow-
-  # security scan must run on every pull_request and merge_group regardless of which paths a
-  # diff touches.
-  zizmor:
-    name: Workflow Security (zizmor)
-    if: ${{ inputs.zizmor && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
-    uses: ./.github/workflows/_zizmor.yml
-    with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
 
   # agent-patch-guard is intentionally NOT `needs: changes` / filter-gated —
   # an agent must not be able to shrink its own audit's blast radius by
@@ -1127,31 +1100,6 @@ jobs:
           TEST_COMMAND: ${{ inputs.test_command }}
         run: bash -c "$TEST_COMMAND"
 
-  # actionlint over the caller's workflows, so a broken reusable-workflow
-  # contract fails here instead of making the run a missing check. Not
-  # filter-gated. The binary is a pinned release, checksum-verified by the script.
-  workflow-lint:
-    name: Workflow Lint
-    if: ${{ inputs.workflow_lint }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Sparse-checkout the actionlint runner from this repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: JacobPEvans/.github
-          ref: ${{ job.workflow_sha }}
-          path: .gh-shared
-          sparse-checkout: |
-            .github/actionlint.yaml
-            scripts/ci-gate-workflow-lint.sh
-          sparse-checkout-cone-mode: false
-      - name: Lint caller workflows with the pinned actionlint
-        run: bash .gh-shared/scripts/ci-gate-workflow-lint.sh
-
   # Release Settle: holds a release-please pull request's Merge Gate until the
   # PR has gone five minutes without an update, so a burst of merges into the
   # base branch ships as one release. release-please rebuilds its PR on every
@@ -1183,7 +1131,7 @@ jobs:
   gate:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
-    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, markdown-lint, file-size, token-limits, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard, repo-tests, workflow-lint, release-settle]
+    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, shared-checks, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, agent-patch-guard, repo-tests, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
@@ -1219,10 +1167,9 @@ jobs:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
             flake-lock-fresh,
-            nix-validate, nix-build, markdown-lint, file-size, token-limits,
-            agent-packages, python-security, python-ci, ansible-ci, renovate-annotations,
-            tofu-ci, osv-scan, dependency-review, zizmor, agent-patch-guard,
-            repo-tests, workflow-lint, release-settle
+            nix-validate, nix-build, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations,
+            tofu-ci, osv-scan, dependency-review, agent-patch-guard,
+            repo-tests, release-settle
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       - name: Aggregate caller results

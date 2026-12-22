@@ -13,8 +13,7 @@
 #                   molecule/<name>/ directory holding a molecule.yml),
 #                   narrowed on a pull request by `molecule_scenario_filters`,
 #                   optional Doppler secrets via dopplerhq/secrets-fetch-action
-#   token-limits -> _token-limits.yml, so a repo's .token-limits.yaml is
-#                   enforced; a no-op where that file is absent
+#   shared-checks -> _shared-checks.yml, the checks every repository shares
 #   gate         -> aggregates child results; uses the required "Merge Gate"
 #                   name only when emit_gate is true
 #
@@ -55,7 +54,7 @@ on:
         type: string
         default: ""
       lint:
-        description: Run Ansible lint, Molecule, token-limit, and Renovate validation jobs.
+        description: Run Ansible lint, Molecule, the shared checks and the Renovate validation jobs.
         type: boolean
         default: true
       molecule:
@@ -425,26 +424,22 @@ jobs:
           MOLECULE_SCENARIO: ${{ matrix.scenario }}
         run: molecule test -s "$MOLECULE_SCENARIO"
 
-  # Token budgets reach the Ansible fleet only from here. _token-limits.yml is
-  # otherwise only wired through _ci-gate.yml, and no Ansible repo calls that —
-  # every one of them wires THIS workflow directly, so the budget was
-  # unreachable for the whole fleet. It is a no-op in a repo with no
-  # .token-limits.yaml, so adding it changes nothing until a repo opts in by
-  # committing one.
-  token-limits:
-    name: Token Limits
-    needs: changes
-    if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
+  # The checks every repository shares, for a repository that calls this
+  # workflow without _ci-gate.yml. Not filter-gated: pre-commit picks the files.
+  shared-checks:
+    name: Shared Checks
+    if: ${{ inputs.lint }}
     permissions:
       contents: read
-    uses: ./.github/workflows/_token-limits.yml
+    uses: ./.github/workflows/_shared-checks.yml
     with:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      changed_files_only: file-size,actionlint,commit-sha-length,zizmor
 
   # Reachability: every Ansible repo in the org calls THIS workflow directly,
   # not `_ci-gate.yml` — so `_renovate-annotations.yml` is otherwise
-  # unreachable for the whole fleet, the same gap token-limits had above.
-  # Opt-in (unlike token-limits, this is NOT a no-op-by-absence check, so it
+  # unreachable for the whole fleet.
+  # Opt-in (unlike the token budgets, this is NOT a no-op-by-absence check, so it
   # stays behind its own toggle rather than running unconditionally).
   renovate-annotations:
     name: Renovate Annotations
@@ -468,7 +463,7 @@ jobs:
   gate:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ !inputs.emit_gate && 'Result Validation' || github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
-    needs: [changes, ansible-lint, molecule, token-limits, renovate-annotations, renovate_config]
+    needs: [changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config]
     if: ${{ always() && !cancelled() }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
@@ -487,5 +482,5 @@ jobs:
       - name: Aggregate results
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
-          CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, token-limits, renovate-annotations, renovate_config
+          CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
