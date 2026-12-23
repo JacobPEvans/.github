@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.104.0](https://github.com/JacobPEvans/.github/compare/v1.103.0...v1.104.0) (2026-12-23)
+
+
+### Features
+
+* **precommit:** run the tests of a module when its .tf files change ([#490](https://github.com/JacobPEvans/.github/issues/490)) ([bfb101d](https://github.com/JacobPEvans/.github/commit/bfb101dec8b9a1a83f9bc19cc4076a0780af187f))
+
 ## [1.103.0](https://github.com/JacobPEvans/.github/compare/v1.102.0...v1.103.0) (2026-12-23)
 
 
