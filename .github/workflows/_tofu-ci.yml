@@ -119,6 +119,8 @@ jobs:
           # taking `tofu fmt`/`init`/`validate` down with it even though
           # the real binary works fine. Skip the shim; it isn't consumed.
           tofu_wrapper: false
+          # The version that the hook takes on a developer's machine; the newest one when the repository names none.
+          tofu_version_file: ${{ hashFiles('.opentofu-version') && '.opentofu-version' || '' }}
 
       - name: OpenTofu Format
         run: tofu fmt -check -recursive
@@ -210,6 +212,8 @@ jobs:
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
         with:
           tofu_wrapper: false
+          # The version that the hook takes on a developer's machine; the newest one when the repository names none.
+          tofu_version_file: ${{ hashFiles('.opentofu-version') && '.opentofu-version' || '' }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
