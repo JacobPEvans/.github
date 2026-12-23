@@ -123,15 +123,12 @@ earlier run for the same PR. `merge_group` and `push` runs are never cancelled b
 Gate also runs on `closed`, so closing a PR cancels its review work.
 
 Merge-group change detection compares `merge_group.base_sha` with `merge_group.head_sha`. Required checks run
-for the queued commit. `Agent Patch Guard` runs on `pull_request` and `merge_group`; for merge groups, it
-resolves the PR number from the queue `head_ref` before reading the original PR's commit list and labels.
+for the queued commit. `Agent Patch Guard` runs on `pull_request` and `merge_group`.
 
-`Agent Patch Guard` keeps agent-authored PRs from making CI green by deleting tests, adding
+`Agent Patch Guard` points the review at a PR that deletes tests, drops assertions, or adds
 suppression directives, skip markers, Terraform `data "external"` blocks, or new scripts under
-`scripts/`/`bin/`. It enforces only when a commit is authored or committed by a login in the org
-variable `AGENT_PATCH_GUARD_LOGINS` (comma list; unset defaults to logins ending in `[bot]`); other
-PRs get warning annotations. A human with triage access can add the `agent-patch-guard:approved`
-label to approve a reviewed exception, such as a genuinely obsolete test.
+`scripts/`/`bin/`. Every finding is a warning annotation and the job passes; the AI Merge Gate's
+security review decides whether a check was weakened.
 
 ## Molecule reusable workflow
 
