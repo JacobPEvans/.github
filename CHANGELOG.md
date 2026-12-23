@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.99.0](https://github.com/JacobPEvans/.github/compare/v1.98.0...v1.99.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** opencode-local run j-b65cd8cd8c063bc9 ([44b0b39](https://github.com/JacobPEvans/.github/commit/44b0b3961cde777ebe1f43cb702d342642a6342e))
+* **agent:** qwen-code-local run j-dbe05706ea777cbc ([774b7f7](https://github.com/JacobPEvans/.github/commit/774b7f7928754b3fd97decc4dd73ea573f8e0d78))
+
+
+### Bug Fixes
+
+* **scripts:** scan non-ascii filenames in the disclosure denylist scan ([#475](https://github.com/JacobPEvans/.github/issues/475)) ([774b7f7](https://github.com/JacobPEvans/.github/commit/774b7f7928754b3fd97decc4dd73ea573f8e0d78))
+
 ## [1.98.0](https://github.com/JacobPEvans/.github/compare/v1.97.1...v1.98.0) (2026-12-23)
 
 
