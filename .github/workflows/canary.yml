@@ -133,6 +133,7 @@ jobs:
           - '**'
       tofu_ci: true
       tofu_working_directories: '["tests/canary/tofu"]'
+      tofu_test: true
       dependency_review: false
       zizmor: false
 

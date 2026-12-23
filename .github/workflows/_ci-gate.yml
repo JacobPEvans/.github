@@ -332,7 +332,7 @@ on:
         type: string
         default: '["tofu"]'
       tofu_test:
-        description: Run engine tests (`tofu test` / `terraform test`) per directory after validate
+        description: Run every *.tftest.hcl file in parallel parts, and fail when there is none (Terraform tests run per directory)
         type: boolean
         default: false
       tofu_security_scan:
