@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.103.0](https://github.com/JacobPEvans/.github/compare/v1.102.0...v1.103.0) (2026-12-23)
+
+
+### Features
+
+* **tofu-ci:** run every test file in parallel parts, with the hook a push runs ([#488](https://github.com/JacobPEvans/.github/issues/488)) ([e787046](https://github.com/JacobPEvans/.github/commit/e787046b47479827ac4c40481031968563746083))
+
 ## [1.102.0](https://github.com/JacobPEvans/.github/compare/v1.101.0...v1.102.0) (2026-12-23)
 
 
