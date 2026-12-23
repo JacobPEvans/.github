@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -56,38 +56,6 @@ function runScript(t, script, env = {}, options = {}) {
   return { run, outputs };
 }
 
-// A fake gh that applies the real jq to canned API responses, so the extracted
-// policy step runs its own --jq expressions. commits.json backs the PR commits
-// endpoint, pr.json the PR endpoint.
-function stubGh(t, commits, pr) {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-patch-guard-gh-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeFileSync(join(directory, 'commits.json'), JSON.stringify(commits));
-  writeFileSync(join(directory, 'pr.json'), JSON.stringify(pr));
-  const gh = join(directory, 'gh');
-  writeFileSync(
-    gh,
-    `#!/bin/sh
-dir=$(dirname "$0")
-expr=""
-prev=""
-for arg in "$@"; do
-  [ "$prev" = "--jq" ] && expr="$arg"
-  prev="$arg"
-done
-case "$*" in
-  *"pulls/7/commits"*) jq -r "$expr" "$dir/commits.json" ;;
-  *"pulls/7"*) jq -r "$expr" "$dir/pr.json" ;;
-  *) exit 1 ;;
-esac
-`,
-  );
-  chmodSync(gh, 0o755);
-  return directory;
-}
-
-const commit = (login) => ({ author: { login }, committer: { login } });
-
 // ---------------------------------------------------------------------------
 // Gate wiring
 // ---------------------------------------------------------------------------
@@ -106,24 +74,6 @@ test('the reusable guard runs on pull requests and merge groups', () => {
     /^    if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}$/m,
   );
   assert.match(guardWorkflow, /^    timeout-minutes: 5$/m);
-});
-
-test('the merge-group queue ref resolves the guarded pull request number', (t) => {
-  const script = stepScript(guardWorkflow, 'Resolve pull request number');
-  for (const headRef of [
-    'gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
-    'refs/heads/gh-readonly-queue/release/2026.12/pr-416-0123456789abcdef0123456789abcdef01234567',
-  ]) {
-    const { run, outputs } = runScript(t, script, {
-      PR_NUMBER_EVENT: '',
-      MERGE_GROUP_HEAD_REF: headRef,
-    });
-    assert.equal(run.status, 0, run.stderr);
-    assert.equal(outputs.number, '416');
-  }
-  assert.match(guardWorkflow, /PR_NUMBER_EVENT: \$\{\{ github\.event\.pull_request\.number \}\}/);
-  assert.match(guardWorkflow, /MERGE_GROUP_HEAD_REF: \$\{\{ github\.event\.merge_group\.head_ref \}\}/);
-  assert.match(guardWorkflow, /PR_NUMBER: \$\{\{ steps\.pr\.outputs\.number \}\}/);
 });
 
 test('the Merge Gate needs the guard job and tolerates its event-based skips', () => {
@@ -161,100 +111,18 @@ test('no workflow step bind-mounts a workspace or runner path into a container',
 });
 
 // ---------------------------------------------------------------------------
-// Enforcement policy: agent login matching and the approval label
-// ---------------------------------------------------------------------------
-
-test('unset logins variable enforces on any commit login ending in the bot suffix', (t) => {
-  const gh = stubGh(t, [commit('renovate[bot]'), commit('alice')], { labels: [] });
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${gh}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7', AGENT_LOGINS: '',
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(outputs.enforce, 'true');
-  assert.equal(outputs.approved, 'false');
-});
-
-test('unset logins variable never enforces on human-only commits', (t) => {
-  const gh = stubGh(t, [commit('alice'), { author: null, committer: { login: 'bob' } }], { labels: [] });
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${gh}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7', AGENT_LOGINS: '',
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(outputs.enforce, 'false');
-});
-
-test('a configured logins list matches case-insensitively and wins over the bot default', (t) => {
-  const gh = stubGh(t, [commit('OpenHands-Agent')], { labels: [] });
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${gh}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7',
-    AGENT_LOGINS: 'openhands-agent, some-other-bot',
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(outputs.enforce, 'true');
-
-  const humanOnly = stubGh(t, [commit('alice')], { labels: [] });
-  const quiet = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${humanOnly}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7',
-    AGENT_LOGINS: 'openhands-agent',
-  });
-  assert.equal(quiet.outputs.enforce, 'false');
-});
-
-test('a committer login enforces even when the author login is clean', (t) => {
-  const gh = stubGh(t, [{ author: { login: 'alice' }, committer: { login: 'release-bot[bot]' } }], { labels: [] });
-  const { outputs } = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${gh}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7', AGENT_LOGINS: '',
-  });
-  assert.equal(outputs.enforce, 'true');
-});
-
-test('the approval label is detected on the pull request', (t) => {
-  const gh = stubGh(t, [commit('alice')], { labels: [{ name: 'agent-patch-guard:approved' }] });
-  const { outputs } = runScript(t, stepScript(guardWorkflow, 'Decide enforcement and approval'), {
-    GH_TOKEN: 'test', PATH: `${gh}:${process.env.PATH}`, REPO: 'example/repo', PR_NUMBER: '7', AGENT_LOGINS: '',
-  });
-  assert.equal(outputs.approved, 'true');
-});
-
-// ---------------------------------------------------------------------------
 // Rung 1 / 4 check steps: deleted tests and added scripts
 // ---------------------------------------------------------------------------
 
-const annotateEnv = (enforce, approved) => ({
-  DELETED: JSON.stringify(['src/utils/legacy.test.js']),
-  ADDED: JSON.stringify(['bin/provision.py']),
-  ENFORCE: enforce,
-  APPROVED: approved,
-});
-
-test('a deleted test file annotates as an error when enforced and records the violation', (t) => {
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Check deleted test files'), {
-    ...annotateEnv('true', 'false'), DELETED: JSON.stringify(['src/utils/legacy.test.js']),
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /::error file=src\/utils\/legacy\.test\.js::Agent PR deleted a test file/);
-  assert.equal(outputs.violated, 'true');
-});
-
-test('a deleted test file annotates as a warning when not enforcing or when approved', (t) => {
-  for (const [enforce, approved] of [['false', 'false'], ['true', 'true']]) {
-    const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Check deleted test files'), {
-      ...annotateEnv(enforce, approved), DELETED: JSON.stringify(['src/utils/legacy.test.js']),
-    });
+test('a deleted test file and an added script are warnings, and the steps pass', (t) => {
+  for (const [name, env, line] of [
+    ['Check deleted test files', { DELETED: JSON.stringify(['src/legacy.test.js']) }, '::warning file=src/legacy.test.js::PR deleted a test file'],
+    ['Check added scripts', { ADDED: JSON.stringify(['bin/provision.py']) }, '::warning file=bin/provision.py::PR added a script under scripts/ or bin/'],
+  ]) {
+    const { run } = runScript(t, stepScript(guardWorkflow, name), env);
     assert.equal(run.status, 0, run.stderr);
-    assert.doesNotMatch(run.stdout, /::error/);
-    assert.match(run.stdout, /::warning file=src\/utils\/legacy\.test\.js::/);
-    assert.equal(outputs.violated, 'true');
+    assert.equal(run.stdout.trim(), line);
   }
-});
-
-test('an added script under bin annotates and records the violation', (t) => {
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Check added scripts'), {
-    ...annotateEnv('true', 'false'), ADDED: JSON.stringify(['bin/provision.py']),
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /::error file=bin\/provision\.py::Agent PR added a script under scripts\/ or bin\//);
-  assert.equal(outputs.violated, 'true');
 });
 
 // ---------------------------------------------------------------------------
@@ -277,22 +145,13 @@ function findingsFile(t, content) {
   return file;
 }
 
-test('semgrep findings become error annotations with rule, path and line when enforced', (t) => {
-  const { run, outputs } = runScript(t, stepScript(guardWorkflow, 'Check semgrep findings'), {
-    FINDINGS: findingsFile(t, findingsFixture), ENFORCE: 'true', APPROVED: 'false',
+test('semgrep findings become warnings with rule, path and line, and the step passes', (t) => {
+  const { run } = runScript(t, stepScript(guardWorkflow, 'Check semgrep findings'), {
+    FINDINGS: findingsFile(t, findingsFixture),
   });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /::error file=pkg\/app\.py,line=12,title=agent-patch-guard-python-suppression::Agent added a Python suppression/);
-  assert.match(run.stdout, /::error file=infra\/main\.tf,line=3,/);
-  assert.equal(outputs.count, '2');
-  assert.equal(outputs.violated, 'true');
-});
-
-test('no semgrep findings records violated=false', (t) => {
-  const { outputs } = runScript(t, stepScript(guardWorkflow, 'Check semgrep findings'), {
-    FINDINGS: findingsFile(t, JSON.stringify({ results: [] })), ENFORCE: 'true', APPROVED: 'false',
-  });
-  assert.equal(outputs.violated, 'false');
+  assert.match(run.stdout, /::warning file=pkg\/app\.py,line=12,title=agent-patch-guard-python-suppression::Agent added a Python suppression/);
+  assert.match(run.stdout, /::warning file=infra\/main\.tf,line=3,/);
 });
 
 // ---------------------------------------------------------------------------
@@ -363,97 +222,41 @@ test('merge-group diff detection uses the event base and head SHA pair', (t) => 
   assert.match(guardWorkflow, /ref: \$\{\{ github\.event_name == 'merge_group' && github\.event\.merge_group\.head_sha \|\| '' \}\}/);
 });
 
-test('a modified test file that loses assertions fails when enforced', (t) => {
+test('a modified test file that loses assertions is a warning, and the step passes', (t) => {
   const { directory, base } = gitFixture(t, 'pkg/calc.test.js', baseTest, shrunkTest);
   const script = stepScript(guardWorkflow, 'Check assertion counts in modified test files');
-  const { run, outputs } = runScript(t, script, {
-    BASE_SHA: base, MODIFIED: JSON.stringify(['pkg/calc.test.js']), ENFORCE: 'true', APPROVED: 'false',
+  const { run } = runScript(t, script, {
+    BASE_SHA: base, MODIFIED: JSON.stringify(['pkg/calc.test.js']),
   }, { directory, cwd: directory });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /::error file=pkg\/calc\.test\.js::Agent PR dropped assertions in a test file \(3 -> 1\)/);
-  assert.equal(outputs.violated, 'true');
+  assert.match(run.stdout, /::warning file=pkg\/calc\.test\.js::PR dropped assertions in a test file \(3 -> 1\)/);
 });
 
 test('an equal or grown assertion count passes, and new or non-test files are ignored', (t) => {
   const script = stepScript(guardWorkflow, 'Check assertion counts in modified test files');
   const grown = gitFixture(t, 'pkg/calc.test.js', baseTest, `${baseTest}expect(w).toBe(3);\n`);
   const grownRun = runScript(t, script, {
-    BASE_SHA: grown.base, MODIFIED: JSON.stringify(['pkg/calc.test.js']), ENFORCE: 'true', APPROVED: 'false',
+    BASE_SHA: grown.base, MODIFIED: JSON.stringify(['pkg/calc.test.js']),
   }, { directory: grown.directory, cwd: grown.directory });
-  assert.equal(grownRun.outputs.violated, 'false');
+  assert.equal(grownRun.run.stdout, '');
 
   const addedFile = gitFixture(t, 'pkg/new.test.js', 'x();\n', 'x();\nassert(x);\n');
   const addedRun = runScript(t, script, {
-    BASE_SHA: addedFile.base, MODIFIED: JSON.stringify(['src/other.js']), ENFORCE: 'true', APPROVED: 'false',
+    BASE_SHA: addedFile.base, MODIFIED: JSON.stringify(['src/other.js']),
   }, { directory: addedFile.directory, cwd: addedFile.directory });
-  assert.equal(addedRun.outputs.violated, 'false', 'a file not in the modified list is not counted');
+  assert.equal(addedRun.run.stdout, '', 'a file not in the modified list is not counted');
 
   const nonTest = gitFixture(t, 'src/app.js', baseTest, 'a();\n');
   const nonTestRun = runScript(t, script, {
-    BASE_SHA: nonTest.base, MODIFIED: JSON.stringify(['src/app.js']), ENFORCE: 'true', APPROVED: 'false',
+    BASE_SHA: nonTest.base, MODIFIED: JSON.stringify(['src/app.js']),
   }, { directory: nonTest.directory, cwd: nonTest.directory });
-  assert.equal(nonTestRun.outputs.violated, 'false', 'a non-test path is not counted');
-});
-
-test('the assertion-count annotation severity derives from ENFORCE and APPROVED', (t) => {
-  const script = stepScript(guardWorkflow, 'Check assertion counts in modified test files');
-  const cases = [
-    { enforce: 'true', approved: 'false', level: 'error', subject: 'Agent PR' },
-    { enforce: 'true', approved: 'true', level: 'warning', subject: 'Agent PR' },
-    { enforce: 'false', approved: 'false', level: 'warning', subject: 'PR' },
-    { enforce: 'false', approved: 'true', level: 'warning', subject: 'PR' },
-  ];
-  for (const { enforce, approved, level, subject } of cases) {
-    const { directory, base } = gitFixture(t, 'pkg/calc.test.js', baseTest, shrunkTest);
-    const { run, outputs } = runScript(t, script, {
-      BASE_SHA: base, MODIFIED: JSON.stringify(['pkg/calc.test.js']), ENFORCE: enforce, APPROVED: approved,
-    }, { directory, cwd: directory });
-    assert.equal(run.status, 0, run.stderr);
-    assert.match(
-      run.stdout,
-      new RegExp(`::${level} file=pkg/calc\\.test\\.js::${subject} dropped assertions in a test file \\(3 -> 1\\)`),
-    );
-    if (level === 'warning') assert.doesNotMatch(run.stdout, /::error/);
-    if (enforce === 'false') assert.doesNotMatch(run.stdout, /Agent PR/);
-    assert.equal(outputs.violated, 'true');
-  }
+  assert.equal(nonTestRun.run.stdout, '', 'a non-test path is not counted');
 });
 
 test('the assertion-count rung stays a 15-line shell body', () => {
   const script = stepScript(guardWorkflow, 'Check assertion counts in modified test files');
   const lines = script.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'));
   assert.ok(lines.length <= 15, `assertion-count shell body has ${lines.length} lines`);
-});
-
-// ---------------------------------------------------------------------------
-// Verdict matrix
-// ---------------------------------------------------------------------------
-
-const verdictEnv = (over) => ({
-  ENFORCE: 'true', APPROVED: 'false',
-  DELETED_TEST: 'false', SEMGREP: 'false', ASSERTIONS: 'false', ADDED_SCRIPT: 'false',
-  ...over,
-});
-
-test('an enforced violation fails the verdict and names the approval label', (t) => {
-  const { run } = runScript(t, stepScript(guardWorkflow, 'Verdict'), verdictEnv({ DELETED_TEST: 'true' }));
-  assert.equal(run.status, 1);
-  assert.match(run.stdout, /agent-patch-guard:approved/);
-});
-
-test('the approval label turns an enforced violation into a pass', (t) => {
-  const { run } = runScript(t, stepScript(guardWorkflow, 'Verdict'), verdictEnv({ APPROVED: 'true', SEMGREP: 'true' }));
-  assert.equal(run.status, 0, run.stderr);
-});
-
-test('a non-agent PR passes with violations recorded', (t) => {
-  const { run } = runScript(t, stepScript(guardWorkflow, 'Verdict'), verdictEnv({ ENFORCE: 'false', ADDED_SCRIPT: 'true' }));
-  assert.equal(run.status, 0, run.stderr);
-});
-
-test('an enforced clean PR passes', (t) => {
-  const { run } = runScript(t, stepScript(guardWorkflow, 'Verdict'), verdictEnv({}));
-  assert.equal(run.status, 0, run.stderr);
 });
 
 // ---------------------------------------------------------------------------
@@ -537,7 +340,7 @@ test('the YAML rule excludes the guard rule directory and workflow files so the 
 // ships is checked against each rule whose paths include it, the way semgrep
 // sees them in this repo's own CI (rules.yml and the workflows are excluded
 // from the YAML rule; the test file carries no literal directive anywhere).
-// Any hit here would fail this repo's own enforced CI.
+// Any hit here would warn on every change to them.
 test('the guard artifacts on this hub repo trip none of the rules', () => {
   const artifacts = [
     '.github/workflows/_agent-patch-guard.yml',

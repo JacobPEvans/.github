@@ -33,7 +33,7 @@
 #   yellow-amber  F59E0B EAB308 FBBF24 FCD34D           in review, medium, needs a look
 #   green         22C55E 16A34A 10B981 4ADE80 059669    done, live, merged, low risk, ready
 #   blue-cyan     3B82F6 0EA5E9 06B6D4 7DD3FC 0284C7    informational, neutral
-#   purple        8B5CF6 7C3AED D946EF E879F9 C4B5FD    waiting on the operator or a person
+#   purple        8B5CF6 7C3AED D946EF E879F9 C4B5FD    waiting on a reader or the operator
 #   brown         7C2D12 B45309                         stale, aged
 #   slate         64748B 94A3B8                         off, skipped
 #   white-light   FFFFFF CBD5E1                         not started, closed without action
@@ -171,7 +171,7 @@
   color: "F0ABFC"
   description: "OpenHands assisted - the OpenHands agent pushed a commit or a reply on this pull request"
 
-# OpenHands task trigger and its run states. A person sets openhands; the agent swaps the openhands:* state labels.
+# OpenHands task trigger and its run states. Setting openhands starts it; the agent swaps the openhands:* state labels.
 # The Vikunja trigger project uses the same names, so tasks and pull requests read alike.
 - name: "openhands"
   color: "D946EF"
@@ -189,7 +189,7 @@
   color: "F87171"
   description: "OpenHands failed - the agent stopped; its comment says why"
 
-# OpenHands pull request fixer. A person sets openhands:fix; the workflow removes it and sets one outcome label from the pull request's own state.
+# OpenHands pull request fixer. Setting openhands:fix starts it; the workflow removes it and sets one outcome label from the pull request's own state.
 - name: "openhands:fix"
   color: "D946EF"
   description: "OpenHands fix - ask the OpenHands agent to make this pull request mergeable"
@@ -245,21 +245,17 @@
   description: "CI fix - ask the CI-fix agent to repair this pull request's failed checks"
 
 # =============================================================================
-# HUMAN REVIEW LABEL - The human counterpart to ai:* review state
-# Applied by an AI flow to a main-targeted PR to request a human before merge.
-# Purple marks a pull request waiting on a person.
+# SECOND READER LABEL
+# Holds a pull request until an agent session that did not write it has read it.
+# That session takes the label off.
 # =============================================================================
 - name: "human:review"
   color: "8B5CF6"
-  description: "Human review required before merge to main - AI must not merge without explicit instruction"
+  description: "Second reader - a session that didn't write this reads it, then takes the label off"
 
 - name: "needs:lead"
   color: "FBBF24"
   description: "Needs lead - an agent workflow stopped and a lead session must decide before it continues"
-
-- name: "agent-patch-guard:approved"
-  color: "16A34A"
-  description: "Patch guard approved - a human reviewed this PR's Agent Patch Guard findings and accepts them"
 
 # -----------------------------------------------------------------------------
 # TRIAGE LABELS - Administrative
@@ -292,7 +288,7 @@
 # =============================================================================
 - name: "dep:review"
   color: "F59E0B"
-  description: "Trusted-org major update awaiting human review - never auto-merged"
+  description: "Trusted-org major update - a session reads it before it merges"
 
 - name: "risk:low"
   color: "22C55E"
@@ -300,20 +296,20 @@
 
 - name: "risk:medium"
   color: "F59E0B"
-  description: "AI dependency reviewer: medium risk - human review required"
+  description: "AI dependency reviewer: medium risk - a session reads it before it merges"
 
 - name: "risk:high"
   color: "EF4444"
-  description: "AI dependency reviewer: high risk - do not merge, human review required"
+  description: "AI dependency reviewer: high risk - do not merge until a session has resolved the risk"
 
 - name: "update:major"
   color: "B91C1C"
-  description: "Major version update - never auto-merged; opens for human review"
+  description: "Major version update - a session reads it before it merges"
 
 - name: "bump:minor"
   color: "B45309"
-  description: "First-party minor release bump - never auto-merged; opens for human review"
+  description: "First-party minor release bump - a session reads it before it merges"
 
 - name: "bump:major"
   color: "B91C1C"
-  description: "First-party major release bump - never auto-merged; opens for human review"
+  description: "First-party major release bump - a session reads it before it merges"

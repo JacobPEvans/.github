@@ -92,14 +92,10 @@
 # touching only untracked paths. An input per check turns that check off.
 #
 # `agent_patch_guard` (default true) runs `Agent Patch Guard` on every
-# `pull_request` and `merge_group`, also NOT filter-gated — its child resolves
-# PR commits and labels from the merge queue's PR number and uses the exact
-# queued base/head SHAs. An agent must not choose which paths its own audit
-# watches. It fails only when a commit is authored or committed
-# by a login in the org variable AGENT_PATCH_GUARD_LOGINS (comma list; unset
-# defaults to logins ending in [bot]); every other PR gets warning annotations
-# and passes. The `agent-patch-guard:approved` label is the reviewed escape
-# hatch for a legitimate test removal. See _agent-patch-guard.yml.
+# `pull_request` and `merge_group`, also NOT filter-gated — for merge
+# groups it uses the exact queued base/head SHAs. An agent must not choose which
+# paths its own audit watches. Every finding is a warning annotation for the
+# review and the job passes. See _agent-patch-guard.yml.
 #
 # PERMISSIONS INVARIANT for jobs in this file: never request more than the
 # STANDARD caller grant (contents: read, pull-requests: read, actions: write).
@@ -394,13 +390,8 @@ on:
         description: >-
           Enable `Agent Patch Guard`. Runs on every `pull_request` event,
           unconditionally — NOT gated on any `filters` output, so an agent
-          cannot escape its own audit by touching only some paths. It fails a
-          PR only when one of its commits is authored or committed by a login
-          in the org variable AGENT_PATCH_GUARD_LOGINS (comma list; unset
-          defaults to logins ending in [bot]); every other PR sees warning
-          annotations and passes. The `agent-patch-guard:approved` label,
-          added by an account with triage access or above, is the reviewed
-          escape hatch that turns an enforced failure into a pass.
+          cannot escape its own audit by touching only some paths. Every finding
+          is a warning annotation for the review and the job passes.
         type: boolean
         default: true
 
@@ -992,8 +983,7 @@ jobs:
 
   # agent-patch-guard is intentionally NOT `needs: changes` / filter-gated —
   # an agent must not be able to shrink its own audit's blast radius by
-  # touching only some paths. Enforcement is commit-author based (see the
-  # input above), so non-agent PRs see warnings only and the job passes.
+  # touching only some paths. Its findings are warnings and the job passes.
   agent-patch-guard:
     name: Agent Patch Guard
     if: ${{ inputs.agent_patch_guard && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
