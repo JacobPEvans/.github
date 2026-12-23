@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.98.0](https://github.com/JacobPEvans/.github/compare/v1.97.1...v1.98.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-3d84086c00e85bf6 ([54ca3dd](https://github.com/JacobPEvans/.github/commit/54ca3dd14956d12dc2eb0f480188d6689175340a))
+* **renovate:** let callers of the repair workflows follow newer major versions ([#465](https://github.com/JacobPEvans/.github/issues/465)) ([6c8284c](https://github.com/JacobPEvans/.github/commit/6c8284cf302138c4656c5059cd1c6d6ade2b3120))
+* **renovate:** move all shared AI workflow callers to new majors ([#468](https://github.com/JacobPEvans/.github/issues/468)) ([c00ba12](https://github.com/JacobPEvans/.github/commit/c00ba12634e749f44a413fbde9c8057f74b3ef8c))
+
+
+### Bug Fixes
+
+* **ci:** pass the model key to the shared repair workflow ([#471](https://github.com/JacobPEvans/.github/issues/471)) ([3f24a42](https://github.com/JacobPEvans/.github/commit/3f24a42a04e18d4263a2ff537ad20c7053617d61))
+
 ## [1.97.1](https://github.com/JacobPEvans/.github/compare/v1.97.0...v1.97.1) (2026-12-22)
 
 
