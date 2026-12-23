@@ -6,22 +6,35 @@ repos:
     hooks:
       - id: tofu-test
         name: tofu test (one file, in its module - `tofu test -filter=tests/<file>`)
-        # Runs the test files it is given: the changed ones before a push, all of them in CI. `tofu test` does
-        # not enter other modules, so each file runs from its own. All modules share one provider cache. Without
-        # `tofu` on PATH, tenv gets the version that the repository asks for (.opentofu-version). Git sets GIT_DIR
-        # for a hook in a linked worktree, and a module from Git would then load into the wrong place.
+        # Runs the test files it is given, and for a .tf file those of its module, up to the 80 run blocks of one CI
+        # part. `tofu test` does not enter other modules, so each file runs from its own. All modules share one
+        # provider cache. Without `tofu` on PATH, tenv gets the version that the repository asks for
+        # (.opentofu-version). `init` may add hashes to a lock file, so the file is put back at the end. Git sets
+        # GIT_DIR for a hook in a linked worktree, and a module from Git would then load into the wrong place.
         entry: >-
-          bash -c 'set -o pipefail; unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE;
-          command -v tofu >/dev/null || PATH="$(nix build --no-link --print-out-paths nixpkgs#tenv)/bin:$PATH";
-          export TENV_AUTO_INSTALL=true;
+          bash -c 'unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE;
+          command -v tofu >/dev/null || { tenv=$(nix build --no-link --print-out-paths nixpkgs#tenv) && PATH=$tenv/bin:$PATH; }
+          || { echo "Refused: no tofu on PATH, and Nix could not fetch tenv to install it."; exit 1; };
+          export TENV_AUTO_INSTALL=true TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1;
           export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$HOME/.cache/opentofu-providers}";
-          export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1; mkdir -p "$TF_PLUGIN_CACHE_DIR"; rc=0;
-          for file; do test=${file##*/}; dir=${file%"$test"}; dir=${dir%/}; dir=${dir:-.};
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"; rc=0; kept=();
+          put_back() { for lock in "${kept[@]}"; do mv -f "$lock.kept" "$lock"; done; }; trap put_back EXIT;
+          modules=$(printf "%s\n" "$@" | sed -n "s#[^/]*\.tf\$#:#p" | sort -u);
+          for module in $modules; do module=${module%:};
+          paths=(":(glob)${module}*.tftest.hcl" ":(glob)${module}tests/*.tftest.hcl");
+          runs=$(git grep -h "^run " -- "${paths[@]}" | wc -l);
+          if [ "$runs" -le 80 ]; then set -- "$@" $(git ls-files -- "${paths[@]}");
+          else echo "CI runs the tests of ${module:-the root module}: $((runs)) run blocks are too many for a push."; fi; done;
+          for file in $(printf "%s\n" "$@" | grep "\.hcl$" | sort -u); do
+          test=${file##*/}; dir=${file%"$test"}; dir=${dir%/}; dir=${dir:-.};
           case /$dir in */tests) dir=${file%"tests/$test"}; dir=${dir:-.}; test=tests/$test;; esac;
+          lock=$dir/.terraform.lock.hcl;
+          [ "$dir" = "$last" ] || [ ! -e "$lock" ] || { cp -p "$lock" "$lock.kept"; kept+=("$lock"); };
           [ "$dir" = "$last" ] || tofu -chdir="$dir" init -backend=false -input=false -no-color >/dev/null || exit 1;
-          last=$dir; echo "== $file"; tofu -chdir="$dir" test -no-color -filter="$test" | tee /dev/stderr |
-          grep "[1-9][0-9]* passed" >/dev/null || { echo "Refused: $file failed or ran no test"; rc=1; };
+          last=$dir; echo "== $file"; out=$(tofu -chdir="$dir" test -no-color -filter="$test" 2>&1) &&
+          grep "^Success! [1-9]" <<<"$out" || { echo "$out"; echo "Refused: $file failed or ran no test"; rc=1; };
           done; exit $rc' tofu-test
         language: system
-        files: \.tftest\.hcl$
+        files: \.(tf|tftest\.hcl)$
         require_serial: true
+        verbose: true
