@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.104.1](https://github.com/JacobPEvans/.github/compare/v1.104.0...v1.104.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tofu-ci:** install the OpenTofu version that the repository names ([#492](https://github.com/JacobPEvans/.github/issues/492)) ([211921d](https://github.com/JacobPEvans/.github/commit/211921dc0da9db932743285cf4fe97a735ee7e4c))
+
 ## [1.104.0](https://github.com/JacobPEvans/.github/compare/v1.103.0...v1.104.0) (2026-12-23)
 
 
