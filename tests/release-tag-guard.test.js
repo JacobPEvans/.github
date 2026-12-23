@@ -9,9 +9,16 @@ const path = require('node:path');
 
 const script = path.join(__dirname, '..', 'scripts', 'release-tag-guard.sh');
 
+// The stand-in logs every call, then fails the first $FAIL_FIRST calls with
+// $FAIL_MESSAGE on stderr and exit code 1, the way gh reports API errors.
 const FAKE_GH = [
   '#!/bin/sh',
   'printf "%s\\n" "$*" >> "$CALLS"',
+  'attempts=$(wc -l < "$CALLS" | tr -d "[:space:]")',
+  'if [ "$attempts" -le "${FAIL_FIRST:-0}" ]; then',
+  '  printf "%s\\n" "$FAIL_MESSAGE" >&2',
+  '  exit 1',
+  'fi',
   'case "$1 $2" in',
   '  "pr list") cat "$PR_LIST" ;;',
   '  api\\ *)',
@@ -27,7 +34,7 @@ function pullRequest(number, sha) {
   return { number, mergeCommit: { oid: sha } };
 }
 
-function run(prs, statuses = {}) {
+function run(prs, statuses = {}, extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtg-'));
   const listPath = path.join(dir, 'prs.json');
   const statusesPath = path.join(dir, 'statuses.json');
@@ -46,6 +53,9 @@ function run(prs, statuses = {}) {
       PR_LIST: listPath,
       STATUSES: statusesPath,
       CALLS: callsPath,
+      // Zero-second retry pauses so the failure tests do not wait.
+      RELEASE_TAG_GUARD_RETRY_DELAYS: '0 0',
+      ...extraEnv,
     },
   });
   const calls = fs.existsSync(callsPath) ? fs.readFileSync(callsPath, 'utf8').trim().split('\n') : [];
@@ -95,4 +105,38 @@ test('blocks when one of two pending release PR merge commits is not on main', (
       [16, 'a16', 'diverged'],
     ],
   );
+});
+
+const SERVER_ERROR = 'HTTP 502: Bad Gateway (https://api.github.com/graphql)';
+
+test('retries a server error and still reports safe when the call then succeeds', () => {
+  const result = run([pullRequest(17, 'a17')], { a17: 'ahead' }, {
+    FAIL_FIRST: '1',
+    FAIL_MESSAGE: SERVER_ERROR,
+  });
+  assertResult(result, 'true', [[17, 'a17', 'ahead']]);
+  assert.equal(result.calls.length, 3);
+  assert.ok(result.stderr.includes(SERVER_ERROR), result.stderr);
+});
+
+test('ends with an error after three server errors', () => {
+  const result = run([pullRequest(18, 'a18')], { a18: 'ahead' }, {
+    FAIL_FIRST: '3',
+    FAIL_MESSAGE: SERVER_ERROR,
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(result.calls.length, 3);
+  assert.ok(!result.stdout.includes('safe='), result.stdout);
+  assert.equal(result.stderr.split(SERVER_ERROR).length - 1, 3);
+});
+
+test('ends with an error after exactly one call on an HTTP 404', () => {
+  const result = run([pullRequest(19, 'a19')], { a19: 'ahead' }, {
+    FAIL_FIRST: '1',
+    FAIL_MESSAGE: 'gh: Not Found (HTTP 404)',
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(result.calls.length, 1);
+  assert.ok(!result.stdout.includes('safe='), result.stdout);
+  assert.ok(result.stderr.includes('HTTP 404'), result.stderr);
 });
