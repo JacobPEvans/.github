@@ -12,8 +12,11 @@ Every pull request description follows the [pull request template](.github/PULL_
 
 | Workflow | Purpose | Inputs |
 | --- | --- | --- |
+| [`_file-size.yml`](.github/workflows/_file-size.yml) | File-size check with org defaults and per-repo overrides. | `runner_label`. |
 | [`_flake-lock-fresh.yml`](.github/workflows/_flake-lock-fresh.yml) | Owned flake-input pins; optional GitHub input age. | `runner_label`, `max_age_days`. |
+| [`_markdown-lint.yml`](.github/workflows/_markdown-lint.yml) | Markdown lint with the caller's own config, falling back to org defaults. | `runner_label`. |
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
+| [`_osv-scan.yml`](.github/workflows/_osv-scan.yml) | Lockfile vulnerability scanning via Google OSV. | `runner_label`, `scan_args`, `config_file`. |
 | [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | One promotion PR at a time from `promote/<version>`, pinned at a release commit. | None. |
 
 `visibility_scope` accepts `public` or `all`; `output_path` defaults to
