@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.100.0](https://github.com/JacobPEvans/.github/compare/v1.99.0...v1.100.0) (2026-12-23)
+
+
+### Features
+
+* **profile:** link the repository graph ([#479](https://github.com/JacobPEvans/.github/issues/479)) ([eb9a342](https://github.com/JacobPEvans/.github/commit/eb9a342d41d150240041961560f9234ace2a712e))
+
 ## [1.99.0](https://github.com/JacobPEvans/.github/compare/v1.98.0...v1.99.0) (2026-12-23)
 
 
