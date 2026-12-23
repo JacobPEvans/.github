@@ -187,6 +187,7 @@ if [ -n "$base" ] && [ -f "$base" ]; then
     base_revs=$(awk -F'\t' -v r="$repo" '$1 == "base" && $2 == r { print $3 }' <<<"$node_revs" | sort -u)
     [ -n "$base_revs" ] || continue
     while IFS= read -r rev; do
+      [ -n "$rev" ] || continue  # the new lock has no node of this repo
       grep -qxF -- "$rev" <<<"$base_revs" && continue
       ok=0; reported=
       for old in $base_revs; do
@@ -201,7 +202,7 @@ if [ -n "$base" ] && [ -f "$base" ]; then
         if [ "$status" = ahead ]; then ok=1; echo "$repo: $key moves forward"; break; fi
       done
       if [ "$ok" = 0 ] && [ -z "$reported" ]; then
-        echo "::error::$repo moves from $(paste -sd, <<<"$base_revs") to $rev, which does not descend from it ($status)"
+        echo "::error::$repo moves from $(paste -sd, - <<<"$base_revs") to $rev, which does not descend from it ($status)"
         stale=1
       fi
     done <<<"$(awk -F'\t' -v r="$repo" '$1 == "new" && $2 == r { print $3 }' <<<"$node_revs" | sort -u)"

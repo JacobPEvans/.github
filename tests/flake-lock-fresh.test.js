@@ -160,6 +160,12 @@ test('pr: passes the same rev under other node names without asking GitHub', () 
   assert.deepEqual(r.calls, []);
 });
 
+test('pr: passes an owned input that is gone from the new lock without asking GitHub', () => {
+  const r = run(lockThrough([]), { base: lockThrough([['nix-ai', OLD]]), status: 'behind' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.calls, []);
+});
+
 const secondsAgo = (days) => Math.floor(Date.now() / 1000) - days * 86400;
 
 test('age check includes old third-party root inputs when upstream has newer commits', () => {
