@@ -182,7 +182,7 @@ jobs:
           cp "$RUNNER_TEMP/org-index.md" org-index.lint.md
 
       - name: Lint the generated repository index
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25
+        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
         with:
           config: ${{ runner.temp }}/org-index.markdownlint-cli2.yaml
           globs: org-index.lint.md
