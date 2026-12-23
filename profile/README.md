@@ -22,6 +22,13 @@ final thumbs-up. Everything is declared in code, reproduced from a single comman
 **The map for all of it:** [docs.jacobpevans.com](https://docs.jacobpevans.com). Start there; the repos are the
 moving parts, the docs are the assembly diagram.
 
+**The star chart:** the graph below shows which public repositories depend on which. Click it to explore.
+
+[![Graph of the public repositories, colored by organization, with lines to the ones each depends on][graph-image]][graph-link]
+
+[graph-image]: https://jacobpevans.github.io/repo-graph/preview.png
+[graph-link]: https://jacobpevans.github.io/repo-graph/
+
 ## Meet the crew
 
 | Org | What it holds | Tagline |
