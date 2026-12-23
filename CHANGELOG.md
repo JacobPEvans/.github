@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.102.0](https://github.com/JacobPEvans/.github/compare/v1.101.0...v1.102.0) (2026-12-23)
+
+
+### Features
+
+* **agent-patch-guard:** report every finding as a warning ([#484](https://github.com/JacobPEvans/.github/issues/484)) ([6548d0a](https://github.com/JacobPEvans/.github/commit/6548d0a4f749ee704079a19b161f54bb144febc8))
+
 ## [1.101.0](https://github.com/JacobPEvans/.github/compare/v1.100.0...v1.101.0) (2026-12-23)
 
 
