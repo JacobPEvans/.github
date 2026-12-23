@@ -17,8 +17,13 @@ function run(lock, { base, status = 'ahead', maxAgeDays = 0 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flf-'));
   // Fake git: every ref resolves to HEAD.
   fs.writeFileSync(path.join(dir, 'git'), `#!/bin/sh\nprintf '%s\\t%s\\n' ${HEAD} "$3"\n`, { mode: 0o755 });
-  // Fake curl: the compare API answers with `status`.
-  fs.writeFileSync(path.join(dir, 'curl'), `#!/bin/sh\necho '{"status":"${status}","ahead_by":1}'\n`, { mode: 0o755 });
+  // Fake curl: the compare API answers with `status`, and every call is logged.
+  const calls = path.join(dir, 'curl-calls');
+  fs.writeFileSync(
+    path.join(dir, 'curl'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${calls}\necho '{"status":"${status}","ahead_by":1}'\n`,
+    { mode: 0o755 },
+  );
   fs.writeFileSync(path.join(dir, 'flake.lock'), JSON.stringify(lock));
   const args = [];
   if (base) {
@@ -30,7 +35,11 @@ function run(lock, { base, status = 'ahead', maxAgeDays = 0 } = {}) {
     env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, OWNERS: 'ours other-ours', STALE_NAMES_FILE: names, MAX_AGE_DAYS: String(maxAgeDays) },
     encoding: 'utf8',
   });
-  return { ...r, names: fs.readFileSync(names, 'utf8').split('\n').filter(Boolean) };
+  return {
+    ...r,
+    names: fs.readFileSync(names, 'utf8').split('\n').filter(Boolean),
+    calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean) : [],
+  };
 }
 
 const node = (owner, rev, ref, lastModified) => ({
@@ -109,6 +118,46 @@ test('pr: fails an owned input pinned to a revision', () => {
 test('pr: passes a new input with no base entry', () => {
   const r = run(lock({ a: node('ours', STALE, 'main') }), { base: lock({}), status: 'behind' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+// A lock whose owned input is reached through a third-party node, so the direct-input
+// check never sees it. Each [name, rev] entry becomes a node of ours/r under that node.
+function lockThrough(entries) {
+  const nodes = {
+    root: { inputs: { mid: 'mid' } },
+    mid: {
+      original: { type: 'github', owner: 'third-party', repo: 'mid' },
+      locked: { type: 'github', owner: 'third-party', repo: 'mid', rev: HEAD },
+      inputs: Object.fromEntries(entries.map(([name]) => [name, name])),
+    },
+  };
+  for (const [name, rev] of entries) {
+    nodes[name] = {
+      original: { type: 'github', owner: 'ours', repo: 'r', ref: 'main' },
+      locked: { type: 'github', owner: 'ours', repo: 'r', rev },
+    };
+  }
+  return { version: 7, root: 'root', nodes };
+}
+
+test('pr: fails a transitive input that moves backwards', () => {
+  const r = run(lockThrough([['nix-ai', STALE]]), { base: lockThrough([['nix-ai', OLD]]), status: 'behind' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /ours\/r moves from c{40} to b{40}, which does not descend from it \(behind\)/);
+  assert.equal(r.calls.length, 1);
+  assert.ok(r.calls[0].endsWith(`/compare/${OLD}...${STALE}`));
+});
+
+test('pr: passes a transitive input that moves forward', () => {
+  const r = run(lockThrough([['nix-ai', STALE]]), { base: lockThrough([['nix-ai', OLD]]) });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp(`ours/r: ${OLD}\\.\\.\\.${STALE} moves forward`));
+});
+
+test('pr: passes the same rev under other node names without asking GitHub', () => {
+  const r = run(lockThrough([['nix-ai', OLD]]), { base: lockThrough([['nix-ai_2', OLD]]) });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.calls, []);
 });
 
 const secondsAgo = (days) => Math.floor(Date.now() / 1000) - days * 86400;

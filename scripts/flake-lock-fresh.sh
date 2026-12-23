@@ -5,10 +5,12 @@
 #   default (freshness): fail when an owned input is not locked at its ref's commit.
 #   --pr BASE_LOCK: compare against the base branch's lock, with no live lookup of
 #                   refs. Fail when an owned input moved to a rev that does
-#                   not descend from the base lock's rev. An input whose ref changed
-#                   is a deliberate re-pin and is not compared (the ref change shows in
-#                   flake.nix). A missing BASE_LOCK means the lock is new and only the
-#                   pinned-rev rule applies.
+#                   not descend from the base lock's rev. The comparison covers every
+#                   owned github node of both locks, not only the root's inputs, so an
+#                   input reached through another input cannot move backwards unseen.
+#                   An input whose ref changed is a deliberate re-pin and is not
+#                   compared (the ref change shows in flake.nix). A missing BASE_LOCK
+#                   means the lock is new and only the pinned-rev rule applies.
 # Env:   OWNERS                  space-separated input owners to check (case-insensitive);
 #                                inputs from any other owner are ignored. Defaults to OWNED below.
 #        GIT_TOKEN               optional token for private inputs
@@ -91,6 +93,10 @@ inputs=$(jq -r --arg owners "$OWNERS" '
      $n.locked.rev] | @tsv' "$lock")
 
 stale=0
+# Shared with the transitive --pr check below: repos re-pinned on purpose, and the
+# rev pairs the compare API was already asked about.
+asked=
+changed_repos=
 while IFS=$'\t' read -r name repo ref rev; do
   [ -n "$name" ] || continue
   if [ "$ref" = PINNED ]; then
@@ -120,10 +126,12 @@ while IFS=$'\t' read -r name repo ref rev; do
       | if .rev then "PINNED" elif .ref then .ref else "HEAD" end' "$base")
     if [ "$oldref" != "$ref" ]; then
       echo "$name: ref changed from $oldref to $ref; the new rev is not compared with the base rev"
+      changed_repos+="$repo"$'\n'
       continue
     fi
     # status is "ahead" when the new rev descends from the base rev.
     status=$(github_compare "https://api.github.com/repos/$repo/compare/$old...$rev" | jq -r .status) || status=unknown
+    asked+="$repo	$old...$rev"$'\n'
     if [ "$status" = ahead ]; then
       echo "$name: $old -> $rev moves forward"
     else
@@ -162,6 +170,43 @@ while IFS=$'\t' read -r name repo ref rev; do
     stale=1
   fi
 done <<<"$inputs"
+
+# --pr mode: an owned github node reached through another input must not move
+# backwards either. Nix numbers repeated node names anew (nix-ai, nix-ai_2), so the
+# nodes of both locks are grouped by owner/repo, not by node name.
+if [ -n "$base" ] && [ -f "$base" ]; then
+  # -n: the program reads only the two slurped locks, not stdin or a positional file.
+  node_revs=$(jq -nr --arg owners "$OWNERS" --slurpfile n "$lock" --slurpfile b "$base" '
+    ($owners | ascii_downcase | split(" ") | map(select(. != ""))) as $ours
+    | def owned: select(.original.type? == "github" and ((.original.owner | ascii_downcase) as $o | $ours | index($o)));
+    ($n[0].nodes[] | owned | "new\t\(.original.owner)/\(.original.repo)\t\(.locked.rev)"),
+    ($b[0].nodes[] | owned | "base\t\(.original.owner)/\(.original.repo)\t\(.locked.rev)")' | sort -u)
+  while IFS= read -r repo; do
+    [ -n "$repo" ] || continue
+    grep -qxF -- "$repo" <<<"$changed_repos" && continue
+    base_revs=$(awk -F'\t' -v r="$repo" '$1 == "base" && $2 == r { print $3 }' <<<"$node_revs" | sort -u)
+    [ -n "$base_revs" ] || continue
+    while IFS= read -r rev; do
+      grep -qxF -- "$rev" <<<"$base_revs" && continue
+      ok=0; reported=
+      for old in $base_revs; do
+        key=$old...$rev
+        if awk -F'\t' -v r="$repo" -v k="$key" '$1 == r && $2 == k { f = 1 } END { exit !f }' <<<"$asked"; then
+          reported=1  # the direct-input check already asked this pair
+          continue
+        fi
+        asked+="$repo	$key"$'\n'
+        # status is "ahead" when the new rev descends from the base rev.
+        status=$(github_compare "https://api.github.com/repos/$repo/compare/$key" | jq -r .status) || status=unknown
+        if [ "$status" = ahead ]; then ok=1; echo "$repo: $key moves forward"; break; fi
+      done
+      if [ "$ok" = 0 ] && [ -z "$reported" ]; then
+        echo "::error::$repo moves from $(paste -sd, <<<"$base_revs") to $rev, which does not descend from it ($status)"
+        stale=1
+      fi
+    done <<<"$(awk -F'\t' -v r="$repo" '$1 == "new" && $2 == r { print $3 }' <<<"$node_revs" | sort -u)"
+  done <<<"$(cut -f2 <<<"$node_revs" | sort -u)"
+fi
 
 if [ "$max_age_days" -gt 0 ]; then
   now=$(date -u +%s)
