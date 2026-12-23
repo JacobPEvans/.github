@@ -424,31 +424,28 @@ test('release-age exceptions are limited to first-party, trusted-org, vulnerabil
   }
 });
 
-test('the shared AI workflow stays on the v2 release line', () => {
+test('the shared AI workflow stays on the v2 release line in the held repositories only', () => {
   const rule = findRule(preset, (rule) => rule.allowedVersions
     && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow release line');
   assert.deepEqual(rule.matchPackageNames, ['JacobPEvans/.github-ai']);
   assert.deepEqual(rule.matchManagers, ['github-actions']);
+  assert.ok(rule.matchRepositories?.length, 'the hold names its repositories');
 
   const allowed = new RegExp(rule.allowedVersions.slice(1, -1));
   for (const version of ['v2', 'v2.15.0', '2.16.0']) assert.ok(allowed.test(version), version);
   for (const version of ['v3', 'v3.0.0', '20.1.0']) assert.ok(!allowed.test(version), version);
 });
 
-test('callers of the review gate and the repair workflows follow newer release lines, after the v2 hold', () => {
-  const callers = preset.packageRules.filter((rule) => rule.matchPackageNames?.includes('JacobPEvans/.github-ai')
-    && new RegExp(rule.allowedVersions?.slice(1, -1)).test('v4'));
-  const hold = preset.packageRules.findLastIndex((rule) => rule.allowedVersions && !callers.includes(rule)
-    && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'));
-  const [gate, repair] = ['/_ai-merge-gate', 'openhands-pr-fix'].map((name) => {
-    const rule = callers.find((candidate) => candidate.matchJsonata?.some((query) => query.includes(name)));
-    assert.ok(preset.packageRules.indexOf(rule) > hold, `a later rule wins for ${name}`);
-    return rule;
-  });
-  assert.notEqual(gate, repair);
-  assert.equal(repair.automerge, false);
-  assert.ok(preset.packageRules.indexOf(repair) > preset.packageRules.findLastIndex((rule) => rule.automerge === true),
-    'no later rule merges a repair caller by itself');
+test('the review gate follows every release line, and every other caller moves to a new major by hand', () => {
+  const rules = preset.packageRules.filter((rule) => rule.matchPackageNames?.includes('JacobPEvans/.github-ai'));
+  const gate = rules.find((rule) => new RegExp(rule.allowedVersions?.slice(1, -1)).test('v4') && rule.matchJsonata);
+  const hold = rules.findLastIndex((rule) => rule.allowedVersions && rule !== gate);
+  assert.ok(rules.indexOf(gate) > hold, 'a later rule wins for the gate');
+
+  const others = rules.find((rule) => rule.automerge === false);
+  assert.match(others.matchJsonata[0], /^\$not\(.*_ai-merge-gate/);
+  assert.ok(preset.packageRules.indexOf(others) > preset.packageRules.findLastIndex((rule) => rule.automerge === true),
+    'no later rule merges a caller by itself');
 });
 
 test('Determinate Nix stays below 3.25.0, digests included', () => {
