@@ -8,6 +8,10 @@ AI review and agent automation workflows live in [JacobPEvans/.github-ai](https:
 
 Every pull request description follows the [pull request template](.github/PULL_REQUEST_TEMPLATE/pull_request_template.md).
 
+## Security reports
+
+Report a vulnerability as described in the [security policy](SECURITY.md).
+
 ## Reusable workflows
 
 | Workflow | Purpose | Inputs |
