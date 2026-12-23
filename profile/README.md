@@ -16,8 +16,8 @@ Space: the final frontier. Also: YAML, the final-final frontier.
 This is the **JacobPEvans enterprise**: one human, the organizations below, and a fleet of robots that do the
 boring parts. It has a billing page rather than a warp core, but the engineering is just as logical, Captain.
 
-**The idea:** humans set direction, AI agents implement, automation runs the boring parts, and a human gives the
-final thumbs-up. Everything is declared in code, reproduced from a single command, and observable end to end.
+**The idea:** humans set direction, AI agents implement, automation runs the boring parts, and AI review checks the
+work before it merges. Everything is declared in code, reproduced from a single command, and observable end to end.
 
 **The map for all of it:** [docs.jacobpevans.com](https://docs.jacobpevans.com). Start there; the repos are the
 moving parts, the docs are the assembly diagram.
@@ -119,8 +119,7 @@ moving parts, the docs are the assembly diagram.
 - **Pin the moving major tag.** Shared workflows use `v1` (`JacobPEvans/.github@v1`); collections and modules use `v0`
   (Ansible `version: v0`, OpenTofu `?ref=v0`). Never a commit SHA.
 - **Community first.** If a maintained, popular project already does it, we use it and add a thin layer on top.
-- **Multiple AI models review every change** before a human signs off, because two heads (or four) are better
-  than one.
+- **Multiple AI models review changes** before they merge, because two heads (or four) are better than one.
 - **Sign your commits** and let CI finish before asking for review.
 - **Docs first.** If a question isn't answered at [docs.jacobpevans.com](https://docs.jacobpevans.com), that's a
   bug.
