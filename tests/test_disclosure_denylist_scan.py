@@ -84,6 +84,17 @@ class DisclosureDenylistScanTest(unittest.TestCase):
         self.assertNotIn("SECRET-TERM", result.stdout)
         self.assertNotIn("SECRET-TERM", result.stderr)
 
+    def test_denylisted_term_in_diff_of_non_ascii_filename_fails_without_leaking_it(self):
+        (self.repo / "über.txt").write_text("contains SECRET-TERM right here\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "non-ascii filename")
+
+        result = self._run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("über.txt:1", result.stdout)
+        self.assertNotIn("SECRET-TERM", result.stdout)
+        self.assertNotIn("SECRET-TERM", result.stderr)
+
     def test_existing_term_in_touched_file_is_not_rescanned(self):
         (self.repo / "CHANGELOG.md").write_text("old SECRET-TERM entry\n")
         run_git(self.repo, "add", "-A")

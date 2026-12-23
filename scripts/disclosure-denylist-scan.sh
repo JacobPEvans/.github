@@ -244,14 +244,14 @@ if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
   vendored=("${PREFIXES[@]}")
   load_prefixes ".disclosure-reviewed"
   reviewed=("${PREFIXES[@]}")
-  while IFS= read -r f; do
+  while IFS= read -r -d '' f; do
     [[ -n "$f" ]] || continue
     if under_prefix "$f" "${vendored[@]+"${vendored[@]}"}"; then continue; fi
     if [[ "${GITHUB_REPOSITORY:-}" == "$ALLOWLIST_HOME_REPO" && "$f" == "$ALLOWLIST_HOME_PATH" ]]; then
       continue
     fi
     scan_added "$f"
-  done < <(git diff --name-only --diff-filter=d "$BASE_REF"...HEAD -- . 2>/dev/null || true)
+  done < <(git diff -z --name-only --diff-filter=d "$BASE_REF"...HEAD -- . 2>/dev/null || true)
   if [[ -n "$REVIEW_OUT" ]]; then
     if [[ "${#reviewed_paths[@]}" -gt 0 ]]; then
       printf '%s\n' "${reviewed_paths[@]}" | LC_ALL=C sort > "$REVIEW_OUT"
