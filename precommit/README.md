@@ -20,6 +20,10 @@ SHARED_CHECKS=<checkout> pre-commit run \
   --config <checkout>/precommit/shared.yaml --all-files
 ```
 
+`opentofu.yaml` holds the checks of every OpenTofu repository in the same way. A
+push runs the changed `*.tftest.hcl` files, and `_tofu-ci.yml` runs all of them
+with `test: true`.
+
 Both paths reference the same canonical config files in `configs/` for
 tools that demand a config file on disk (ansible-lint, yamllint, tflint).
 Markdown lint config lives at the JacobPEvans/.github root
@@ -34,6 +38,7 @@ precommit/
 │   ├── ansible-lint.yml         # canonical .ansible-lint
 │   ├── tflint.hcl               # canonical .tflint.hcl
 │   └── yamllint.yml             # canonical .yamllint.yml
+├── opentofu.yaml                # the checks of every OpenTofu repository, run by CI too
 ├── shared.yaml                  # the checks of every repository, run by CI too
 ├── templates/
 │   ├── base.yaml                # common 80% (no language-specific hooks)

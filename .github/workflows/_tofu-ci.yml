@@ -15,8 +15,11 @@
 #                  (the default); "terraform" adds the separate Terraform
 #                  job (HashiCorp setup-terraform: fmt, init, validate,
 #                  and test when `test` is true).
-#   test           run `tofu test` / `terraform test` in each working
-#                  directory after validate.
+#   test           run every *.tftest.hcl file of the repository with the
+#                  hook in `precommit/opentofu.yaml`, in as many parallel
+#                  parts as the number of run blocks needs. No run block at
+#                  all fails. The Terraform job runs `terraform test` in
+#                  each working directory.
 #   security_scan  add a `Security scan` job: trivy config scan and checkov
 #                  over the caller repo root, honouring a caller trivy.yaml
 #                  / .checkov.yaml when present.
@@ -48,8 +51,9 @@ on:
         default: '["tofu"]'
       test:
         description: >-
-          Run engine tests (`tofu test` / `terraform test`) in each working
-          directory after validate.
+          Run every *.tftest.hcl file of the repository in parallel parts, and
+          fail when there is none (Terraform: `terraform test` in each working
+          directory after validate).
         type: boolean
         required: false
         default: false
@@ -129,17 +133,6 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: OpenTofu Test
-        if: ${{ inputs.test }}
-        env:
-          DIRS: ${{ inputs.working_directories }}
-        run: |
-          for dir in $(jq -r '.[]' <<<"$DIRS"); do
-            echo "::group::$dir"
-            (cd "$dir" && tofu test)
-            echo "::endgroup::"
-          done
-
       - name: Setup tflint
         if: ${{ inputs.tflint }}
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
@@ -162,6 +155,79 @@ jobs:
             (cd "$dir" && tflint --config "$config" --init && tflint --config "$config" -f compact)
             echo "::endgroup::"
           done
+
+  test-parts:
+    name: Count the tests
+    if: ${{ inputs.test && contains(fromJSON(inputs.engines), 'tofu') }}
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      parts: ${{ steps.count.outputs.parts }}
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # OpenTofu restarts every provider for each run block, so their number sets the time of a file.
+      - name: One part per 80 run blocks, never more parts than files
+        id: count
+        run: |
+          counts=$(git grep -c '^run ' -- '*.tftest.hcl') || { echo "::error::The tests are on, but no *.tftest.hcl file has a run block."; exit 1; }
+          parts=$(awk -F: '{ runs += $2 } END { parts = int((runs + 79) / 80); print (parts < NR ? parts : NR) }' <<<"$counts")
+          echo "parts=$(jq -cn "[range($parts)]")" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: OpenTofu Test ${{ matrix.part }}
+    needs: test-parts
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.test-parts.outputs.parts) }}
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Sparse-checkout the shared hook from this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          repository: JacobPEvans/.github
+          ref: ${{ job.workflow_sha }}
+          path: .gh-shared
+          sparse-checkout: precommit/opentofu.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
+        with:
+          tofu_wrapper: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+
+      # Sorted by run blocks, the files are dealt out to the parts in turn.
+      - name: Run the hook that also runs before a push
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+          # renovate: datasource=pypi depName=pre-commit
+          PRE_COMMIT_VERSION: 4.5.1
+        run: |
+          git grep -c '^run ' -- '*.tftest.hcl' | sort -t: -k2,2nr -k1,1 |
+            awk -F: -v part="$PART" -v parts="$PARTS" 'NR % parts == part { print $1 }' |
+            xargs uvx "pre-commit@$PRE_COMMIT_VERSION" run --config .gh-shared/precommit/opentofu.yaml \
+              --hook-stage pre-push --color always --verbose --files
 
   terraform:
     name: Terraform

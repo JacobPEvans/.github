@@ -14,7 +14,7 @@ const job = jobStart === -1 ? '' : gateWorkflow.slice(jobStart + 1);
 const appTokenStep = [
   '      - name: Mint the App token',
   '        id: app-token',
-  '        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3',
+  '        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0',
   '        with:',
   '          client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}',
   '          private-key: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}',

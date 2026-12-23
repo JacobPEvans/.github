@@ -1,0 +1,27 @@
+# The checks every OpenTofu repository shares. The Git hooks on a workstation and
+# the shared workflow (_tofu-ci.yml) run this same file, so the two cannot differ.
+default_stages: [pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: tofu-test
+        name: tofu test (one file, in its module - `tofu test -filter=tests/<file>`)
+        # Runs the test files it is given: the changed ones before a push, all of them in CI. `tofu test` does
+        # not enter other modules, so each file runs from its own. All modules share one provider cache. Without
+        # `tofu` on PATH, tenv gets the version that the repository asks for (.opentofu-version). Git sets GIT_DIR
+        # for a hook in a linked worktree, and a module from Git would then load into the wrong place.
+        entry: >-
+          bash -c 'set -o pipefail; unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE;
+          command -v tofu >/dev/null || PATH="$(nix build --no-link --print-out-paths nixpkgs#tenv)/bin:$PATH";
+          export TENV_AUTO_INSTALL=true;
+          export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$HOME/.cache/opentofu-providers}";
+          export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1; mkdir -p "$TF_PLUGIN_CACHE_DIR"; rc=0;
+          for file; do test=${file##*/}; dir=${file%"$test"}; dir=${dir%/}; dir=${dir:-.};
+          case /$dir in */tests) dir=${file%"tests/$test"}; dir=${dir:-.}; test=tests/$test;; esac;
+          [ "$dir" = "$last" ] || tofu -chdir="$dir" init -backend=false -input=false -no-color >/dev/null || exit 1;
+          last=$dir; echo "== $file"; tofu -chdir="$dir" test -no-color -filter="$test" | tee /dev/stderr |
+          grep "[1-9][0-9]* passed" >/dev/null || { echo "Refused: $file failed or ran no test"; rc=1; };
+          done; exit $rc' tofu-test
+        language: system
+        files: \.tftest\.hcl$
+        require_serial: true

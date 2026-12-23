@@ -332,7 +332,7 @@ on:
         type: string
         default: '["tofu"]'
       tofu_test:
-        description: Run engine tests (`tofu test` / `terraform test`) per directory after validate
+        description: Run every *.tftest.hcl file in parallel parts, and fail when there is none (Terraform tests run per directory)
         type: boolean
         default: false
       tofu_security_scan:
@@ -1174,7 +1174,7 @@ jobs:
       - name: Mint the App token
         id: app-token
         if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}
           private-key: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}

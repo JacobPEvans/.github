@@ -159,7 +159,11 @@ test('the tofu-ci opt-in jobs and steps run only when enabled', () => {
   );
   assert.match(tofu, /^  security:\n    name: Security scan\n    if: \$\{\{ inputs\.security_scan \}\}$/m);
   assert.match(tofu, /^  docs:\n    name: terraform-docs\n    if: \$\{\{ inputs\.docs_check \}\}$/m);
-  assert.match(tofu, /^      - name: OpenTofu Test\n        if: \$\{\{ inputs\.test \}\}$/m);
+  assert.match(
+    tofu,
+    /^  test-parts:\n    name: Count the tests\n    if: \$\{\{ inputs\.test && contains\(fromJSON\(inputs\.engines\), 'tofu'\) \}\}$/m,
+  );
+  assert.match(tofu, /^  test:\n    name: OpenTofu Test \$\{\{ matrix\.part \}\}\n    needs: test-parts$/m);
   assert.match(tofu, /^      - name: Terraform Test\n        if: \$\{\{ inputs\.test \}\}$/m);
 });
 
