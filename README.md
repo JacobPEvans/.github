@@ -18,6 +18,7 @@ Every pull request description follows the [pull request template](.github/PULL_
 | [`_org-index.yml`](.github/workflows/_org-index.yml) | Org index and `llms.txt`. | `visibility_scope`, `output_path`. |
 | [`_osv-scan.yml`](.github/workflows/_osv-scan.yml) | Lockfile vulnerability scanning via Google OSV. | `runner_label`, `scan_args`, `config_file`. |
 | [`_promotion-pr.yml`](.github/workflows/_promotion-pr.yml) | One promotion PR at a time from `promote/<version>`, pinned at a release commit. | None. |
+| [`_zizmor.yml`](.github/workflows/_zizmor.yml) | Workflow security audit with the org's canonical policy. | `zizmor_version`, `runner_label`. |
 
 `visibility_scope` accepts `public` or `all`; `output_path` defaults to
 `profile/README.md`.
