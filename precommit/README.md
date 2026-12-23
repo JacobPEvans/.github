@@ -21,7 +21,8 @@ SHARED_CHECKS=<checkout> pre-commit run \
 ```
 
 `opentofu.yaml` holds the checks of every OpenTofu repository in the same way. A
-push runs the changed `*.tftest.hcl` files, and `_tofu-ci.yml` runs all of them
+push runs the changed `*.tftest.hcl` files and the tests of a module with a changed
+`.tf` file (up to 80 run blocks), and `_tofu-ci.yml` runs all of them
 with `test: true`.
 
 Both paths reference the same canonical config files in `configs/` for
