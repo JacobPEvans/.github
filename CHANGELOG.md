@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.104.2](https://github.com/JacobPEvans/.github/compare/v1.104.1...v1.104.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **shared-checks:** judge the token budgets of every file on a pull request ([#494](https://github.com/JacobPEvans/.github/issues/494)) ([6650449](https://github.com/JacobPEvans/.github/commit/6650449a40f8a266baa7e5fba164231066344261))
+
 ## [1.104.1](https://github.com/JacobPEvans/.github/compare/v1.104.0...v1.104.1) (2026-12-23)
 
 
