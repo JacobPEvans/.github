@@ -15,7 +15,7 @@ function run(env) {
   try {
     writeFileSync(join(bin, 'uvx'), '#!/bin/sh\necho "SKIP=$SKIP $*"\ncase "$*" in *"$FAIL_ON"*) exit 1 ;; esac\n');
     chmodSync(join(bin, 'uvx'), 0o755);
-    const result = spawnSync('bash', ['-e', '-c', script], {
+    const result = spawnSync('bash', ['--norc', '-e', '-c', script], {
       encoding: 'utf8',
       env: { PATH: `${bin}:${process.env.PATH}`, HOME: bin, FAIL_ON: 'nothing', NEVER: 'zizmor', CHANGED_ONLY: 'detect-private-key,actionlint', ...env },
     });
@@ -31,7 +31,7 @@ test('a pull request runs every hook on its changes, then the whole-repository h
   assert.equal(status, 0);
   assert.equal(passes.length, 2);
   assert.match(passes[0], /^SKIP=zizmor .* --from-ref HEAD\^1 --to-ref HEAD$/);
-  assert.match(passes[1], /^SKIP=zizmor,detect-private-key,actionlint,markdownlint,token-limits .* --all-files$/);
+  assert.match(passes[1], /^SKIP=zizmor,detect-private-key,actionlint,markdownlint .* --all-files$/);
 });
 
 test('any other event judges the whole repository in one pass', () => {

@@ -82,7 +82,7 @@ jobs:
           checks() { uvx "pre-commit@$PRE_COMMIT_VERSION" run --config "$SHARED_CHECKS/precommit/shared.yaml" --color always "$@"; }
           failed=0
           if [ "$PULL_REQUEST" = true ]; then
-            CHANGED_ONLY="$CHANGED_ONLY,markdownlint,token-limits"
+            CHANGED_ONLY="$CHANGED_ONLY,markdownlint"
             SKIP="$NEVER" checks --from-ref HEAD^1 --to-ref HEAD || failed=1
           fi
           SKIP="$NEVER,$CHANGED_ONLY" checks --all-files || failed=1
