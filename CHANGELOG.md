@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.101.0](https://github.com/JacobPEvans/.github/compare/v1.100.0...v1.101.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-587dcdb5ea28d593 ([a48acb1](https://github.com/JacobPEvans/.github/commit/a48acb1aac4c3d53098377a7dfdef05c63b658d9))
+
+
+### Bug Fixes
+
+* **flake-lock-fresh:** catch an owned input moving backwards through another input in --pr mode ([#482](https://github.com/JacobPEvans/.github/issues/482)) ([bdaf1a8](https://github.com/JacobPEvans/.github/commit/bdaf1a8637c98473a6663b3a778eb2d00c4f3af7))
+* **scripts:** retry the tag guard's gh calls on server errors ([#481](https://github.com/JacobPEvans/.github/issues/481)) ([a48acb1](https://github.com/JacobPEvans/.github/commit/a48acb1aac4c3d53098377a7dfdef05c63b658d9))
+
 ## [1.100.0](https://github.com/JacobPEvans/.github/compare/v1.99.0...v1.100.0) (2026-12-23)
 
 
