@@ -42,10 +42,7 @@ test('PR Auto-Merge arms release-please pull requests, the one place they are ar
   assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing itself');
 });
 
-test('PR Auto-Merge skips develop-to-main promotions on git-flow repos', () => {
-  const promotionGuard = "!(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')";
-  const guards = workflow.replace(/\s+/g, ' ').split(promotionGuard).length - 1;
-  assert.equal(guards, 5, 'every arming step skips develop-to-main promotions');
+test('PR Auto-Merge does not compare the base with the default branch', () => {
   assert.ok(!workflow.includes('base.ref == github.event.repository.default_branch'));
 });
 

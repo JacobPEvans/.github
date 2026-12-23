@@ -11,11 +11,9 @@
 # With legacy rules, release-please PRs (head release-please--) are armed like every other release
 # App PR, so each one merges as soon as its required checks pass. This workflow
 # is the one place a release PR is armed; _release-please.yml arms nothing.
-# Auto-merge is not enabled for draft PRs, PRs from forks, promotions (develop
-# into main, which merge by merge commit through their own flow), agent
-# sandbox PRs (head branches under agent/zcode/, merged by hand after review)
-# or PRs carrying human:review. A late human:review label disables an armed
-# request.
+# Auto-merge is not enabled for draft PRs, PRs from forks, agent sandbox PRs
+# (head branches under agent/zcode/, merged by hand after review) or PRs
+# carrying human:review. A late human:review label disables an armed request.
 #
 # The opened event's labels are a snapshot that can miss a label added just
 # after creation. Before arming, the workflow reads the live labels with gh.
@@ -81,8 +79,7 @@ jobs:
         id: gate
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
-          && !github.event.pull_request.draft
-          && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main') }}
+          && !github.event.pull_request.draft }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -95,7 +92,6 @@ jobs:
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
           && !github.event.pull_request.draft
-          && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')
           && steps.gate.outputs.ready != 'true'
           && steps.gate.outputs.adopted != 'true' }}
         env:
@@ -106,8 +102,7 @@ jobs:
           ${{ (steps.state.outputs.state == 'held,armed'
           || (steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
-          && !github.event.pull_request.draft
-          && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')))
+          && !github.event.pull_request.draft))
           && (env.HAS_APP != 'true') }}
         run: echo "::warning::GH_ACTION_RELEASE_PLEASE_APP_ID or GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY is not set; auto-merge not enabled."
       - name: Mint the App token
@@ -116,8 +111,7 @@ jobs:
           ${{ (steps.state.outputs.state == 'held,armed'
           || (steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
-          && !github.event.pull_request.draft
-          && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')))
+          && !github.event.pull_request.draft))
           && env.HAS_APP == 'true' }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
         with:
@@ -130,7 +124,6 @@ jobs:
           ${{ steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
           && !github.event.pull_request.draft
-          && !(github.event.pull_request.head.ref == 'develop' && github.event.pull_request.base.ref == 'main')
           && steps.app-token.outputs.token != '' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
