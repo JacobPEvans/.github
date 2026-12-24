@@ -39,7 +39,7 @@ and auto-merges after passing checks. Third-party actions remain SHA-pinned with
 released-version comment.
 
 Nix repositories extend `github>JacobPEvans/.github:renovate-nix`. Renovate's
-Nix manager opens one lock-refresh PR per repository on Friday 09:00-12:59Z.
+Nix manager opens one lock-refresh PR per repository on Friday 00:00-05:59Z.
 Review the selected revisions before merging the PR.
 Individual Nix updates under an age hold require three days of verified age.
 First-party flake inputs also update one at a time at any time.

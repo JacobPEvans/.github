@@ -19,8 +19,6 @@ on:
     - cron: "23 * * * *"
     # Retry during the daily update window.
     - cron: "43 0-5 * * *"
-    # Retry during the Friday lock-maintenance window.
-    - cron: "43 9-12 * * 5"
   workflow_dispatch:
     inputs:
       dry_run:

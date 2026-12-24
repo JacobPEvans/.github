@@ -65,10 +65,10 @@
     "vulnerabilityFixStrategy": "highest"
   },
   "lockFileMaintenance": {
-    "description": "Lock-file maintenance opens its PR in the Friday 09:00-12:59Z window. Eligible lock refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass, at least 24 hours after opening. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:false prevents intervening head refreshes.",
+    "description": "Lock-file maintenance opens its PR on Friday in the same 00:00-05:59Z window as other updates. Eligible lock refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass, at least 24 hours after opening. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:false prevents intervening head refreshes.",
     "enabled": true,
     "schedule": [
-      "* 9-12 * * 5"
+      "* 0-5 * * 5"
     ],
     "automergeSchedule": [
       "* 13-23 * * 6"
