@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.4](https://github.com/JacobPEvans/.github/compare/v1.106.3...v1.106.4) (2026-12-24)
+
+
+### CI
+
+* remove the conventions sweep and the release file check ([#508](https://github.com/JacobPEvans/.github/issues/508)) ([3120784](https://github.com/JacobPEvans/.github/commit/31207843f49ec871a7815721155e5f7bf16c4989))
+
 ## [1.106.3](https://github.com/JacobPEvans/.github/compare/v1.106.2...v1.106.3) (2026-12-24)
 
 
