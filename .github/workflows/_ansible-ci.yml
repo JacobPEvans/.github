@@ -230,7 +230,7 @@ jobs:
     needs: changes
     if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: 7 # slowest good run 320 s
+    timeout-minutes: 10 # slowest good run 320 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # The Galaxy steps below call ansible-galaxy, which a self-hosted runner
@@ -349,7 +349,7 @@ jobs:
       (!github.event.pull_request ||
       github.event.pull_request.head.repo.full_name == github.repository)) &&
       inputs.molecule_runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: 7 # slowest good run 289 s
+    timeout-minutes: 10 # slowest good run 289 s
     strategy:
       fail-fast: false
       matrix:

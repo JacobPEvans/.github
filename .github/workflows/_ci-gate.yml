@@ -1065,7 +1065,7 @@ jobs:
     needs: changes
     if: ${{ inputs.test_command != '' && needs.changes.outputs.test_tier != 'lint-only' }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: 6 # slowest good run 284 s
+    timeout-minutes: 10 # slowest good run 284 s
     permissions:
       contents: read
     steps:

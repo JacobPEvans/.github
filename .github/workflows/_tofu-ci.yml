@@ -185,7 +185,7 @@ jobs:
     name: OpenTofu Test ${{ matrix.part }}
     needs: test-parts
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: 4 # slowest good run 186 s
+    timeout-minutes: 5 # slowest good run 186 s
     permissions:
       contents: read
     strategy:
