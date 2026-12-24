@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.105.0](https://github.com/JacobPEvans/.github/compare/v1.104.3...v1.105.0) (2026-12-24)
+
+
+### Features
+
+* **renovate:** show old and new versions in separate columns ([#496](https://github.com/JacobPEvans/.github/issues/496)) ([7e2913b](https://github.com/JacobPEvans/.github/commit/7e2913b56e61c360b93686b1d4f62472c283e3a6))
+
 ## [1.104.3](https://github.com/JacobPEvans/.github/compare/v1.104.2...v1.104.3) (2026-12-24)
 
 
