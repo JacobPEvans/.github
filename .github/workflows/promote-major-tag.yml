@@ -64,7 +64,7 @@ jobs:
   promote:
     name: Move floating major tag
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       contents: write
       checks: read

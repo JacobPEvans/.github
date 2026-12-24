@@ -81,7 +81,7 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     outputs:
       ansible: >-
         ${{ inputs.full_suite

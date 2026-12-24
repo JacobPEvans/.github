@@ -230,7 +230,7 @@ jobs:
     needs: changes
     if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 30 }} # pr-policy: timeout-exception ansible-lint with Galaxy installs can exceed 5 minutes
+    timeout-minutes: 7 # slowest good run 320 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # The Galaxy steps below call ansible-galaxy, which a self-hosted runner
@@ -349,7 +349,7 @@ jobs:
       (!github.event.pull_request ||
       github.event.pull_request.head.repo.full_name == github.repository)) &&
       inputs.molecule_runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 45 }} # pr-policy: timeout-exception Molecule scenarios take up to 9 min on PRs
+    timeout-minutes: 7 # slowest good run 289 s
     strategy:
       fail-fast: false
       matrix:
@@ -470,7 +470,7 @@ jobs:
     needs: [changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config]
     if: ${{ always() && !cancelled() }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     steps:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

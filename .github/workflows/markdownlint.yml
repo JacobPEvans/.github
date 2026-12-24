@@ -25,7 +25,7 @@ jobs:
   markdownlint:
     name: Lint
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     steps:
       - name: Checkout target repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

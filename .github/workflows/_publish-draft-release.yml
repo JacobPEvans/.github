@@ -70,7 +70,7 @@ jobs:
     name: Publish draft release
     runs-on: ${{ inputs.runner_label }}
     environment: automation
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     # No job-level permissions: the publish uses the minted App token, and
     # GITHUB_TOKEN is exactly the credential that must NOT do it.
     steps:

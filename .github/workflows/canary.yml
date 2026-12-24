@@ -54,7 +54,7 @@ jobs:
       github.event_name == 'pull_request' ||
       startsWith(github.event.head_commit.message, 'chore(main): release ')
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       contents: read
       pull-requests: read
@@ -208,7 +208,7 @@ jobs:
     if: needs.scope.outputs.run == 'true'
     name: Template Callers
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       contents: read
     steps:
@@ -238,7 +238,7 @@ jobs:
       always() && (github.event_name == 'pull_request' ||
       startsWith(github.event.head_commit.message, 'chore(main): release '))
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions: {}
     steps:
       - name: Require every stack to pass and to have matched its fixture
@@ -313,7 +313,7 @@ jobs:
       needs.ansible-direct.result == 'success' &&
       needs.template-callers.result == 'success'
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       contents: write
       checks: read

@@ -596,7 +596,7 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     outputs:
       nix: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.nix == 'true' || (inputs.profile == 'nix' && steps.unmapped.outputs.full == 'true'))) }}
       markdown: ${{ steps.tier.outputs.test_tier == 'full' || steps.tier.outputs.test_tier == 'lint-only' || steps.filter.outputs.markdown == 'true' || (inputs.profile == 'docs' && steps.unmapped.outputs.full == 'true') }}
@@ -964,7 +964,7 @@ jobs:
     name: Dependency Review
     if: ${{ inputs.dependency_review && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.event.repository.private == false }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     # contents:read ONLY — a called workflow's job may never request more than
     # the caller granted, or the whole run dies at graph validation
     # (startup_failure) before any job starts. `pull-requests: write` (for
@@ -1065,7 +1065,7 @@ jobs:
     needs: changes
     if: ${{ inputs.test_command != '' && needs.changes.outputs.test_tier != 'lint-only' }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 6 # slowest good run 284 s
     permissions:
       contents: read
     steps:
@@ -1126,7 +1126,7 @@ jobs:
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       # `actions: read` lets the run-report step read this run's jobs (durations
       # + queue delays) via the Actions API; `contents: read` is for the sparse

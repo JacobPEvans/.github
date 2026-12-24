@@ -27,7 +27,7 @@ test('gitleaks runs two scans, each retried once, with its redacted non-reportin
   }
   assert.equal(count('GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml'), 2);
   assert.equal(count('GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml'), 2);
-  assert.match(workflow, /timeout-minutes: \$\{\{ github\.event_name == 'pull_request' && 5 \|\| 30 \}\}/);
+  assert.match(workflow, /timeout-minutes: 2$/m);
 });
 
 test('each gitleaks call downloads into its own TMPDIR under runner.temp', () => {

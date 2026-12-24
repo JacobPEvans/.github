@@ -29,5 +29,5 @@ test('OSV release downloads authenticate, retry transient fetches, and verify af
   assert.match(verifyStep, /grep " \$\{asset\}\\\$" osv-scanner_SHA256SUMS \| shasum -a 256 -c -/);
   assert.match(verifyStep, /chmod \+x "\$\{asset\}"/);
   assert.match(verifyStep, /echo "OSV_BIN=\$\{RUNNER_TEMP\}\/\$\{asset\}" >> "\$\{GITHUB_ENV\}"/);
-  assert.match(workflow, /timeout-minutes: \$\{\{ github\.event_name == 'pull_request' && 5 \|\| 30 \}\}/);
+  assert.match(workflow, /timeout-minutes: 2$/m);
 });
