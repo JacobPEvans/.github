@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.2](https://github.com/JacobPEvans/.github/compare/v1.106.1...v1.106.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **renovate:** open lock refreshes in the nightly hours on Friday ([#504](https://github.com/JacobPEvans/.github/issues/504)) ([63f1995](https://github.com/JacobPEvans/.github/commit/63f1995b343fe2cfa1e2c1b70dc6a2f563979d3d))
+
 ## [1.106.1](https://github.com/JacobPEvans/.github/compare/v1.106.0...v1.106.1) (2026-12-24)
 
 
