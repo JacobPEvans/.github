@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.104.3](https://github.com/JacobPEvans/.github/compare/v1.104.2...v1.104.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ci:** set job limits from measured times ([#497](https://github.com/JacobPEvans/.github/issues/497)) ([5028991](https://github.com/JacobPEvans/.github/commit/5028991b34c716e2f7ac6a263918ab87795a1bb3))
+
 ## [1.104.2](https://github.com/JacobPEvans/.github/compare/v1.104.1...v1.104.2) (2026-12-23)
 
 
