@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.0](https://github.com/JacobPEvans/.github/compare/v1.105.0...v1.106.0) (2026-12-24)
+
+
+### Features
+
+* **ci:** remove two shared workflows without callers ([#500](https://github.com/JacobPEvans/.github/issues/500)) ([8116c9f](https://github.com/JacobPEvans/.github/commit/8116c9f1e629bb493c63edc062c75ab074fee58c))
+
 ## [1.105.0](https://github.com/JacobPEvans/.github/compare/v1.104.3...v1.105.0) (2026-12-24)
 
 
