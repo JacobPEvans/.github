@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.3](https://github.com/JacobPEvans/.github/compare/v1.106.2...v1.106.3) (2026-12-24)
+
+
+### CI
+
+* **tests:** run the Node tests only in the CI Gate ([#506](https://github.com/JacobPEvans/.github/issues/506)) ([d9af0e9](https://github.com/JacobPEvans/.github/commit/d9af0e99efc0c5b7f146f5afbeff1fbb6fd401db))
+
 ## [1.106.2](https://github.com/JacobPEvans/.github/compare/v1.106.1...v1.106.2) (2026-12-24)
 
 
