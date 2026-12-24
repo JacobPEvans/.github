@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.1](https://github.com/JacobPEvans/.github/compare/v1.106.0...v1.106.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **renovate:** open third-party updates every night ([#502](https://github.com/JacobPEvans/.github/issues/502)) ([3313795](https://github.com/JacobPEvans/.github/commit/3313795a02fcf961918897845328fb2559978444))
+
 ## [1.106.0](https://github.com/JacobPEvans/.github/compare/v1.105.0...v1.106.0) (2026-12-24)
 
 
