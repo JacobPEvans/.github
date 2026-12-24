@@ -1,25 +1,12 @@
-# Runs the unit tests for the scripts this repo ships. Repo-local; the
-# ubuntu-24.04 image's Node (22) has `node --test` built in; the glob form is
-# required there — a bare directory argument only works on Node 24+.
+# Runs the Python unit tests for the scripts this repo ships. The CI Gate runs
+# the Node tests (`test_command` in ci-gate.yml).
 name: Tests
 
 on:
   pull_request:
     paths:
-      - '.github/scripts/**'
-      - 'scripts/ci-gate-aggregate.mts'
-      - 'scripts/flake-lock-fresh.sh'
-      - 'tests/**'
-      - '.github/workflows/_ci-gate.yml'
-      - '.github/workflows/_flake-lock-fresh.yml'
-      - '.github/workflows/_ansible-ci.yml'
-      - '.github/workflows/_release-please.yml'
-      - '.github/workflows/release-reconciliation-canary.yml'
-      - '.github/workflows/renovate-config-validate.yml'
-      - '.github/workflows/_renovate-annotations.yml'
-      - 'scripts/check-renovate-annotations.sh'
-      - 'renovate-presets.json'
-      - 'renovate-nix.json'
+      - 'scripts/**'
+      - 'tests/**.py'
       - '.github/workflows/tests.yml'
 
 concurrency:
@@ -29,19 +16,6 @@ concurrency:
 permissions: {}
 
 jobs:
-  node:
-    name: node --test
-    runs-on: ubuntu-26.04
-    timeout-minutes: 2
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - run: node --test 'tests/**/*.test.js' tests/ci-gate-aggregate.test.mts
-
   python:
     name: python -m unittest
     runs-on: ubuntu-26.04
