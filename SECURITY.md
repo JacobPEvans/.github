@@ -15,7 +15,7 @@ to this [.github repository](https://github.com/JacobPEvans/.github/security/adv
 
 Renovate consumers use this repository's shared presets. Minor, patch and
 digest updates open in one grouped PR per repository and each major update
-opens its own PR, on Saturday 00:00-05:59Z.
+opens its own PR, every day 00:00-05:59Z.
 Security updates from Renovate vulnerability alerts open at any time after a
 one-day stabilization hold.
 
@@ -34,7 +34,7 @@ First-party packages are the repositories of the owners `JacobPEvans`, `JacobPEv
 `dryvist`, `jpe-ai-agents`, `jpe-ansible`, `jpe-claude`, `jpe-cribl`, `jpe-nix`,
 `jpe-openbao-plugin-secrets`, `jpe-private` and `jpe-splunk`. Internal GitHub Actions refs
 (owners `JacobPEvans`, `JacobPEvans-*`, `dryvist` and `jpe-*`) ride their floating `@vN`
-major tag and are not digest-pinned. A new major such as `v1` to `v2` opens on Saturday
+major tag and are not digest-pinned. A new major such as `v1` to `v2` opens at any time
 and auto-merges after passing checks. Third-party actions remain SHA-pinned with a
 released-version comment.
 
