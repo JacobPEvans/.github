@@ -8,6 +8,11 @@
   "extends": [
     "group:allNonMajor"
   ],
+  "prBodyDefinitions": {
+    "From": "`{{{displayFrom}}}`",
+    "To": "`{{{displayTo}}}`"
+  },
+  "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{controls}}}{{{footer}}}",
   "platformAutomerge": false,
   "baseBranchPatterns": [
     "$default"
@@ -296,6 +301,19 @@
     ]
   },
   "packageRules": [
+    {
+      "description": "Every PR table shows the old and new version in separate columns. A rule, because config:recommended sets the columns by rule for npm, PyPI and similar packages.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "prBodyColumns": [
+        "Package",
+        "Update",
+        "From",
+        "To",
+        "Pending"
+      ]
+    },
     {
       "description": "Keep digest and pin updates in the shared non-major PR; group:allNonMajor groups only minor and patch.",
       "matchUpdateTypes": [
