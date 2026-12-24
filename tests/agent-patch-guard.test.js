@@ -73,7 +73,7 @@ test('the reusable guard runs on pull requests and merge groups', () => {
     guardWorkflow,
     /^    if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}$/m,
   );
-  assert.match(guardWorkflow, /^    timeout-minutes: 5$/m);
+  assert.match(guardWorkflow, /^    timeout-minutes: 2$/m);
 });
 
 test('the Merge Gate needs the guard job and tolerates its event-based skips', () => {

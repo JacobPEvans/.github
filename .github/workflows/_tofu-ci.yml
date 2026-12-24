@@ -88,7 +88,7 @@ jobs:
     name: OpenTofu
     if: ${{ contains(fromJSON(inputs.engines), 'tofu') }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 2
     permissions:
       contents: read
     steps:
@@ -162,7 +162,7 @@ jobs:
     name: Count the tests
     if: ${{ inputs.test && contains(fromJSON(inputs.engines), 'tofu') }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions:
       contents: read
     outputs:
@@ -185,7 +185,7 @@ jobs:
     name: OpenTofu Test ${{ matrix.part }}
     needs: test-parts
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5 # slowest good run 186 s
     permissions:
       contents: read
     strategy:
@@ -237,7 +237,7 @@ jobs:
     name: Terraform
     if: ${{ contains(fromJSON(inputs.engines), 'terraform') }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -285,7 +285,7 @@ jobs:
     name: Security scan
     if: ${{ inputs.security_scan }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -331,7 +331,7 @@ jobs:
     name: terraform-docs
     if: ${{ inputs.docs_check }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:

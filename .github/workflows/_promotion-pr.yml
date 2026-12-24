@@ -36,7 +36,7 @@ jobs:
   promotion-pr:
     name: Open promotion pull request
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions: {}
     steps:
       - name: Mint caller repository token

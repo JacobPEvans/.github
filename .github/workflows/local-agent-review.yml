@@ -16,7 +16,7 @@ jobs:
     if: github.event.pull_request.user.login != 'jacobpevans-openhands[bot]'
     runs-on: ubuntu-26.04
     permissions: {}
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
       - name: Not written by a local agent
         run: echo "Not written by a local agent; the PR-Agent verdict is not required."

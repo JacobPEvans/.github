@@ -142,7 +142,7 @@ jobs:
     env:
       RELEASE_TARGET_REPOSITORY: ${{ inputs.target-owner != '' && format('{0}/{1}', inputs.target-owner, inputs.target-name) || github.repository }}
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5 # slowest good run 106 s
     concurrency:
       group: release-please-${{ github.repository }}-${{ github.ref }}
       cancel-in-progress: false

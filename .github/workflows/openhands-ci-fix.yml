@@ -46,7 +46,7 @@ jobs:
   find-conflicts:
     if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event_name != 'workflow_run'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions:
       pull-requests: read
     outputs:

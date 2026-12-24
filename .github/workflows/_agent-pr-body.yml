@@ -29,7 +29,7 @@ jobs:
     name: Agent PR Body
     if: github.event_name == 'pull_request'
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 30 }}
+    timeout-minutes: 5
     steps:
       # Sparse-checkout the script (a consumer's own checkout never has it) —
       # same pattern as docs-publisher-provenance.yml's policy fetch.
