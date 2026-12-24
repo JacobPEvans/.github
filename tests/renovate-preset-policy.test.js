@@ -352,7 +352,7 @@ test('Nix repos raise Go directives in a dedicated review-required PR', () => {
 test('Renovate update, lock maintenance, and workflow retry windows use UTC', () => {
   assert.equal(Object.hasOwn(preset, 'timezone'), false);
   assert.deepEqual(preset.schedule, ['* 0-5 * * *']);
-  assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 9-12 * * 5']);
+  assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 0-12 * * 5']);
   assert.deepEqual(preset.lockFileMaintenance.automergeSchedule, ['* 13-23 * * 6']);
   assert.equal(preset.lockFileMaintenance.automerge, true);
   assert.equal(preset.lockFileMaintenance.updateNotScheduled, false);
