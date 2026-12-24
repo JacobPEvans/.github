@@ -9,8 +9,8 @@
     "group:allNonMajor"
   ],
   "prBodyDefinitions": {
-    "From": "`{{{displayFrom}}}`",
-    "To": "`{{{displayTo}}}`"
+    "From": "{{#if displayFrom}}`{{{displayFrom}}}`{{/if}}",
+    "To": "{{#if displayTo}}`{{{displayTo}}}`{{/if}}"
   },
   "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{controls}}}{{{footer}}}",
   "platformAutomerge": false,
