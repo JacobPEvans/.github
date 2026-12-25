@@ -131,8 +131,9 @@
 #   (!github.event.pull_request ||
 #    github.event.pull_request.head.repo.full_name == github.repository)
 #     && inputs.runner_label || 'ubuntu-24.04'
-# The orchestration jobs (`changes`, `gate`) substitute
-# `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
+# The orchestration job `changes` substitutes `inputs.orchestration_runner`
+# for `inputs.runner_label` in that expression. `gate` signs with an App key,
+# so it always uses a hosted runner.
 # The defaults of these inputs follow the caller's visibility: a private
 # repository gets `self-hosted` for the heavy checks and `review` for the
 # orchestration and light ones, a public one gets ubuntu-24.04.
@@ -403,9 +404,8 @@ on:
           GitHub Actions runner label for the check jobs in this workflow.
           Also passed through to every child reusable workflow this gate calls
           (`Nix Validate`, `Shared Checks`, `Python Security`),
-          so a single input migrates the whole gate. The orchestration jobs
-          (`Detect Changes`, `Merge Gate`) use
-          `orchestration_runner` instead.
+          so a single input migrates the checks. `Detect Changes` uses
+          `orchestration_runner` instead, and `Merge Gate` is always hosted.
           Defaults to self-hosted in a private repository, where hosted minutes
           are billed, and to ubuntu-24.04 in a public one.
         type: string
@@ -414,8 +414,7 @@ on:
 
       orchestration_runner:
         description: >-
-          GitHub Actions runner label for the orchestration jobs (`Detect
-          Changes`, `Merge Gate`). Defaults to the review pool in a private
+          GitHub Actions runner label for `Detect Changes`. Defaults to the review pool in a private
           repository, apart from the pool of the heavy checks, and to a
           GitHub-hosted image in a public one. Subject to the same fork-PR
           guard as `runner_label`.
@@ -1130,7 +1129,7 @@ jobs:
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
       # `actions: read` lets the run-report step read this run's jobs (durations
