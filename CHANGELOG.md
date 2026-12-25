@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.0](https://github.com/JacobPEvans/.github/compare/v1.106.7...v1.107.0) (2026-12-25)
+
+
+### Features
+
+* **pr-policy:** refuse hosted macOS runners in private repositories ([#515](https://github.com/JacobPEvans/.github/issues/515)) ([a7d7b46](https://github.com/JacobPEvans/.github/commit/a7d7b463b2189de5f84d662df8f42f3e266aa295))
+
 ## [1.106.7](https://github.com/JacobPEvans/.github/compare/v1.106.6...v1.106.7) (2026-12-25)
 
 
