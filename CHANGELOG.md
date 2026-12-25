@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.109.0](https://github.com/JacobPEvans/.github/compare/v1.108.0...v1.109.0) (2026-12-25)
+
+
+### Features
+
+* **org-index:** sort the repository index by group ([#530](https://github.com/JacobPEvans/.github/issues/530)) ([e85fbd2](https://github.com/JacobPEvans/.github/commit/e85fbd282e9463417f8da4d9d9ac580742835779))
+
 ## [1.108.0](https://github.com/JacobPEvans/.github/compare/v1.107.5...v1.108.0) (2026-12-25)
 
 
