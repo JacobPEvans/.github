@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.108.0](https://github.com/JacobPEvans/.github/compare/v1.107.5...v1.108.0) (2026-12-25)
+
+
+### Features
+
+* **ci:** run the full suite at night and save the caches there ([#529](https://github.com/JacobPEvans/.github/issues/529)) ([4a5154e](https://github.com/JacobPEvans/.github/commit/4a5154e8b09d176749ace1f99d9bc98a3bdb5388))
+
 ## [1.107.5](https://github.com/JacobPEvans/.github/compare/v1.107.4...v1.107.5) (2026-12-25)
 
 
