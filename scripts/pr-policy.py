@@ -22,6 +22,8 @@ TIMEOUT_EXPRESSION = re.compile(
 )
 SHA = re.compile(r"@[0-9a-fA-F]{40}$")
 VERSION_COMMENT = re.compile(r"#\s*v\d+(?:\.\d+)*\b")
+# A whole YAML value, so runs-on, a matrix entry, a runner input and an expression all match, but prose does not.
+HOSTED_MACOS = re.compile(r"macos-(?:latest|\d+)\S*|\$\{\{.*\bmacos-(?:latest|\d+).*\}\}")
 # A documented exception on the timeout line raises the pull-request cap; the reason is required.
 TIMEOUT_EXCEPTION = re.compile(r"#\s*pr-policy:\s*timeout-exception\s+\S")
 TIMEOUT_BOUNDED_INPUT_EXCEPTION = re.compile(r"#\s*pr-policy:\s*bounded-timeout-input\s+\S")
@@ -233,6 +235,17 @@ def analyze(path: Path, source: str) -> list[tuple[int, str, str]]:
             violations.append(
                 (job_lines[job_id], "needs-depth", f"job {job_id!r} is at depth {job_depth}; maximum is 3")
             )
+
+    if os.environ.get("REPO_PRIVATE") == "true":
+        for token in yaml.scan(source):
+            if isinstance(token, yaml.ScalarToken) and HOSTED_MACOS.fullmatch(token.value):
+                violations.append(
+                    (
+                        token.start_mark.line + 1,
+                        "hosted-macos",
+                        f"{token.value!r} is a GitHub-hosted macOS runner; a private repository may not use one",
+                    )
+                )
 
     for _, uses_node in walk_uses(root):
         uses = uses_node.value.strip()

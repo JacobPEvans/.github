@@ -53,6 +53,7 @@ jobs:
       - name: Check workflow policy
         env:
           PYTHONPATH: ${{ runner.temp }}/pr-policy-deps
+          REPO_PRIVATE: ${{ github.event.repository.private }}
         run: python3 .pr-policy/scripts/pr-policy.py "$GITHUB_WORKSPACE" ${PR_POLICY_DIFF:+--diff "$PR_POLICY_DIFF"}
 
   pr-title:
