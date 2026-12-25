@@ -75,8 +75,8 @@ test('fast_path requires the label, fewer than 15 lines, and fewer than 5 files'
   assert.equal(decide({ event: 'push', label: 'true', additions: 7, deletions: 7, files: 4 }), 'false');
 });
 
-test('setup-uv caches save only on default-branch pushes', () => {
-  const saveCacheExpression = "${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}";
+test('setup-uv caches save only on the default branch, after a push or at night', () => {
+  const saveCacheExpression = "${{ contains(fromJSON('[\"push\", \"schedule\"]'), github.event_name) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}";
   const workflowsDirectory = new URL('../.github/workflows/', import.meta.url);
   const workflowFiles = readdirSync(workflowsDirectory).filter((filename) => filename.endsWith('.yml'));
   const cachedUvSteps = workflowFiles.flatMap((filename) => {
@@ -99,7 +99,7 @@ test('setup-uv caches save only on default-branch pushes', () => {
     assert.equal(
       step.with['save-cache'],
       saveCacheExpression,
-      `${filename} setup-uv step that caches saves only on default-branch pushes`,
+      `${filename} setup-uv step that caches saves only on the default branch, after a push or at night`,
     );
   }
 });
