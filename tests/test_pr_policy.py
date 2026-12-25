@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 MODULE_PATH = Path(__file__).parents[1] / "scripts" / "pr-policy.py"
@@ -100,6 +101,34 @@ jobs:
             if rule == "timeout-minutes"
         ]
         self.assertEqual([5, 8], lines)
+
+    def test_refuses_hosted_macos_runners_in_private_repositories_only(self):
+        source = """\
+name: macos-15 build
+on: workflow_dispatch
+jobs:
+  direct:
+    runs-on: macos-latest
+  expression:
+    runs-on: ${{ inputs.fast && 'macos-15-xlarge' || 'review' }}
+  matrix:
+    strategy:
+      matrix:
+        os: [review, macos-26]
+    runs-on: ${{ matrix.os }}
+  called:
+    uses: JacobPEvans/.github/.github/workflows/_nix-validate.yml@v1
+    with:
+      runner_label: macos-15
+  own:
+    env:
+      IMAGE: macos-13
+    runs-on: [self-hosted, macOS, ARM64]
+"""
+        for private, expected in (("true", [5, 7, 11, 16]), ("false", [])):
+            with self.subTest(private=private), mock.patch.dict(os.environ, {"REPO_PRIVATE": private}):
+                violations = pr_policy.analyze(Path("macos.yml"), source)
+                self.assertEqual(expected, [line for line, rule, _ in violations if rule == "hosted-macos"])
 
     def test_reports_timeout_depth_and_ref_violations(self):
         source = """\
