@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.4](https://github.com/JacobPEvans/.github/compare/v1.107.3...v1.107.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ansible-ci:** run ansible-lint with uvx instead of the action ([#525](https://github.com/JacobPEvans/.github/issues/525)) ([2cb18a9](https://github.com/JacobPEvans/.github/commit/2cb18a95e7c4dc40683d59cceb8b46b4f8147f11))
+
 ## [1.107.3](https://github.com/JacobPEvans/.github/compare/v1.107.2...v1.107.3) (2026-12-25)
 
 
