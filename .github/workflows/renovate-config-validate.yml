@@ -30,7 +30,7 @@ permissions:
 jobs:
   validate:
     name: Validate
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     env:
       RENOVATE_VERSION: "45.24.4"
@@ -44,14 +44,18 @@ jobs:
         with:
           node-version: "26.13.1"
 
+      # On our own runners a fresh install takes less time than saving this cache.
       - name: Cache Renovate CLI
+        if: ${{ runner.environment == 'github-hosted' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.npm
+          path: ${{ runner.temp }}/npm
           key: renovate-cli-${{ runner.os }}-${{ env.RENOVATE_VERSION }}
           restore-keys: renovate-cli-${{ runner.os }}-
 
       - name: Validate Renovate config (strict)
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm
         run: |
           if [[ -n "$RENOVATE_CONFIG_FILE" ]]; then
             npx --yes --package "renovate@${RENOVATE_VERSION}" -- \

@@ -55,15 +55,15 @@ on:
         required: false
         default: ""
       discover_runner:
-        description: Runner label for scenario discovery.
+        description: Runner label for scenario discovery. Defaults to self-hosted in a private repository.
         type: string
         required: false
-        default: ubuntu-latest
+        default: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
       runner_label:
-        description: Runner label for Molecule scenarios.
+        description: Runner label for Molecule scenarios. Defaults to self-hosted in a private repository.
         type: string
         required: false
-        default: ubuntu-latest
+        default: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
       public_and_fork_hosted:
         description: Force public repositories and fork pull requests onto ubuntu-latest.
         type: boolean
