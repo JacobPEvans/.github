@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 const workflow = readFileSync(
@@ -19,6 +22,29 @@ test('the rendered index stays within the lint limits by construction', () => {
   assert.match(render, /groups\(\$archived; " \(archived\)"\)/, 'archived group headings must not repeat the active ones');
   assert.match(render, /printf '# %s\\n\\n<!-- org-index:start -->/, 'a new profile file must start with a top-level heading');
   assert.doesNotMatch(render, /"[_*]No /, 'empty-state text has no emphasis: markdownlint and Prettier want different marks');
+});
+
+test('repositories stand under the title of their group, in the order of the group list', () => {
+  const program = workflow.match(/--slurpfile groups "\$RUNNER_TEMP\/groups\.json" '\n([\s\S]*?)\n {10}' > /)[1];
+  const folder = mkdtempSync(join(tmpdir(), 'org-index-'));
+  const file = (name, value) => {
+    writeFileSync(join(folder, name), JSON.stringify(value));
+    return join(folder, name);
+  };
+  const repo = (name, group) => ({ name, group, description: 'text', url: `https://example.com/${name}`, isArchived: false, topics: [] });
+  const groups = file('groups.json', {
+    oneOf: [
+      { const: 'media', title: 'Media', description: 'Films' },
+      { const: 'cicd', title: 'CI/CD', description: 'Checks' },
+    ],
+  });
+  const repos = file('repos.json', [repo('a', ''), repo('b', 'group-cicd'), repo('c', 'group-media'), repo('d', 'group-cicd')]);
+  const { markdown } = JSON.parse(
+    execFileSync('jq', ['-n', '--arg', 'org', 'example', '--slurpfile', 'repos', repos, '--slurpfile', 'groups', groups, program]),
+  );
+
+  assert.deepEqual(markdown.match(/^### .*/gm), ['### Media', '### CI/CD', '### Other']);
+  assert.match(markdown, /^\| \[CI\/CD\]\(https:\/\/github\.com\/topics\/group-cicd\) \| Checks \| 2 \|$/m);
 });
 
 test('the generated block is separated from its markers by blank lines', () => {
