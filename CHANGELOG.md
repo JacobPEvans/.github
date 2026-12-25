@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.1](https://github.com/JacobPEvans/.github/compare/v1.107.0...v1.107.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** keep the jobs that sign with an App key on hosted runners ([#519](https://github.com/JacobPEvans/.github/issues/519)) ([b21b230](https://github.com/JacobPEvans/.github/commit/b21b2302ec1fc42916c3823df06b069ff3b49cc1))
+
 ## [1.107.0](https://github.com/JacobPEvans/.github/compare/v1.106.7...v1.107.0) (2026-12-25)
 
 
