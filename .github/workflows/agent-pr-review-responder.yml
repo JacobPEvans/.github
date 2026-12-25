@@ -10,8 +10,9 @@ on:
 permissions: {}
 
 jobs:
+  # The coding loop answers the reviews of its own pull requests, on branches that begin with openhands/vikunja-.
   respond:
-    if: vars.AI_AGENT_PR_REVIEW_ENABLED == 'true'
+    if: vars.AI_AGENT_PR_REVIEW_ENABLED == 'true' && !startsWith(github.event.pull_request.head.ref, 'openhands/vikunja-')
     permissions:
       actions: read
       contents: write

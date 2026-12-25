@@ -3,6 +3,7 @@ name: Local CI Failure Agent
 
 # A failed CI Gate run starts the CI fix. A push to main (which can leave open pull requests conflicted)
 # or a dispatch with conflict_pr starts the conflict fix for each conflicted same-repository pull request.
+# Branches that begin with openhands/vikunja- are left out: the coding loop repairs its own pull requests.
 on:
   workflow_run:
     workflows: ["CI Gate"]
@@ -20,7 +21,7 @@ permissions: {}
 
 jobs:
   ci-fix:
-    if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: vars.AI_AGENT_CI_FIX_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && !startsWith(github.event.workflow_run.head_branch, 'openhands/vikunja-')
     permissions:
       actions: read
       contents: write
@@ -67,8 +68,8 @@ jobs:
           # jq -c keeps the array on one line, as GITHUB_OUTPUT's name=value form needs.
           # The scan reads the 100 most recently created open pull requests; an older one is reached by dispatch.
           prs=$(gh pr list --repo "$REPO" --state open --limit 100 \
-            --json number,mergeable,isCrossRepository \
-            --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not)) | .number | tostring] | .[0:3]' \
+            --json number,mergeable,isCrossRepository,headRefName \
+            --jq '[.[] | select(.mergeable == "CONFLICTING" and (.isCrossRepository | not) and (.headRefName | startswith("openhands/vikunja-") | not)) | .number | tostring] | .[0:3]' \
             | jq -c .)
           printf 'prs=%s\n' "$prs" >> "$GITHUB_OUTPUT"
 
