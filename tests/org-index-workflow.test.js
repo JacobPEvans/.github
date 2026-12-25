@@ -38,7 +38,7 @@ test('repositories stand under the title of their group, in the order of the gro
       { const: 'cicd', title: 'CI/CD', description: 'Checks' },
     ],
   });
-  const repos = file('repos.json', [repo('a', ''), repo('b', 'group-cicd'), repo('c', 'group-media'), repo('d', 'group-cicd')]);
+  const repos = file('repos.json', [repo('a', ''), repo('b', 'group-cicd'), repo('c', 'group-media'), repo('d', 'group-cicd'), repo('e', 'group-unlisted')]);
   const { markdown } = JSON.parse(
     execFileSync('jq', ['-n', '--arg', 'org', 'example', '--slurpfile', 'repos', repos, '--slurpfile', 'groups', groups, program]),
   );
