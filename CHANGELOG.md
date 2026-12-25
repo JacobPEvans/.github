@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.5](https://github.com/JacobPEvans/.github/compare/v1.106.4...v1.106.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci-fix:** leave coding loop branches to the loop ([#510](https://github.com/JacobPEvans/.github/issues/510)) ([774ae46](https://github.com/JacobPEvans/.github/commit/774ae46ff9bc5d8365fe9c0c68c08798fc63a2f2))
+
 ## [1.106.4](https://github.com/JacobPEvans/.github/compare/v1.106.3...v1.106.4) (2026-12-24)
 
 
