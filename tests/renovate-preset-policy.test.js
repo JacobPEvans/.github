@@ -354,7 +354,6 @@ test('Renovate update, lock maintenance, and workflow retry windows use UTC', ()
   assert.deepEqual(preset.schedule, ['* 0-5 * * *']);
   assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 0-5 * * 5']);
   assert.deepEqual(preset.lockFileMaintenance.automergeSchedule, ['* 13-23 * * 6']);
-  assert.equal(preset.lockFileMaintenance.automerge, true);
   // Renovate skips the merge step outside `schedule` when this is false, so the merge window would never apply.
   assert.equal(preset.lockFileMaintenance.updateNotScheduled, true);
   const workflow = readFileSync('.github/workflows/renovate.yml', 'utf8');
@@ -382,10 +381,14 @@ test('untimestamped Nix lock refreshes still open and require a manual merge', (
   assert.equal(nixLock.enabled, true);
   assert.equal(nixLock.minimumReleaseAgeBehaviour, 'timestamp-optional');
   assert.equal(nixLock.automerge, false);
+});
 
-  const otherLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'pip_requirements', { nix: true });
-  assert.equal(otherLock.enabled, true);
-  assert.equal(otherLock.automerge, true);
+test('lock refreshes merge by themselves only where the lock tool holds young releases', () => {
+  for (const [manager, automerge] of [['pep621', true], ['bun', true], ['cargo', false], ['apm', false], ['nix', false]]) {
+    const lock = resolvePackagePolicy(undefined, 'lockFileMaintenance', manager, { nix: true });
+    assert.equal(lock.enabled, true, manager);
+    assert.equal(lock.automerge, automerge, manager);
+  }
 });
 
 test('release-age exceptions are limited to first-party, trusted-org, vulnerability alerts, and Claude Code', () => {

@@ -65,7 +65,7 @@
     "vulnerabilityFixStrategy": "highest"
   },
   "lockFileMaintenance": {
-    "description": "Lock-file maintenance opens its PR on Friday in the same 00:00-05:59Z window as other updates. Eligible lock refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:true lets Renovate reach the merge step outside the opening window; between the windows it rebuilds a branch only when it conflicts.",
+    "description": "Lock-file maintenance opens its PR on Friday in the same 00:00-05:59Z window as other updates. uv and bun refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass; the other managers wait for a manual merge. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:true lets Renovate reach the merge step outside the opening window; between the windows it rebuilds a branch only when it conflicts.",
     "enabled": true,
     "schedule": [
       "* 0-5 * * 5"
@@ -73,7 +73,7 @@
     "automergeSchedule": [
       "* 13-23 * * 6"
     ],
-    "automerge": true,
+    "automerge": false,
     "updateNotScheduled": true
   },
   "nix": {
@@ -613,6 +613,17 @@
         "digest"
       ],
       "enabled": false
+    },
+    {
+      "description": "Auto-merge lock refreshes only where the lock tool itself holds young releases: uv by exclude-newer, bun by minimumReleaseAge. A branch rebuilt after a conflict keeps that hold.",
+      "matchManagers": [
+        "pep621",
+        "bun"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "automerge": true
     },
     {
       "description": "Do not run npm lock-file maintenance: Renovate cannot enforce minimumReleaseAge for that update type, so package-manager guardrails must remain authoritative.",
