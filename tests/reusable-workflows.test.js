@@ -21,7 +21,7 @@ test('_ci-gate preserves the fork PR runner guard without forcing merge groups h
   const selectors = gate.split('\n').filter((line) =>
     /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
   );
-  assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 15, 'all caller-selected runners are covered');
   for (const line of selectors) {
     assert.doesNotMatch(line, /github\.event_name != 'merge_group'/, line.trim());
     assert.ok(line.includes('!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository'),

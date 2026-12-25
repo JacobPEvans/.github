@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { readdirSync, readFileSync } = require('node:fs');
 const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
@@ -30,7 +30,7 @@ test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay h
   const selectors = text.split('\n').filter((line) =>
     /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
   );
-  assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 15, 'all caller-selected runners are covered');
   const inputs = {
     runner_label: 'self-hosted-default',
     orchestration_runner: 'self-hosted-orchestration',
@@ -75,13 +75,13 @@ test('_ci-gate.yml: light checks take light_runner_label, falling back to runner
   for (const block of heavy) assert.ok(!block.includes('light_runner_label'));
 });
 
-test('a job takes a hosted runner by default only in a public repository', () => {
-  const required = ['conventions-check', 'main-source-gate', 'markdownlint', 'pr-automerge', 'pr-policy'];
-  const runners = [...required, '_ci-gate', '_flake-lock-fresh'].flatMap((name) =>
-    readFileSync(`.github/workflows/${name}.yml`, 'utf8').split('\n')
+test('a job without an App key takes a hosted runner by default only in a public repository', () => {
+  const required = ['conventions-check', 'main-source-gate', 'markdownlint', 'pr-policy'];
+  const runners = [...required, '_ci-gate'].flatMap((name) =>
+    readFileSync(`.github/workflows/${name}.yml`, 'utf8').split('\n  gate:\n')[0].split('\n')
       .filter((line) => /^ +(runs-on|default): .*(ubuntu|review)/.test(line)
         && !line.includes('inputs.')));
-  assert.equal(runners.length, 11);
+  assert.equal(runners.length, 8);
   for (const line of runners) {
     const pick = (isPrivate) => runInNewContext(line.match(/\$\{\{(.*)\}\}/)[1], {
       github: { event: { repository: { private: isPrivate } } },
@@ -98,3 +98,19 @@ for (const file of ['.github/workflows/_nix-validate.yml', '.github/workflows/_n
     assert.ok(lines[0].includes(`\${{ ${GUARD} }}`), `unguarded accept-flake-config: ${lines[0].trim()}`);
   });
 }
+
+test('a job that signs with an App key runs on a hosted runner unless its caller names another', () => {
+  const dir = '.github/workflows/';
+  const signing = readdirSync(dir).filter((file) => file.endsWith('.yml')).flatMap((file) => {
+    const text = readFileSync(dir + file, 'utf8');
+    return text.split(/\n(?=  [\w-]+:\n)/).filter((job) => /^\s+private-key: /m.test(job) && /^ {4}runs-on: /m.test(job))
+      .map((job) => {
+        const label = job.match(/^ {4}runs-on: (.*)$/m)[1];
+        const input = label.match(/^\$\{\{ inputs\.(\w+) \}\}$/)?.[1];
+        const runner = input ? text.match(new RegExp(`^ {6}${input}:\\n(?: {8,}.*\\n)*? {8}default: (.*)$`, 'm'))?.[1] : label;
+        return [`${file}: ${job.trim().split(':')[0]}`, runner];
+      });
+  });
+  assert.ok(signing.length >= 11, `jobs found: ${signing.length}`);
+  for (const [name, runner] of signing) assert.match(runner ?? 'none', /^ubuntu-[\d.]+$/, name);
+});
