@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.7](https://github.com/JacobPEvans/.github/compare/v1.106.6...v1.106.7) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** run the shared checks of private repositories on our own runners ([#514](https://github.com/JacobPEvans/.github/issues/514)) ([3ef26cc](https://github.com/JacobPEvans/.github/commit/3ef26cc40cfed4ccbdaeadb219e08950b6834998))
+
 ## [1.106.6](https://github.com/JacobPEvans/.github/compare/v1.106.5...v1.106.6) (2026-12-25)
 
 
