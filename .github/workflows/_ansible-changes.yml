@@ -87,6 +87,7 @@ jobs:
         ${{ inputs.full_suite
             || (steps.filter.outputs.ansible == 'true'
             && steps.nondocs.outputs.match == 'true')
+            || github.event_name == 'schedule'
             || (github.event_name == 'push'
             && github.ref == 'refs/heads/main') }}
       # False when the selector mapped the change to no scenario ([]), so a
@@ -97,13 +98,14 @@ jobs:
             && (inputs.full_suite
             || (steps.filter.outputs.molecule == 'true'
             && steps.nondocs.outputs.match == 'true')
+            || github.event_name == 'schedule'
             || (github.event_name == 'push'
             && github.ref == 'refs/heads/main'))
             && steps.scenario_scope.outputs.scenarios != '[]' }}
       renovate_config: ${{ inputs.full_suite || steps.filter.outputs.renovate_config == 'true' }}
       renovate_config_present: ${{ steps.renovate-config-file.outputs.present }}
       # Normalize ONCE for every consumer: an empty string means all scenarios
-      # only after a push to main; focused PRs and branch pushes use mapped
+      # only after a push to main or at night; focused PRs and branch pushes use mapped
       # scenarios or [] when caller contracts cover the change.
       molecule_scenarios: ${{ steps.scenario_scope.outputs.scenarios }}
       # Every scenario discovery found, so a caller can run the full discovered
@@ -411,7 +413,8 @@ jobs:
           SELECTED_SCENARIOS: ${{ steps.scenario_selection.outputs.scenarios }}
           FULL_PROFILE: ${{ steps.unmapped.outputs.full_profile || steps.scenario_selection.outputs.full_profile }}
         run: |
-          if [[ "$FULL_SUITE" == true || ( "$EVENT_NAME" == push && "$REF" == refs/heads/main ) ]]; then
+          if [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule ||
+                ( "$EVENT_NAME" == push && "$REF" == refs/heads/main ) ]]; then
             printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ "$FULL_PROFILE" == true ]]; then
             printf 'scenarios=\n' >> "$GITHUB_OUTPUT"

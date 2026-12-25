@@ -407,6 +407,22 @@ test('the molecule output is false when the selector maps the change to no scena
   );
 });
 
+test('a nightly run selects the full suite like a push to main', () => {
+  const step = ansibleChanges.slice(ansibleChanges.indexOf('- name: Publish Molecule scenario selection'));
+  const script = step.match(/\n {8}run: \|\n((?: {10}[^\n]*(?:\n|$))*)/)[1].replace(/^ {10}/gm, '');
+  const select = (event, ref) => {
+    const output = join(mkdtempSync(join(tmpdir(), 'ansible-ci-nightly-')), 'github-output');
+    execFileSync('bash', ['-e', '-c', script], {
+      env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, EVENT_NAME: event, REF: ref, FULL_SUITE: 'false', FULL_PROFILE: '', SELECTED_SCENARIOS: '' },
+    });
+    return readFileSync(output, 'utf8').trim();
+  };
+  assert.equal(select('schedule', 'refs/heads/develop'), 'scenarios=');
+  assert.equal(select('push', 'refs/heads/main'), 'scenarios=');
+  assert.equal(select('pull_request', 'refs/pull/1/merge'), 'scenarios=[]');
+  assert.equal(ansibleChanges.match(/\|\| github\.event_name == 'schedule'/g).length, 2);
+});
+
 test('a Markdown-only change selects no lint or Molecule outside the push to main', () => {
   assert.match(
     ansibleChanges,
