@@ -133,6 +133,9 @@
 #     && inputs.runner_label || 'ubuntu-24.04'
 # The orchestration jobs (`changes`, `gate`) substitute
 # `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
+# The defaults of these inputs follow the caller's visibility: a private
+# repository gets `self-hosted` for the heavy checks and `review` for the
+# orchestration and light ones, a public one gets ubuntu-24.04.
 # A fork PR must never execute fork-author-controlled code on a caller's
 # self-hosted runners. Merge groups use the caller's label, as push and
 # same-repository PR runs do: queue membership already passed branch rules and
@@ -1138,7 +1141,9 @@ jobs:
       actions: read
       contents: read
     steps:
+      # The image of our own review pool holds Node 24.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           node-version: '22'
       # The run report is non-blocking; the aggregator is required to produce

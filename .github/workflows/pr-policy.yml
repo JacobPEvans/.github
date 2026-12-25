@@ -34,7 +34,7 @@ jobs:
             scripts/pr-policy.py
             scripts/pr-policy-diff.sh
           sparse-checkout-cone-mode: false
-      # Both runner images hold this version, and the system Python of ours has no pip.
+      # The hosted image and the image of the review pool both hold this version; the pool's system Python has no pip.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'

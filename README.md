@@ -118,6 +118,9 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 
+In a private repository the heavy checks run on `self-hosted` and the light and orchestration ones on `review`, unless
+the caller sets a runner input. A public repository gets GitHub-hosted runners.
+
 CI Gate concurrency is scoped by repository and PR (or ref); a newer `pull_request` run cancels only an
 earlier run for the same PR. `merge_group` and `push` runs are never cancelled by concurrency. The AI Merge
 Gate also runs on `closed`, so closing a PR cancels its review work.
