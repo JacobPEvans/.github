@@ -4,12 +4,11 @@
 # bill one runner minute, not two. The denylist steps run even when a gitleaks
 # step fails, so both results always appear:
 #
-#   - gitleaks — two gitleaks-action scans: a public base ruleset
-#     written inline (built-in rules minus generic-api-key), then the org
-#     GITLEAKS_PRIVATE_CONFIG materialized to a runner-local file, failing by
-#     name when that secret arrives empty. PR comments, the SARIF artifact and the
-#     job summary are all disabled, and the action runs gitleaks with
-#     --redact — a catch never echoes the matched secret.
+#   - gitleaks — two scans of every commit from the pull request's base to its
+#     head: a public base ruleset written inline (built-in rules minus
+#     generic-api-key), then the org GITLEAKS_PRIVATE_CONFIG materialized to a
+#     runner-local file, failing by name when that secret arrives empty.
+#     gitleaks runs with --redact — a catch never echoes the matched secret.
 #   - disclosure denylist — a fixed-string scan against the org
 #     DISCLOSURE_DENYLIST secret (one term per line), run by
 #     scripts/disclosure-denylist-scan.sh over the PR diff plus the PR title
@@ -38,8 +37,8 @@ on:
         description: Org gitleaks ruleset (dryvist org secret). Required.
         required: true
       GITLEAKS_LICENSE_KEY:
-        description: Org gitleaks-action license key. Required.
-        required: true
+        description: Not read. Declared so that a caller may still pass it.
+        required: false
       DISCLOSURE_DENYLIST:
         description: >-
           Org denylist, one fixed string per line (dryvist org secret).
@@ -58,6 +57,8 @@ jobs:
     name: Disclosure scan
     runs-on: ${{ inputs.runner_label }}
     timeout-minutes: 2
+    env:
+      RANGE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}..${{ github.event.pull_request.head.sha || 'HEAD' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -78,34 +79,6 @@ jobs:
           disabledRules = ["generic-api-key"]
           EOF
 
-      # gitleaks-action downloads its binary to $TMPDIR/gitleaks.tmp when the
-      # cache restore misses, and refuses to overwrite that file. Each call
-      # here gets its own TMPDIR under runner.temp, so a later call in this job
-      # never meets the file an earlier call left.
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        id: gitleaks-first
-        continue-on-error: true
-        env:
-          TMPDIR: ${{ runner.temp }}/gitleaks-base
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
-          GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          GITLEAKS_ENABLE_SUMMARY: "false"
-
-      - name: Retry gitleaks
-        if: ${{ steps.gitleaks-first.outcome == 'failure' }}
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          TMPDIR: ${{ runner.temp }}/gitleaks-base-retry
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
-          GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          GITLEAKS_ENABLE_SUMMARY: "false"
-
       # An empty secret used to fall back silently to the built-in rules, so the
       # private ruleset never ran. Fail by name instead.
       - name: Materialize the org private ruleset
@@ -118,29 +91,21 @@ jobs:
           fi
           printf '%s' "$GITLEAKS_PRIVATE_CONFIG" > "$RUNNER_TEMP/gitleaks-private.toml"
 
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        id: gitleaks-private-first
-        continue-on-error: true
-        env:
-          TMPDIR: ${{ runner.temp }}/gitleaks-private
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
-          GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          GITLEAKS_ENABLE_SUMMARY: "false"
+      - name: Install gitleaks 8.24.3
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --connect-timeout 10 -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
 
-      - name: Retry gitleaks (private ruleset)
-        if: ${{ steps.gitleaks-private-first.outcome == 'failure' }}
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          TMPDIR: ${{ runner.temp }}/gitleaks-private-retry
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}
-          GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          GITLEAKS_ENABLE_SUMMARY: "false"
+      # Both scans read every commit of RANGE, however it came in. For a merge commit, --remerge-diff shows
+      # what the merge itself wrote. A range that git cannot read fails the scan.
+      - name: Scan every commit with the public base ruleset
+        run: '"$RUNNER_TEMP/gitleaks" git --config "$RUNNER_TEMP/gitleaks-base.toml" --redact --verbose --log-opts="--remerge-diff $RANGE"'
+
+      - name: Scan every commit with the org private ruleset
+        if: ${{ !cancelled() }}
+        run: '"$RUNNER_TEMP/gitleaks" git --config "$RUNNER_TEMP/gitleaks-private.toml" --redact --verbose --log-opts="--remerge-diff $RANGE"'
 
       # The denylist steps below run even after a gitleaks failure, as the separate
       # job did; the checkout above (full history) serves both scans.
