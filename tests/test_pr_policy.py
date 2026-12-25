@@ -121,6 +121,8 @@ jobs:
     with:
       runner_label: macos-15
   own:
+    env:
+      IMAGE: macos-13
     runs-on: [self-hosted, macOS, ARM64]
 """
         for private, expected in (("true", [5, 7, 11, 16]), ("false", [])):

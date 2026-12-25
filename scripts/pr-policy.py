@@ -237,8 +237,15 @@ def analyze(path: Path, source: str) -> list[tuple[int, str, str]]:
             )
 
     if os.environ.get("REPO_PRIVATE") == "true":
+        # The places that can choose a runner; an environment value or a step never does.
+        places = [get(root, "on")] + [get(job, key) for _, _, job in jobs for key in ("runs-on", "strategy", "with")]
+        spans = [(node.start_mark.index, node.end_mark.index) for node in places if node is not None]
         for token in yaml.scan(source):
-            if isinstance(token, yaml.ScalarToken) and HOSTED_MACOS.fullmatch(token.value):
+            if (
+                isinstance(token, yaml.ScalarToken)
+                and HOSTED_MACOS.fullmatch(token.value)
+                and any(start <= token.start_mark.index < end for start, end in spans)
+            ):
                 violations.append(
                     (
                         token.start_mark.line + 1,
