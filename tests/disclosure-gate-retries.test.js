@@ -5,35 +5,16 @@ const { readFileSync } = require('node:fs');
 const test = require('node:test');
 
 const workflow = readFileSync('.github/workflows/_disclosure-gate.yml', 'utf8');
-const gitleaksAction = 'gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0';
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const count = (s) => (workflow.match(new RegExp(escape(s), 'g')) || []).length;
 
-test('gitleaks runs two scans, each retried once, with its redacted non-reporting configuration', () => {
-  assert.equal(count(`uses: ${gitleaksAction}`), 4);
-  for (const id of ['gitleaks-first', 'gitleaks-private-first']) {
-    assert.match(workflow, new RegExp(`uses: ${escape(gitleaksAction)}\\n\\s+id: ${id}\\n\\s+continue-on-error: true`));
-    assert.match(workflow, new RegExp(`if: \\$\\{\\{ steps\\.${id}\\.outcome == 'failure' \\}\\}\\n\\s+uses: ${escape(gitleaksAction)}`));
-  }
-
-  for (const setting of [
-    'GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
-    'GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE_KEY }}',
-    'GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"',
-    'GITLEAKS_ENABLE_COMMENTS: "false"',
-    'GITLEAKS_ENABLE_SUMMARY: "false"',
-  ]) {
-    assert.equal(count(setting), 4, setting);
-  }
-  assert.equal(count('GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-base.toml'), 2);
-  assert.equal(count('GITLEAKS_CONFIG: ${{ runner.temp }}/gitleaks-private.toml'), 2);
+test('gitleaks scans with both rulesets, redacted, also when the first scan fails', () => {
+  const scans = [...workflow.matchAll(/^ {8}run: '"\$RUNNER_TEMP\/gitleaks" git --config "\$RUNNER_TEMP\/gitleaks-(\w+)\.toml" --redact /gm)];
+  assert.deepEqual(scans.map((m) => m[1]), ['base', 'private']);
+  assert.match(workflow, /- name: Scan every commit with the org private ruleset\n\s+if: \$\{\{ !cancelled\(\) \}\}\n/);
   assert.match(workflow, /timeout-minutes: 2$/m);
 });
 
-test('each gitleaks call downloads into its own TMPDIR under runner.temp', () => {
-  const dirs = [...workflow.matchAll(/^\s+TMPDIR: \$\{\{ runner\.temp \}\}\/(\S+)$/gm)].map((m) => m[1]);
-  assert.equal(dirs.length, count(`uses: ${gitleaksAction}`));
-  assert.equal(new Set(dirs).size, dirs.length);
+test('the gitleaks download is retried and checked against its pinned digest before it is unpacked', () => {
+  assert.match(workflow, /curl -fsSL --retry 3 --retry-all-errors [\s\S]+?\n\s+echo "[0-9a-f]{64} {2}\$RUNNER_TEMP\/gitleaks\.tar\.gz" \| sha256sum -c -\n\s+tar -xzf /);
 });
 
 test('the public base keeps the built-in rules and disables only generic-api-key', () => {
