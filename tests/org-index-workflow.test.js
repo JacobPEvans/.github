@@ -19,7 +19,7 @@ test('the rendered index stays within the lint limits by construction', () => {
   assert.match(render, /def wrap\(\$width\)/, 'long descriptions must be wrapped onto continuation lines');
   assert.match(render, /wrap\(156\)/, 'wrapping must stay under the 160 column lint limit');
   assert.doesNotMatch(render, /\| Repository \| Description \| Topics \|/, 'table rows cannot be wrapped');
-  assert.match(render, /groups\(\$archived; " \(archived\)"\)/, 'archived group headings must not repeat the active ones');
+  assert.match(render, /sections\(\$archived; " \(archived\)"\)/, 'archived group headings must not repeat the active ones');
   assert.match(render, /printf '# %s\\n\\n<!-- org-index:start -->/, 'a new profile file must start with a top-level heading');
   assert.doesNotMatch(render, /"[_*]No /, 'empty-state text has no emphasis: markdownlint and Prettier want different marks');
 });

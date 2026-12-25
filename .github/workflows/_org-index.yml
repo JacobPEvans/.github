@@ -106,7 +106,7 @@ jobs:
                 | wrap(156)
               );
             def table($items): $items | map(item) | join("\n");
-            def groups($items; $suffix):
+            def sections($items; $suffix):
               $items | group_by(.position) | map(
                 "### \(.[0].heading)\($suffix)\n\n" + table(.)
               ) | join("\n\n");
@@ -129,9 +129,9 @@ jobs:
                   "| [\(.title)](https://github.com/topics/group-\(.const)) | \(.description | cell) | " +
                   "\($active | map(select(.group == "group-" + $group.const)) | length) |\n") | join("")) +
                 "\n## Repositories\n\n" +
-                (if ($active | length) > 0 then groups($active; "") else "No repositories." end) +
+                (if ($active | length) > 0 then sections($active; "") else "No repositories." end) +
                 "\n\n## Archived repositories (\($archived | length))\n\n" +
-                (if ($archived | length) > 0 then groups($archived; " (archived)") else "No archived repositories." end)
+                (if ($archived | length) > 0 then sections($archived; " (archived)") else "No archived repositories." end)
               ),
               llms: (
                 "# \($org)\n\nRepository index for the \($org) GitHub organization.\n\n## Repositories\n\n" +
