@@ -75,6 +75,22 @@ test('_ci-gate.yml: light checks take light_runner_label, falling back to runner
   for (const block of heavy) assert.ok(!block.includes('light_runner_label'));
 });
 
+test('a job takes a hosted runner by default only in a public repository', () => {
+  const required = ['conventions-check', 'main-source-gate', 'markdownlint', 'pr-automerge', 'pr-policy'];
+  const runners = [...required, '_ci-gate', '_flake-lock-fresh'].flatMap((name) =>
+    readFileSync(`.github/workflows/${name}.yml`, 'utf8').split('\n')
+      .filter((line) => /^ +(runs-on|default): .*(ubuntu|review)/.test(line)
+        && !line.includes('inputs.')));
+  assert.equal(runners.length, 11);
+  for (const line of runners) {
+    const pick = (isPrivate) => runInNewContext(line.match(/\$\{\{(.*)\}\}/)[1], {
+      github: { event: { repository: { private: isPrivate } } },
+    });
+    assert.match(pick(true), /^(review|self-hosted)$/, line.trim());
+    assert.match(pick(false), /^(ubuntu-2[46]\.04)?$/, line.trim());
+  }
+});
+
 for (const file of ['.github/workflows/_nix-validate.yml', '.github/workflows/_nix-build.yml']) {
   test(`${file}: flake nixConfig is trusted only outside fork pull requests`, () => {
     const lines = readFileSync(file, 'utf8').split('\n').filter((line) => line.includes('accept-flake-config ='));

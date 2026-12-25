@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   policy:
     name: Workflow Policy
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read
@@ -34,6 +34,10 @@ jobs:
             scripts/pr-policy.py
             scripts/pr-policy-diff.sh
           sparse-checkout-cone-mode: false
+      # Both runner images hold this version, and the system Python of ours has no pip.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
       - name: Install the YAML parser
         run: python3 -m pip install --disable-pip-version-check --no-warn-script-location --target "$RUNNER_TEMP/pr-policy-deps" 'PyYAML>=6.0.2,<7'
       # Only lines the PR adds or changes are checked, so existing debt never blocks an unrelated PR.
@@ -58,7 +62,7 @@ jobs:
   pr-title:
     name: PR Title
     if: ${{ contains(fromJSON('["opened", "edited", "synchronize", "reopened"]'), github.event.action) }}
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read

@@ -59,7 +59,7 @@ jobs:
       && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
       && !startsWith(github.event.pull_request.head.ref, 'agent/zcode/')
       && !startsWith(github.event.pull_request.head.ref, 'renovate/') }}
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read
@@ -148,7 +148,7 @@ jobs:
       ${{ github.event.action == 'labeled'
       && github.event.label.name == 'human:review'
       && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read

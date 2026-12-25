@@ -24,7 +24,7 @@ concurrency:
 jobs:
   markdownlint:
     name: Lint
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     steps:
       - name: Checkout target repo
