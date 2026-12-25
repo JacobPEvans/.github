@@ -692,6 +692,17 @@
       "enabled": false
     },
     {
+      "description": "Repositories whose code moves to group repositories take vulnerability fixes only; vulnerabilityAlerts overrides this rule.",
+      "matchRepositories": [
+        "dryvist/ansible-proxmox",
+        "dryvist/ansible-proxmox-ai",
+        "dryvist/ansible-proxmox-apps",
+        "dryvist/iac-platform",
+        "dryvist/tofu-proxmox"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Keep shared AI workflow dependencies on the v2 release line in these repositories.",
       "matchManagers": [
         "github-actions"

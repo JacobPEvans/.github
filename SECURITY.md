@@ -17,7 +17,8 @@ Renovate consumers use this repository's shared presets. Minor, patch and
 digest updates open in one grouped PR per repository and each major update
 opens its own PR, every day 00:00-05:59Z.
 Security updates from Renovate vulnerability alerts open at any time after a
-one-day stabilization hold.
+one-day stabilization hold. Repositories whose code moves to group repositories
+take these security updates only; `renovate-presets.json` lists them.
 
 | Update | Stabilization | Review and merge |
 | --- | --- | --- |

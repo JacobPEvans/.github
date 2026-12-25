@@ -315,6 +315,18 @@ test('jpe-cribl shared reusable workflows stay on tags and can still receive maj
   assert.equal(major.pinDigests, false);
 });
 
+test('repositories whose code is moving take vulnerability fixes only', () => {
+  for (const name of ['ansible-proxmox', 'ansible-proxmox-ai', 'ansible-proxmox-apps', 'iac-platform', 'tofu-proxmox']) {
+    for (const [packageName, updateType] of [['lodash', 'major'], ['jpe-ansible/tool', 'patch'], [undefined, 'lockFileMaintenance']]) {
+      const policy = resolvePackagePolicy(packageName, updateType, undefined, { nix: true, repository: `dryvist/${name}` });
+      assert.equal(policy.enabled, false, `${name} ${updateType}`);
+    }
+  }
+  assert.equal(resolvePackagePolicy('lodash', 'major', undefined, { repository: 'dryvist/homelab-wall' }).enabled, true);
+  // Renovate applies this block as `force` on an alert, so its `enabled` wins over the rule above.
+  assert.equal(preset.vulnerabilityAlerts.enabled, true);
+});
+
 test('Terraform lock maintenance cannot move provider locks past declared pins', () => {
   const terraformLockRule = findRule(
     preset,
