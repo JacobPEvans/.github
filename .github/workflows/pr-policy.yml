@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   policy:
     name: Workflow Policy
-    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
+    runs-on: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix"]'), github.repository_owner) && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read
@@ -63,7 +63,7 @@ jobs:
   pr-title:
     name: PR Title
     if: ${{ contains(fromJSON('["opened", "edited", "synchronize", "reopened"]'), github.event.action) }}
-    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
+    runs-on: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix"]'), github.repository_owner) && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     permissions:
       contents: read

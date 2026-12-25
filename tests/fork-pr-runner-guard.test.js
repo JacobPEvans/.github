@@ -75,7 +75,7 @@ test('_ci-gate.yml: light checks take light_runner_label, falling back to runner
   for (const block of heavy) assert.ok(!block.includes('light_runner_label'));
 });
 
-test('a job without an App key takes a hosted runner by default only in a public repository', () => {
+test('a job without an App key takes an own runner by default only in a private repository of a listed owner', () => {
   const required = ['conventions-check', 'main-source-gate', 'markdownlint', 'pr-policy'];
   const runners = [...required, '_ci-gate'].flatMap((name) =>
     readFileSync(`.github/workflows/${name}.yml`, 'utf8').split('\n  gate:\n')[0].split('\n')
@@ -83,11 +83,16 @@ test('a job without an App key takes a hosted runner by default only in a public
         && !line.includes('inputs.')));
   assert.equal(runners.length, 8);
   for (const line of runners) {
-    const pick = (isPrivate) => runInNewContext(line.match(/\$\{\{(.*)\}\}/)[1], {
-      github: { event: { repository: { private: isPrivate } } },
+    const pick = (isPrivate, owner) => runInNewContext(line.match(/\$\{\{(.*)\}\}/)[1], {
+      contains: (list, item) => list.includes(item),
+      fromJSON: JSON.parse,
+      github: { event: { repository: { private: isPrivate } }, repository_owner: owner },
     });
-    assert.match(pick(true), /^(review|self-hosted)$/, line.trim());
-    assert.match(pick(false), /^(ubuntu-2[46]\.04)?$/, line.trim());
+    for (const owner of ['dryvist', 'jpe-ansible', 'jpe-nix']) {
+      assert.match(pick(true, owner), /^(review|self-hosted)$/, line.trim());
+      assert.match(pick(false, owner), /^(ubuntu-2[46]\.04)?$/, line.trim());
+    }
+    assert.match(pick(true, 'another-owner'), /^(ubuntu-2[46]\.04)?$/, line.trim());
   }
 });
 
