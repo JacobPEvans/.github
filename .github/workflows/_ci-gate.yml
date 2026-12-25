@@ -134,9 +134,9 @@
 # The orchestration job `changes` substitutes `inputs.orchestration_runner`
 # for `inputs.runner_label` in that expression. `gate` signs with an App key,
 # so it always uses a hosted runner.
-# The defaults of these inputs follow the caller's visibility: a private
-# repository gets `self-hosted` for the heavy checks and `review` for the
-# orchestration and light ones, a public one gets ubuntu-24.04.
+# The defaults of these inputs follow the caller: a private repository of an
+# owner whose runner group admits it gets `self-hosted` for the heavy checks and
+# `review` for the orchestration and light ones, any other gets ubuntu-24.04.
 # A fork PR must never execute fork-author-controlled code on a caller's
 # self-hosted runners. Merge groups use the caller's label, as push and
 # same-repository PR runs do: queue membership already passed branch rules and
@@ -406,21 +406,21 @@ on:
           (`Nix Validate`, `Shared Checks`, `Python Security`),
           so a single input migrates the checks. `Detect Changes` uses
           `orchestration_runner` instead, and `Merge Gate` is always hosted.
-          Defaults to self-hosted in a private repository, where hosted minutes
-          are billed, and to ubuntu-24.04 in a public one.
+          Defaults to self-hosted in a private repository of a listed owner,
+          where hosted minutes are billed, and to ubuntu-24.04 in any other.
         type: string
         required: false
-        default: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-24.04' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix"]'), github.repository_owner) && 'self-hosted' || 'ubuntu-24.04' }}
 
       orchestration_runner:
         description: >-
           GitHub Actions runner label for `Detect Changes`. Defaults to the review pool in a private
-          repository, apart from the pool of the heavy checks, and to a
-          GitHub-hosted image in a public one. Subject to the same fork-PR
+          repository of a listed owner, apart from the pool of the heavy checks, and to a
+          GitHub-hosted image in any other. Subject to the same fork-PR
           guard as `runner_label`.
         type: string
         required: false
-        default: ${{ github.event.repository.private && 'review' || 'ubuntu-24.04' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix"]'), github.repository_owner) && 'review' || 'ubuntu-24.04' }}
 
       nix_validate_runner_label:
         description: >-
@@ -440,12 +440,12 @@ on:
           `Agent Patch Guard`, `Agent PR Body` and `Renovate Annotations`. They need no private
           network or large machine, so a caller whose `runner_label` is a small
           self-hosted pool can send them elsewhere and keep that pool for the
-          heavy checks. Defaults to the review pool in a private repository.
-          Empty, the default in a public one, means "same as runner_label".
+          heavy checks. Defaults to the review pool in a private repository of a listed owner.
+          Empty, the default in any other, means "same as runner_label".
           Subject to the same fork-PR guard.
         type: string
         required: false
-        default: ${{ github.event.repository.private && 'review' || '' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix"]'), github.repository_owner) && 'review' || '' }}
 
       nix_validate_timeout_minutes:
         description: >-
