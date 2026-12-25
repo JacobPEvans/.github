@@ -355,7 +355,8 @@ test('Renovate update, lock maintenance, and workflow retry windows use UTC', ()
   assert.deepEqual(preset.lockFileMaintenance.schedule, ['* 0-5 * * 5']);
   assert.deepEqual(preset.lockFileMaintenance.automergeSchedule, ['* 13-23 * * 6']);
   assert.equal(preset.lockFileMaintenance.automerge, true);
-  assert.equal(preset.lockFileMaintenance.updateNotScheduled, false);
+  // Renovate skips the merge step outside `schedule` when this is false, so the merge window would never apply.
+  assert.equal(preset.lockFileMaintenance.updateNotScheduled, true);
   const workflow = readFileSync('.github/workflows/renovate.yml', 'utf8');
   const crons = [...workflow.matchAll(/^\s*- cron: "([^"]+)"$/gm)].map((match) => match[1]);
   assert.deepEqual(crons, ['23 * * * *', '43 0-5 * * *']);
