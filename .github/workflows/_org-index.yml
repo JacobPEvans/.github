@@ -80,14 +80,15 @@ jobs:
 
           gh api --paginate "orgs/$ORG/repos?type=$SCOPE&per_page=100" --jq '.[] | {
               name, description, url: .html_url, isArchived: .archived,
-              repositoryTopics: [.topics[]? | {name: .}],
-              family: (.custom_properties.family // "")
+              topics: [.topics[]? | select(startswith("group-") | not)],
+              group: ([.topics[]? | select(startswith("group-"))][0] // "")
             }' | jq -s '.' > "$RUNNER_TEMP/repos.json"
-          jq '[.[] | {name, family}]' "$RUNNER_TEMP/repos.json" > "$RUNNER_TEMP/families.json"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            'repos/jpe-ansible/homelab-contracts/contents/schemas/groups-v1.json?ref=v5' > "$RUNNER_TEMP/groups.json"
 
           jq -n --arg org "$ORG" \
             --slurpfile repos "$RUNNER_TEMP/repos.json" \
-            --slurpfile families "$RUNNER_TEMP/families.json" '
+            --slurpfile groups "$RUNNER_TEMP/groups.json" '
             def cell:
               tostring | gsub("[\\r\\n|]"; " ")
               | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
@@ -101,29 +102,36 @@ jobs:
             def item:
               "- " + (
                 "[\(.name)](\(.url)): \((.description // "—") | cell)" +
-                ((.repositoryTopics // []) | map(.name) | if length > 0 then " (topics: \(join(", ") | cell))" else "" end)
+                (.topics | if length > 0 then " (topics: \(join(", ") | cell))" else "" end)
                 | wrap(156)
               );
             def table($items): $items | map(item) | join("\n");
-            def groups($items; $suffix):
-              $items | group_by(.family) | map(
-                "### \(.[0].family | cell)\($suffix)\n\n" + table(.)
+            def sections($items; $suffix):
+              $items | group_by(.position) | map(
+                "### \(.[0].heading)\($suffix)\n\n" + table(.)
               ) | join("\n\n");
-            ($families[0] | map({key: .name, value: .family}) | from_entries) as $family_by_repo |
+            $groups[0].oneOf as $list |
             ($repos[0]
-              | map(. + {
-                  family: (if ($family_by_repo[.name] // "") == ""
-                    then "Other" else $family_by_repo[.name] end)
+              | map(. as $repo | ($list | map("group-" + .const) | index($repo.group)) as $position | . + {
+                  position: ($position // ($list | length)),
+                  heading: (if $position then $list[$position].title else "Other" end)
                 })
-              | sort_by((.family | ascii_downcase), (.name | ascii_downcase))) as $all |
+              | sort_by(.position, (.name | ascii_downcase))) as $all |
             ($all | map(select(.isArchived | not))) as $active |
             ($all | map(select(.isArchived))) as $archived |
             {
               markdown: (
-                "## Repositories\n\n" +
-                (if ($active | length) > 0 then groups($active; "") else "No repositories." end) +
+                "## Groups\n\n" +
+                "Every repository, state, deployment, secret, dashboard, alert and page belongs to exactly one of these groups.\n" +
+                "The list has [one source](https://github.com/jpe-ansible/homelab-contracts/blob/v5/schemas/groups-v1.json).\n\n" +
+                "| Group | What belongs to it | Here |\n| --- | --- | --- |\n" +
+                ($list | map(. as $group |
+                  "| [\(.title)](https://github.com/topics/group-\(.const)) | \(.description | cell) | " +
+                  "\($active | map(select(.group == "group-" + $group.const)) | length) |\n") | join("")) +
+                "\n## Repositories\n\n" +
+                (if ($active | length) > 0 then sections($active; "") else "No repositories." end) +
                 "\n\n## Archived repositories (\($archived | length))\n\n" +
-                (if ($archived | length) > 0 then groups($archived; " (archived)") else "No archived repositories." end)
+                (if ($archived | length) > 0 then sections($archived; " (archived)") else "No archived repositories." end)
               ),
               llms: (
                 "# \($org)\n\nRepository index for the \($org) GitHub organization.\n\n## Repositories\n\n" +
