@@ -7,12 +7,11 @@ on:
     inputs:
       runner_label:
         description: >-
-          GitHub Actions runner label. Defaults to the review pool in a private
-          repository, where hosted minutes are billed, and to ubuntu-24.04 in a
-          public one.
+          GitHub Actions runner label. Defaults to the GitHub-hosted ubuntu-24.04
+          image. Pass a self-hosted label to opt the calling repo into on-prem runners.
         type: string
         required: false
-        default: ${{ github.event.repository.private && 'review' || 'ubuntu-24.04' }}
+        default: ubuntu-24.04
       freeze_runner_label:
         description: >-
           Deprecated and ignored. The release-freeze job was removed; the input stays declared so callers that still pass it keep running.

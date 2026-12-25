@@ -54,11 +54,11 @@ on:
         default: false
       runner_label:
         description: >-
-          GitHub Actions runner label. Defaults to the review pool in a private
-          repository and to ubuntu-24.04 in a public one.
+          GitHub Actions runner label. Defaults to ubuntu-24.04; pass a
+          self-hosted label to match the rest of the calling workflow.
         type: string
         required: false
-        default: ${{ github.event.repository.private && 'review' || 'ubuntu-24.04' }}
+        default: ubuntu-24.04
     secrets:
       GH_APP_PRIVATE_KEY:
         required: true
