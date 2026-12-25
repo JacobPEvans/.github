@@ -121,12 +121,12 @@ jobs:
             ($all | map(select(.isArchived))) as $archived |
             {
               markdown: (
-                "## The \($list | length) groups\n\n" +
-                "Everything belongs to exactly one group: repository, state, deployment, secret, dashboard, alert and page.\n" +
-                "The list has [one source](https://github.com/jpe-ansible/homelab-contracts/blob/main/schemas/groups-v1.json).\n\n" +
+                "## Groups\n\n" +
+                "Every repository, state, deployment, secret, dashboard, alert and page belongs to exactly one of these groups.\n" +
+                "The list has [one source](https://github.com/jpe-ansible/homelab-contracts/blob/v5/schemas/groups-v1.json).\n\n" +
                 "| Group | What belongs to it | Here |\n| --- | --- | --- |\n" +
                 ($list | map(. as $group |
-                  "| [\(.title)](https://github.com/topics/group-\(.const)) | \(.description) | " +
+                  "| [\(.title)](https://github.com/topics/group-\(.const)) | \(.description | cell) | " +
                   "\($active | map(select(.group == "group-" + $group.const)) | length) |\n") | join("")) +
                 "\n## Repositories\n\n" +
                 (if ($active | length) > 0 then groups($active; "") else "No repositories." end) +
