@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.2](https://github.com/JacobPEvans/.github/compare/v1.107.1...v1.107.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** use own runners only for owners whose runner group admits them ([#521](https://github.com/JacobPEvans/.github/issues/521)) ([48590b0](https://github.com/JacobPEvans/.github/commit/48590b04ece0d7d2cbeafa3551da61ebed22f525))
+
 ## [1.107.1](https://github.com/JacobPEvans/.github/compare/v1.107.0...v1.107.1) (2026-12-25)
 
 
