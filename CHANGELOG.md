@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.3](https://github.com/JacobPEvans/.github/compare/v1.107.2...v1.107.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **renovate:** take vulnerability fixes only in repositories whose code is moving ([#523](https://github.com/JacobPEvans/.github/issues/523)) ([e3115bb](https://github.com/JacobPEvans/.github/commit/e3115bbedf209272b2920ca258fb725d7651c07a))
+
 ## [1.107.2](https://github.com/JacobPEvans/.github/compare/v1.107.1...v1.107.2) (2026-12-25)
 
 
