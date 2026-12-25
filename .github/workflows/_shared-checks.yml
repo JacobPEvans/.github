@@ -63,23 +63,31 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: false
+          # The temporary directory of the job, which our own runners keep in memory.
+          cache-local-path: ${{ runner.temp }}/uv-cache
 
+      # On our own runners a fresh install takes less time than saving this cache.
       - name: Restore the installed hooks
+        if: ${{ runner.environment == 'github-hosted' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.cache/pre-commit
+          path: ${{ runner.temp }}/pre-commit
           key: shared-checks-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ hashFiles('.gh-shared/precommit/shared.yaml') }}
 
       - name: Run the shared checks
         env:
+          PRE_COMMIT_HOME: ${{ runner.temp }}/pre-commit
+          npm_config_cache: ${{ runner.temp }}/npm
           NEVER: ${{ inputs.skip }}
           CHANGED_ONLY: detect-private-key,${{ inputs.changed_files_only }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: |
           # renovate: datasource=pypi depName=pre-commit
           PRE_COMMIT_VERSION="4.5.1"
-          export SHARED_CHECKS="$PWD/.gh-shared" TIKTOKEN_CACHE_DIR="$HOME/.cache/pre-commit/tiktoken"
-          checks() { uvx "pre-commit@$PRE_COMMIT_VERSION" run --config "$SHARED_CHECKS/precommit/shared.yaml" --color always "$@"; }
+          # renovate: datasource=pypi depName=pre-commit-uv
+          PRE_COMMIT_UV_VERSION="4.3.0"
+          export SHARED_CHECKS="$PWD/.gh-shared" TIKTOKEN_CACHE_DIR="$PRE_COMMIT_HOME/tiktoken"
+          checks() { uvx --with "pre-commit-uv==$PRE_COMMIT_UV_VERSION" "pre-commit@$PRE_COMMIT_VERSION" run --config "$SHARED_CHECKS/precommit/shared.yaml" --color always "$@"; }
           failed=0
           if [ "$PULL_REQUEST" = true ]; then
             CHANGED_ONLY="$CHANGED_ONLY,markdownlint"

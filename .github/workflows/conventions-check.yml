@@ -27,7 +27,7 @@ concurrency:
 jobs:
   conventions:
     name: Presence
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event.repository.private && 'review' || 'ubuntu-26.04' }}
     timeout-minutes: 2
     env:
       # Repo opt-in to hard enforcement; unset repos stay in WARN mode.

@@ -158,35 +158,23 @@ jobs:
       - name: Move rules outside the scanned workspace
         run: mv .agent-patch-guard-rules/configs/agent-patch-guard "$RUNNER_TEMP/agent-patch-guard-rules"
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      # The cache is in the job's temporary directory, which our own runners keep in memory.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          python-version: "3.12"
+          enable-cache: false
+          cache-local-path: ${{ runner.temp }}/uv-cache
 
       # semgrep runs in the job's own process, not a sibling container: a
       # container runner starts siblings on the Docker host, where the job's
-      # workspace paths do not exist. One retry absorbs transient index errors.
-      - name: Install semgrep
-        env:
-          SEMGREP_VERSION: ${{ inputs.semgrep_tag }}
-        run: |
-          set -euo pipefail
-          for attempt in 1 2; do
-            if python -m pip install --disable-pip-version-check "semgrep==${SEMGREP_VERSION}"; then
-              exit 0
-            fi
-            echo "::warning::semgrep install attempt $attempt failed; retrying"
-            sleep 5
-          done
-          echo "::error::semgrep install failed after retry"
-          exit 1
-
+      # workspace paths do not exist. uv retries transient index errors itself.
       - name: Semgrep diff-aware scan
         env:
+          SEMGREP_VERSION: ${{ inputs.semgrep_tag }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           set -euo pipefail
           # Metrics stay off on public repos.
-          semgrep scan --metrics=off --config "${RUNNER_TEMP}/agent-patch-guard-rules" \
+          uvx --from "semgrep==${SEMGREP_VERSION}" semgrep scan --metrics=off --config "${RUNNER_TEMP}/agent-patch-guard-rules" \
             --baseline-commit "$BASE_SHA" --json --output "${RUNNER_TEMP}/semgrep-findings.json"
 
       - name: Check semgrep findings
