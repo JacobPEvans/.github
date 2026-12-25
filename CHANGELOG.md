@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.106.6](https://github.com/JacobPEvans/.github/compare/v1.106.5...v1.106.6) (2026-12-25)
+
+
+### Bug Fixes
+
+* **renovate:** let lock refreshes merge in their Saturday window ([#512](https://github.com/JacobPEvans/.github/issues/512)) ([4f06a91](https://github.com/JacobPEvans/.github/commit/4f06a91de6ff1e1d2e23ee15c6e82c43294c352a))
+
 ## [1.106.5](https://github.com/JacobPEvans/.github/compare/v1.106.4...v1.106.5) (2026-12-25)
 
 
