@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.107.5](https://github.com/JacobPEvans/.github/compare/v1.107.4...v1.107.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **disclosure-gate:** scan every commit between base and head ([#527](https://github.com/JacobPEvans/.github/issues/527)) ([cf45485](https://github.com/JacobPEvans/.github/commit/cf454857f03894f99ddd61ea2bb7faf4a62e5491))
+
 ## [1.107.4](https://github.com/JacobPEvans/.github/compare/v1.107.3...v1.107.4) (2026-12-25)
 
 
