@@ -92,7 +92,7 @@ test('org lint config checkout is pinned and runs before ansible-lint', () => {
   assert.match(checkout, /uses: actions\/checkout@[0-9a-f]{40} # v7/);
   assert.match(checkout, /persist-credentials: false/);
   assert.ok(
-    job.indexOf('Checkout org ansible-lint and yamllint configs') < job.indexOf('uses: ansible/ansible-lint@'),
+    job.indexOf('Checkout org ansible-lint and yamllint configs') < job.indexOf('- name: Run ansible-lint'),
     'org config checkout precedes ansible-lint',
   );
 });
@@ -123,10 +123,12 @@ test('org lint config copy steps check every caller config name for their tool',
 test('org config checkout is removed before ansible-lint runs', () => {
   const job = ansibleLintJob();
   const cleanup = job.indexOf('- name: Remove org config checkout');
-  const lint = job.indexOf('uses: ansible/ansible-lint@');
+  const lint = job.indexOf('- name: Run ansible-lint');
   assert.notEqual(cleanup, -1, 'org config cleanup exists in ansible-lint job');
-  assert.notEqual(lint, -1, 'ansible-lint action exists in ansible-lint job');
+  assert.notEqual(lint, -1, 'ansible-lint step exists in ansible-lint job');
   assert.ok(cleanup < lint, 'org config checkout is removed before ansible-lint');
+  const uv = job.slice(job.indexOf('uses: astral-sh/setup-uv@'));
+  assert.doesNotMatch(uv.slice(0, uv.indexOf('\n      - ')), /^ {8}if:/m, 'every caller gets uv for the lint step');
 });
 
 test('lint false skips validation jobs; the gate runs and default lint keeps existing selection', () => {

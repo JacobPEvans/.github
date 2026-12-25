@@ -7,7 +7,7 @@
 #
 #   changes      -> _ansible-changes.yml, which runs dorny/paths-filter on ONE
 #                   standardized filter (incl. *.j2)
-#   ansible-lint -> ansible/ansible-lint
+#   ansible-lint -> ansible-lint from PyPI
 #   molecule     -> matrix from the caller's `molecule_scenarios` (or, with
 #                   `molecule_discover_scenarios`, discovered from every
 #                   molecule/<name>/ directory holding a molecule.yml),
@@ -50,7 +50,7 @@ on:
         type: string
         default: "3.13"
       lint_args:
-        description: Extra args for ansible/ansible-lint (e.g. 'playbooks/ roles/').
+        description: Extra args for ansible-lint (e.g. 'playbooks/ roles/').
         type: string
         default: ""
       lint:
@@ -243,7 +243,6 @@ jobs:
           python-version: ${{ inputs.python_version }}
       # A cache saved from a pull request can be read only by that pull request, so only default-branch pushes save.
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        if: ${{ hashFiles(inputs.molecule_requirements) != '' }}
         with:
           version: latest
           enable-cache: true
@@ -330,9 +329,15 @@ jobs:
         run: cp .org-ansible-checkout/precommit/configs/yamllint.yml .yamllint
       - name: Remove org config checkout
         run: rm -rf .org-ansible-checkout
-      - uses: ansible/ansible-lint@b74fb6f73d234bf92672372cb1c10768e4018d16 # v26.11.0
-        with:
-          args: ${{ inputs.lint_args }}
+      # uvx fetches the package from PyPI only. The upstream action downloads a file it does not use.
+      - name: Run ansible-lint
+        env:
+          LINT_ARGS: ${{ inputs.lint_args }}
+        run: |
+          # renovate: datasource=pypi depName=ansible-lint
+          ANSIBLE_LINT_VERSION="26.11.0"
+          read -ra args <<< "$LINT_ARGS"
+          uvx --python 3.14 "ansible-lint@$ANSIBLE_LINT_VERSION" "${args[@]}"
 
   molecule:
     name: Molecule (${{ matrix.scenario }})

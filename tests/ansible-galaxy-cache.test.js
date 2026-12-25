@@ -40,7 +40,7 @@ test('refreshes collections on every run and reconciles roles before lint', () =
   const cacheStart = ansibleLint.indexOf('- name: Cache Ansible Galaxy content');
   const collectionsStart = ansibleLint.indexOf('- name: Install Ansible collections');
   const rolesStart = ansibleLint.indexOf('- name: Install Ansible roles');
-  const lintActionStart = ansibleLint.indexOf('uses: ansible/ansible-lint@');
+  const lintActionStart = ansibleLint.indexOf('- name: Run ansible-lint');
 
   assert.ok(cacheStart >= 0, 'Ansible lint job caches Galaxy content');
   assert.ok(collectionsStart > cacheStart, 'collection install follows cache restore');
