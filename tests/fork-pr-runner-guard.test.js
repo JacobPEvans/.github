@@ -30,7 +30,7 @@ test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay h
   const selectors = text.split('\n').filter((line) =>
     /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
   );
-  assert.equal(selectors.length, 15, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
   const inputs = {
     runner_label: 'self-hosted-default',
     orchestration_runner: 'self-hosted-orchestration',

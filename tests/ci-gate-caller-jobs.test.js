@@ -14,9 +14,9 @@ test('caller job results are optional string inputs', () => {
 });
 
 test('Merge Gate aggregates caller results with the shared aggregator and no allowed failures', () => {
-  const step = gateJob.slice(gateJob.indexOf('- name: Aggregate caller results'));
-  assert.notEqual(gateJob.indexOf('- name: Aggregate caller results'), -1);
-  assert.ok(gateJob.indexOf('- name: Aggregate results') < gateJob.indexOf('- name: Aggregate caller results'));
+  const step = gateJob.slice(gateJob.indexOf('name: Aggregate caller results'));
+  assert.notEqual(gateJob.indexOf('name: Aggregate caller results'), -1);
+  assert.ok(gateJob.indexOf('name: Aggregate results') < gateJob.indexOf('name: Aggregate caller results'));
   assert.match(step, /if: \$\{\{ inputs\.caller_jobs != '' \}\}/);
   assert.match(step, /CI_GATE_JOBS: \$\{\{ inputs\.caller_jobs \}\}/);
   assert.match(step, /CI_GATE_ALLOWED_SKIPS: \$\{\{ inputs\.caller_allowed_skips \}\}/);
