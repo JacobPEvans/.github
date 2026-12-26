@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.111.1](https://github.com/JacobPEvans/.github/compare/v1.111.0...v1.111.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ci-gate:** set up Node.js for the gate on every runner ([#539](https://github.com/JacobPEvans/.github/issues/539)) ([31b4830](https://github.com/JacobPEvans/.github/commit/31b4830c588c88e45f6913a71f31dcc19f4c5ec6))
+
+
+### CI
+
+* run the checks of all private repositories on our own runners ([#541](https://github.com/JacobPEvans/.github/issues/541)) ([52e0eaa](https://github.com/JacobPEvans/.github/commit/52e0eaa2699948c0dd357f66824c98311837b2de))
+
 ## [1.111.0](https://github.com/JacobPEvans/.github/compare/v1.110.0...v1.111.0) (2026-12-26)
 
 
