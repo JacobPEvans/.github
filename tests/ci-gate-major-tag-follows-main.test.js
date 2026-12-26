@@ -34,14 +34,15 @@ test('the reusable input is an opt-in boolean described in the header', () => {
   );
 });
 
-test('the App key stays in a hosted job of its own that follows a successful gate on a default-branch push', () => {
+test('the App key stays in a hosted job of its own that passes the gate's own steps first, on a default-branch push', () => {
   assert.notEqual(jobStart, -1, 'major-tag job exists');
   const gate = gateWorkflow.slice(gateWorkflow.indexOf('\n  gate:\n'), jobStart);
   assert.doesNotMatch(gate, /PRIVATE_KEY/, 'the gate may run on own runners, so it names no key');
-  assert.match(job, /^    needs: \[gate\]$/m);
+  assert.match(job, /^    needs: \*gate-needs$/m);
   assert.match(job, /^    runs-on: ubuntu-[\d.]+$/m);
-  const cond = "if: ${{ !cancelled() && needs.gate.result == 'success' && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}";
-  assert.ok(job.includes(cond));
+  assert.ok(job.includes("if: ${{ always() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}"));
+  assert.match(job, /steps:\n      - \*gate-node\n      - \*gate-scripts\n      - \*gate-results\n      - \*gate-caller-results\n/,
+    'the gate decides before the key is used');
 });
 
 test('the job copies the App authentication step and uses its token for the API calls', () => {
