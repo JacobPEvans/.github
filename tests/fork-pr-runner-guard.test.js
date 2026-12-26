@@ -88,7 +88,7 @@ test('a job without an App key takes an own runner by default only in a private 
       fromJSON: JSON.parse,
       github: { event: { repository: { private: isPrivate } }, repository_owner: owner },
     });
-    for (const owner of ['dryvist', 'jpe-ansible', 'jpe-nix', 'jpe-private']) {
+    for (const owner of ['dryvist', 'jpe-ai-agents', 'jpe-ansible', 'jpe-nix', 'jpe-opentofu', 'jpe-private']) {
       assert.match(pick(true, owner), /^(review|self-hosted)$/, line.trim());
       assert.match(pick(false, owner), /^(ubuntu-2[46]\.04)?$/, line.trim());
     }
