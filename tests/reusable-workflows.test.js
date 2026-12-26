@@ -185,7 +185,7 @@ test('flake lock freshness is optional and included in the merge gate', () => {
     gate,
     /^  flake-lock-fresh:\n    name: Flake Lock Fresh\n    if: \$\{\{ inputs\.flake_lock_max_age_days > 0 \}\}\n    permissions:\n      contents: read\n    uses: \.\/\.github\/workflows\/_flake-lock-fresh\.yml\n    with:\n      max_age_days: \$\{\{ inputs\.flake_lock_max_age_days \}\}$/m,
   );
-  assert.match(gate, /^    needs: \[.*\bflake-lock-fresh\b.*\]$/m);
+  assert.match(gate, /^    needs: &gate-needs \[.*\bflake-lock-fresh\b.*\]$/m);
   assert.match(gate, /^          CI_GATE_ALLOWED_SKIPS: >-\n(?:^            .*\n)*?^            .*flake-lock-fresh/m);
 });
 
@@ -198,6 +198,6 @@ test('release-please pull requests wait in release-settle before the merge gate 
   assert.match(body, /^    environment: release-settle$/m);
   assert.match(body, /github\.event\.pull_request\.user\.login == 'jacobpevans-release-please\[bot\]'/);
   assert.match(body, /startsWith\(github\.event\.pull_request\.head\.ref, 'release-please--'\)/);
-  assert.match(gate, /^    needs: \[.*\brelease-settle\b.*\]$/m);
+  assert.match(gate, /^    needs: &gate-needs \[.*\brelease-settle\b.*\]$/m);
   assert.match(gate, /^          CI_GATE_ALLOWED_SKIPS: >-\n(?:^            .*\n)*?^            .*release-settle/m);
 });

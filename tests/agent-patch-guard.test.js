@@ -77,8 +77,8 @@ test('the reusable guard runs on pull requests and merge groups', () => {
 });
 
 test('the Merge Gate needs the guard job and tolerates its event-based skips', () => {
-  const needs = gateWorkflow.match(/needs: \[[^\]]*agent-patch-guard[^\]]*\]/);
-  assert.ok(needs, `gate.needs lists agent-patch-guard: ${gateWorkflow.match(/    needs: \[[^\]]+/)}`);
+  const needs = gateWorkflow.match(/needs: &gate-needs \[[^\]]*agent-patch-guard[^\]]*\]/);
+  assert.ok(needs, `gate.needs lists agent-patch-guard: ${gateWorkflow.match(/    needs: &gate-needs \[[^\]]+/)}`);
   const skips = gateWorkflow.match(/CI_GATE_ALLOWED_SKIPS: >-([\s\S]*?)\n {10}CI_GATE_ALLOWED_FAILURES/);
   assert.ok(skips, 'allowed-skips block found');
   assert.match(skips[1], /agent-patch-guard/);

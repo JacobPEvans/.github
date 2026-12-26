@@ -34,7 +34,7 @@ test('the reusable input is an opt-in boolean described in the header', () => {
   );
 });
 
-test('the App key stays in a hosted job of its own that passes the gate's own steps first, on a default-branch push', () => {
+test('the App key stays in a hosted job of its own that passes the steps of the gate first, on a default-branch push', () => {
   assert.notEqual(jobStart, -1, 'major-tag job exists');
   const gate = gateWorkflow.slice(gateWorkflow.indexOf('\n  gate:\n'), jobStart);
   assert.doesNotMatch(gate, /PRIVATE_KEY/, 'the gate may run on own runners, so it names no key');
