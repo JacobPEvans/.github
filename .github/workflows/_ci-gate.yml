@@ -410,7 +410,7 @@ on:
           where hosted minutes are billed, and to ubuntu-24.04 in any other.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix","jpe-private"]'), github.repository_owner) && 'self-hosted' || 'ubuntu-24.04' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'self-hosted' || 'ubuntu-24.04' }}
 
       orchestration_runner:
         description: >-
@@ -420,7 +420,7 @@ on:
           guard as `runner_label`.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix","jpe-private"]'), github.repository_owner) && 'review' || 'ubuntu-24.04' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' || 'ubuntu-24.04' }}
 
       nix_validate_runner_label:
         description: >-
@@ -445,7 +445,7 @@ on:
           Subject to the same fork-PR guard.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ansible","jpe-nix","jpe-private"]'), github.repository_owner) && 'review' || '' }}
+        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' || '' }}
 
       nix_validate_timeout_minutes:
         description: >-
@@ -1140,7 +1140,6 @@ jobs:
       actions: read
       contents: read
     steps:
-      # The image of our own review pool holds Node 24.
       - &gate-node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
