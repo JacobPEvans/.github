@@ -1143,7 +1143,6 @@ jobs:
       # The image of our own review pool holds Node 24.
       - &gate-node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: ${{ runner.environment == 'github-hosted' }}
         with:
           node-version: '22'
       # The run report is non-blocking; the aggregator is required to produce
