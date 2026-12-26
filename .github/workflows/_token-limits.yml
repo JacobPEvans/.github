@@ -6,8 +6,8 @@
 #
 # Pairs with `_file-size.yml`: a file is "token-gated" iff it matches a
 # `limits` pattern, and the byte gate skips token-gated files — so every file
-# is governed by exactly one gate. Repos with no `.token-limits.yaml` get a
-# no-op here and keep the byte gate's original behavior.
+# is governed by exactly one gate. Repos with no `.token-limits.yaml` get
+# only the SKILL.md limit here and keep the byte gate's original behavior.
 name: _token-limits
 
 on:
