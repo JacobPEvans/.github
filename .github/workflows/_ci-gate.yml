@@ -131,9 +131,9 @@
 #   (!github.event.pull_request ||
 #    github.event.pull_request.head.repo.full_name == github.repository)
 #     && inputs.runner_label || 'ubuntu-24.04'
-# The orchestration job `changes` substitutes `inputs.orchestration_runner`
-# for `inputs.runner_label` in that expression. `gate` signs with an App key,
-# so it always uses a hosted runner.
+# The orchestration jobs `changes` and `gate` substitute
+# `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
+# `major-tag` signs with an App key, so it always uses a hosted runner.
 # The defaults of these inputs follow the caller: a private repository of an
 # owner whose runner group admits it gets `self-hosted` for the heavy checks and
 # `review` for the orchestration and light ones, any other gets ubuntu-24.04.
@@ -404,8 +404,8 @@ on:
           GitHub Actions runner label for the check jobs in this workflow.
           Also passed through to every child reusable workflow this gate calls
           (`Nix Validate`, `Shared Checks`, `Python Security`),
-          so a single input migrates the checks. `Detect Changes` uses
-          `orchestration_runner` instead, and `Merge Gate` is always hosted.
+          so a single input migrates the checks. `Detect Changes` and
+          `Merge Gate` use `orchestration_runner` instead, and `Major Tag` is always hosted.
           Defaults to self-hosted in a private repository of a listed owner,
           where hosted minutes are billed, and to ubuntu-24.04 in any other.
         type: string
@@ -414,7 +414,7 @@ on:
 
       orchestration_runner:
         description: >-
-          GitHub Actions runner label for `Detect Changes`. Defaults to the review pool in a private
+          GitHub Actions runner label for `Detect Changes` and `Merge Gate`. Defaults to the review pool in a private
           repository of a listed owner, apart from the pool of the heavy checks, and to a
           GitHub-hosted image in any other. Subject to the same fork-PR
           guard as `runner_label`.
@@ -1125,11 +1125,11 @@ jobs:
   gate:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
-    needs: [changes, scope, flake-lock-fresh, nix-validate, nix-build, shared-checks, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, agent-patch-guard, repo-tests, release-settle]
+    needs: &gate-needs [changes, scope, flake-lock-fresh, nix-validate, nix-build, shared-checks, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, agent-patch-guard, repo-tests, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
-    runs-on: ubuntu-26.04
+    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
     timeout-minutes: 2
     permissions:
       # `actions: read` lets the run-report step read this run's jobs (durations
@@ -1141,13 +1141,15 @@ jobs:
       contents: read
     steps:
       # The image of our own review pool holds Node 24.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - &gate-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ runner.environment == 'github-hosted' }}
         with:
           node-version: '22'
       # The run report is non-blocking; the aggregator is required to produce
       # the Merge Gate result.
-      - name: Sparse-checkout gate scripts from this repo
+      - &gate-scripts
+        name: Sparse-checkout gate scripts from this repo
         if: ${{ always() }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1158,7 +1160,8 @@ jobs:
             scripts/ci-gate-aggregate.mts
             scripts/ci-gate-run-report.sh
           sparse-checkout-cone-mode: false
-      - name: Aggregate results
+      - &gate-results
+        name: Aggregate results
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
@@ -1168,18 +1171,43 @@ jobs:
             repo-tests, release-settle
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
-      - name: Aggregate caller results
+      - &gate-caller-results
+        name: Aggregate caller results
         if: ${{ inputs.caller_jobs != '' }}
         env:
           CI_GATE_JOBS: ${{ inputs.caller_jobs }}
           CI_GATE_ALLOWED_SKIPS: ${{ inputs.caller_allowed_skips }}
           CI_GATE_ALLOWED_FAILURES: ''
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
+      # Run after every sibling is terminal, when timestamps are final.
+      - name: Job durations + queue-delay summary
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: bash .gh-shared/scripts/ci-gate-run-report.sh
+
+  major-tag:
+    name: Major Tag
+    # Beside the gate and with its own steps, since a job after the gate would be the fourth in a row.
+    needs: *gate-needs
+    if: ${{ always() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    # Signs with an App key, so it always uses a hosted runner.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - *gate-node
+      - *gate-scripts
+      - *gate-results
+      - *gate-caller-results
       # Reuse the release App so tag movement retains the workflows permission
       # needed when the target commit changes a workflow file.
       - name: Mint the App token
         id: app-token
-        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}
@@ -1188,7 +1216,6 @@ jobs:
           permission-workflows: write
 
       - name: Move the highest major tag to the pushed commit
-        if: ${{ success() && inputs.major_tag_follows_main && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -1215,13 +1242,3 @@ jobs:
           fi
           gh api -X PATCH "repos/$REPO/git/refs/tags/$tag" -f sha="$TARGET_SHA" -F force=true --silent
           echo "Moved $tag to $TARGET_SHA."
-      # Run after every sibling is terminal, when timestamps are final.
-      - name: Job durations + queue-delay summary
-        if: ${{ always() }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: bash .gh-shared/scripts/ci-gate-run-report.sh
-
