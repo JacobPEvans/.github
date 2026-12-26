@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.111.0](https://github.com/JacobPEvans/.github/compare/v1.110.0...v1.111.0) (2026-12-26)
+
+
+### Features
+
+* **ci:** run the checks of private jpe-private repositories on own runners ([#537](https://github.com/JacobPEvans/.github/issues/537)) ([d7cc9b2](https://github.com/JacobPEvans/.github/commit/d7cc9b2e3bf6570b15d7714e81c8b3eca53ae714))
+
+
+### Bug Fixes
+
+* **ci-gate:** let the merge gate follow the caller's runner ([#536](https://github.com/JacobPEvans/.github/issues/536)) ([d8bf913](https://github.com/JacobPEvans/.github/commit/d8bf9135cc83d5967f419fc7e32ca0693541b3cb))
+
 ## [1.110.0](https://github.com/JacobPEvans/.github/compare/v1.109.0...v1.110.0) (2026-12-26)
 
 
