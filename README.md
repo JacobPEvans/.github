@@ -118,8 +118,8 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 | Uses Resolve (a step of Detect Changes) | always | every event; a broken reusable-workflow reference cannot merge |
 | Repo Tests | off | once `test_command` is set |
 
-In a private repository of `dryvist`, `jpe-ansible` or `jpe-nix` the heavy checks run on `self-hosted` and the light ones
-and Detect Changes on `review`, unless the caller sets a runner input. The Merge Gate job signs with an App key and is
+In a private repository of `dryvist`, `jpe-ansible`, `jpe-nix` or `jpe-private` the heavy checks run on `self-hosted` and
+the light ones and Detect Changes on `review`, unless the caller sets a runner input. The Merge Gate job signs with an App key and is
 always hosted. Every other repository gets GitHub-hosted runners. Add an owner to the list in each `runs-on` and `default`
 once its runner group admits its private repositories.
 
