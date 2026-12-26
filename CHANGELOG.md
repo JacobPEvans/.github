@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.110.0](https://github.com/JacobPEvans/.github/compare/v1.109.0...v1.110.0) (2026-12-26)
+
+
+### Features
+
+* **token-limits:** limit every SKILL.md to 5,000 tokens ([#534](https://github.com/JacobPEvans/.github/issues/534)) ([f6469f7](https://github.com/JacobPEvans/.github/commit/f6469f7d58ee19c5a901a07b3ecd42819f0a8503))
+
 ## [1.109.0](https://github.com/JacobPEvans/.github/compare/v1.108.0...v1.109.0) (2026-12-25)
 
 
