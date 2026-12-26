@@ -6,8 +6,9 @@
 #
 # Token partition: when a .token-limits.yaml is present, Markdown (.md) docs are
 # token-gated (governed by _token-limits.yml) and dropped from this byte gate's
-# scan, so every file is checked by exactly one gate. Repos without a
-# .token-limits.yaml are unaffected. (.token-limits.yaml should budget all .md —
+# scan, so every file is checked by exactly one gate. Without a
+# .token-limits.yaml this gate checks all files, and a SKILL.md has its token
+# limit too. (.token-limits.yaml should budget all .md —
 # e.g. a '*.md' catch-all — or exclude any it intentionally leaves ungated.)
 name: _file-size
 
