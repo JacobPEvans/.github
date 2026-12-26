@@ -268,7 +268,7 @@ on:
       token_limits:
         description: >-
           Run the token budgets in `Shared Checks`: AI-read docs, counted with
-          tiktoken per .token-limits.yaml, and nothing without that file. Pairs
+          tiktoken per .token-limits.yaml, and SKILL.md files in every repository. Pairs
           with `file_size`, which skips token-gated files.
         type: boolean
         default: true

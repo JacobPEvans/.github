@@ -222,7 +222,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/template-callers"
           for template in python-template cc-edge-pack-template tofu-aws-templates; do
-            curl -fsSL "https://raw.githubusercontent.com/dryvist/${template}/main/.github/workflows/ci-gate.yml" \
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 "https://raw.githubusercontent.com/dryvist/${template}/main/.github/workflows/ci-gate.yml" \
               -o "$RUNNER_TEMP/template-callers/${template}.yml"
           done
 

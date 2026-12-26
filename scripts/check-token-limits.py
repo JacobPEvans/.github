@@ -3,6 +3,7 @@
 
 Counts with the public, offline tiktoken tokenizer (no API key). First matching
 `limits` glob wins (list specific patterns first); `exclude` globs are skipped.
+A SKILL.md has a limit in every repository; a repository's own glob goes first.
 Pairs with the byte file-size gate, which drops .md when this config is present.
 """
 import fnmatch
@@ -17,10 +18,10 @@ cfg = yaml.safe_load(open(".token-limits.yaml")) if os.path.exists(".token-limit
 cfg = cfg if isinstance(cfg, dict) else {}
 limits = cfg.get("limits")
 limits = limits if isinstance(limits, dict) else {}
+# Claude Code puts back at most this much of a used skill after a compaction.
+limits.setdefault("SKILL.md", 5000)
 exclude = cfg.get("exclude")
 exclude = exclude if isinstance(exclude, list) else []
-if not limits:
-    sys.exit(0)
 
 enc = tiktoken.get_encoding("o200k_base")
 SKIP = {".git", "node_modules", "result", ".terraform", ".direnv", ".gh-shared", ".worktrees"}

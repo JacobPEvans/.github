@@ -40,16 +40,16 @@ class TokenLimitsScanScope(unittest.TestCase):
         # Pre-existing oversized file, already on the base branch.
         (self.tmp / "already-big.txt").write_text("one two three four five\n")
         run_git(self.tmp, "add", "-A")
-        run_git(self.tmp, "commit", "-q", "-m", "base")
+        run_git(self.tmp, "commit", "-q", "-m", "chore: base")
         run_git(self.tmp, "branch", "-m", "base")
 
     def _merge_pr_branch(self):
         run_git(self.tmp, "checkout", "-q", "-b", "pr")
         (self.tmp / "touched-big.txt").write_text("six seven eight nine ten\n")
         run_git(self.tmp, "add", "-A")
-        run_git(self.tmp, "commit", "-q", "-m", "pr change")
+        run_git(self.tmp, "commit", "-q", "-m", "chore: pr change")
         run_git(self.tmp, "checkout", "-q", "base")
-        run_git(self.tmp, "merge", "-q", "--no-ff", "-m", "merge", "pr")
+        run_git(self.tmp, "merge", "-q", "--no-ff", "-m", "Merge pr", "pr")
 
     def test_pr_merge_commit_scans_only_the_pr_diff(self):
         self._merge_pr_branch()
@@ -79,6 +79,14 @@ class TokenLimitsScanScope(unittest.TestCase):
         (self.tmp / "apm.lock.yaml").write_text("one two three four five\n")
         result = run_script(self.tmp)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_skill_has_a_limit_without_a_config(self):
+        (self.tmp / ".token-limits.yaml").unlink()
+        (self.tmp / "SKILL.md").write_text("one " * 5100)
+        result = run_script(self.tmp)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("exceeds 5000", result.stdout)
+        self.assertNotIn("already-big.txt", result.stdout)
 
 
 if __name__ == "__main__":
