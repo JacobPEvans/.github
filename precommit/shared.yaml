@@ -16,7 +16,7 @@ repos:
         additional_dependencies: [markdownlint-cli2@0.24.0]
         entry: sh -c 'exec markdownlint-cli2 --config "$SHARED_CHECKS/.markdownlint-cli2.yaml" "$@"' --
         types: [markdown]
-        exclude: (^|/)(CHANGELOG\.md$|node_modules/|\.github/aw/imports/)|^\.(claude|agents)/skills/|^(openwhispr|Daily Notes)/
+        exclude: (^|/)(CHANGELOG\.md$|node_modules/|\.github/aw/imports/)|^\.(claude|agents)/skills/|^(openwhispr|daily-notes)/
       - id: token-limits
         name: Token limits (.token-limits.yaml)
         language: python
