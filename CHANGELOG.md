@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.4](https://github.com/JacobPEvans/.github/compare/v1.112.3...v1.112.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **renovate:** stop proposing PostgreSQL majors as image updates ([#552](https://github.com/JacobPEvans/.github/issues/552)) ([40a688c](https://github.com/JacobPEvans/.github/commit/40a688cd9918b0f03d5dbde56266fe0e4942fa6f))
+
 ## [1.112.3](https://github.com/JacobPEvans/.github/compare/v1.112.2...v1.112.3) (2026-12-27)
 
 
