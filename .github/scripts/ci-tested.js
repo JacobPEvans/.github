@@ -16,23 +16,66 @@ function references(run, tested, repository) {
   }).sort());
 }
 
-module.exports = async ({ context, core, token, suite }) => {
+// The equal tree fixes literal caller inputs, commands and shard definitions.
+// Allow only matrix indexes and the detector's own selection outputs to vary.
+function fixedInputs(path, caller) {
+  if (!/^\.github\/workflows\/[\w.-]+\.ya?ml$/.test(path)) return false;
+  const workflow = JSON.parse(execFileSync('yq', ['-r', '. | @json', path], { timeout: 2000 }));
+  const dynamic = value => /\$\{\{|\b(?:GITHUB_|RUNNER_)/.test(JSON.stringify(value)
+    .replace(/\$\{\{ (?:github\.workspace|runner\.os|hashFiles\('requirements\.yml'\)|matrix\.(?:part|shard)) \}\}/g, ''));
+  if (dynamic([workflow.env, workflow.defaults])) return false;
+  const checks = new Map(), shards = [];
+  const test = workflow.jobs[caller.test]?.name;
+  const molecule = workflow.jobs[caller.molecule];
+  if (caller.molecule && (!molecule?.uses?.startsWith('JacobPEvans/.github/.github/workflows/_molecule.yml@') ||
+      (molecule.with?.scenario_discovery || 'directories') !== 'directories')) return false;
+  for (const [id, job] of Object.entries(workflow.jobs)) {
+    if (id === 'gate' && (job.uses?.endsWith('/_ci-gate.yml@v1') ||
+        job.steps?.some(step => step.uses?.startsWith('re-actors/alls-green@')))) continue;
+    const { scenarios, passed_jobs, ...args } = job.with || {};
+    if (job['continue-on-error'] || dynamic([job.name, args, job.steps, job.env, job.defaults, job['runs-on'], job.container, job.services]) ||
+        (dynamic([scenarios]) && !/^\$\{\{ needs\.changes\.outputs\.molecule_scenarios( \|\| needs\.changes\.outputs\.molecule_discovered_scenarios)? \}\}$/.test(scenarios)) ||
+        (passed_jobs && passed_jobs !== '${{ needs.changes.outputs.passed_jobs }}') ||
+        job.steps?.some(step => step['continue-on-error'] || (step.if && !/^steps\.galaxy-cache\.outputs\.cache-hit [!=]= 'true'$/.test(step.if)))) return false;
+    const matrix = job.strategy?.matrix;
+    if (matrix && (job.uses || id === caller.test)) return false;
+    if (id !== caller.test && id !== caller.shards) continue;
+    const step = job.steps.at(-1);
+    if (!job.name || !step.name || !step.run || step.if) return false;
+    if (id === caller.test) checks.set(test, step.name);
+    if (id !== caller.shards) continue;
+    const [[key, expression]] = Object.entries(matrix);
+    const match = /^\$\{\{ fromJSON\(needs\.(?:changes|ci)\.outputs\.pending_shards \|\| '(\[\d+(?:,\d+)*\])'\) \}\}$/.exec(expression);
+    if (!match || Object.keys(matrix).length !== 1 || !['part', 'shard'].includes(key)) return false;
+    for (const number of JSON.parse(match[1])) {
+      const name = job.name.replace('${{ matrix.' + key + ' }}', number);
+      if (number !== shards.length + 1 || name === job.name || checks.has(name)) return false;
+      shards.push(name);
+      checks.set(name, step.name);
+    }
+  }
+  return { test, molecule: molecule?.name || caller.molecule, checks, shards };
+}
+
+module.exports = async ({ context, core }) => {
   const { eventName, payload: { pull_request: pr, repository }, ref, runId } = context;
   const push = eventName === 'push' && ['refs/heads/develop', 'refs/heads/main'].includes(ref);
   const pull = eventName === 'pull_request';
-  if (!repository?.id || !repository.full_name || (pull && (!pr?.head?.ref || !pr.base?.ref || pr.head.repo?.id !== repository.id))) return 'full';
-  const promotion = pull && pr.base.ref === 'main' && /^(develop$|promote\/.+)/.test(pr.head.ref);
-  if (!push && !promotion) return ['schedule', 'workflow_dispatch'].includes(eventName) ||
-    (pull && pr.head.ref.startsWith('release-please--')) ? 'full' : 'normal';
-
+  if (!repository?.id || !repository.full_name || repository.private ||
+      (pull && (!pr?.head?.ref || !pr.base?.ref || pr.head.repo?.id !== repository.id))) return 'full';
   try {
-    // Standalone Ansible callers grant no Actions scope. Only read public history there.
-    if (repository.private && !token) return 'full';
+    const tree = git('HEAD^{tree}');
+    const { INPUTS, SCENARIOS, CHECK_RUN_ID } = process.env;
+    if (!INPUTS || !SCENARIOS || !sha(context.sha) || git('HEAD') !== context.sha) return 'full';
+    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify([tree, INPUTS, SCENARIOS])).digest('hex');
+    core.setOutput('digest', digest);
+    if (!push && !(pull && pr.base.ref === 'main' && /^(develop$|promote\/.+)/.test(pr.head.ref))) {
+      return (pull && !pr.head.ref.startsWith('release-please--')) ||
+        (eventName === 'push' && ref.startsWith('refs/heads/')) ? 'normal' : 'full';
+    }
     const signal = AbortSignal.timeout(10000);
     const get = async path => {
-      const response = await fetch(`${context.apiUrl}/repos/${repository.full_name}/${path}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}, signal, redirect: 'error',
-      });
+      const response = await fetch(`${context.apiUrl}/repos/${repository.full_name}/${path}`, { signal, redirect: 'error' });
       if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
       return response.json();
     };
@@ -41,81 +84,67 @@ module.exports = async ({ context, core, token, suite }) => {
       if (jobs.length !== total_count) throw new Error('Incomplete job list');
       return jobs;
     };
-    if (!sha(context.sha) || git('HEAD') !== context.sha) return 'full';
-    const tree = git('HEAD^{tree}');
     const current = await get(`actions/runs/${runId}`);
     const refs = references(current, context.sha, repository.full_name);
-    if (!/^\d+$/.test(process.env.CHECK_RUN_ID) || !refs || !current.path || !current.workflow_id || current.repository?.id !== repository.id ||
+    if (!/^\d+$/.test(CHECK_RUN_ID) || !refs || !current.workflow_id || current.repository?.id !== repository.id ||
         current.id !== runId || current.run_attempt !== Number(process.env.GITHUB_RUN_ATTEMPT)) return 'full';
-    const revision = git('HEAD', __dirname);
-    const workflow = suite === 'Ansible' ? '_ansible-changes.yml' : '_ci-gate.yml';
+    const caller = fixedInputs(current.path, JSON.parse(JSON.parse(INPUTS).caller_tests || '{}'));
+    if (!caller) return 'full';
     const shared = current.referenced_workflows.filter(ref =>
-      ref.path.split('@')[0] === 'JacobPEvans/.github/.github/workflows/' + workflow);
-    if (!shared.length || shared.some(ref => ref.sha !== revision)) return 'full';
-
-    // Bind the name to this invocation, including the caller and any outer matrix.
-    const detectors = (await jobsFor(current)).filter(job =>
-      job.check_run_url?.endsWith('/' + process.env.CHECK_RUN_ID));
+      ref.path.split('@')[0] === 'JacobPEvans/.github/.github/workflows/_ansible-changes.yml');
+    if (!shared.length || shared.some(ref => ref.sha !== git('HEAD', __dirname))) return 'full';
+    const detectors = (await jobsFor(current)).filter(job => job.check_run_url?.endsWith('/' + CHECK_RUN_ID));
     const [detector] = detectors;
     if (detectors.length !== 1 || detector.run_id !== runId || detector.run_attempt !== current.run_attempt ||
-        !detector.name || (suite !== 'Caller' && !detector.name.endsWith(' / Detect Changes ' + context.sha))) return 'full';
-    // Caller jobs run before their gate. Read the earlier run's shared detector.
-    const stem = suite === 'Caller' ? 'gate / Detect Changes ' : detector.name.slice(0, -context.sha.length);
-    const since = Date.now() - 86400000;
+        !detector.name?.endsWith(' / Detect Changes')) return 'full';
+    const suffix = 'Detect Changes / Detect Changes';
+    const prefix = detector.name.endsWith(' / ' + suffix) && detector.name.slice(0, -suffix.length);
+    const scenarios = JSON.parse(SCENARIOS);
+    const now = Date.now();
     const { workflow_runs: runs } = await get(`actions/workflows/${current.workflow_id}/runs?status=success&per_page=100`);
     for (const run of runs) {
-      if (!(run.id > 0 && run.id < runId && run.run_attempt > 0 && Date.parse(run.created_at) >= since &&
-          Date.parse(run.created_at) <= Date.parse(current.created_at)) ||
-          run.status !== 'completed' || run.conclusion !== 'success' || run.path !== current.path || run.workflow_id !== current.workflow_id ||
+      const request = run.event === 'pull_request';
+      if (!(run.id > 0 && run.id < runId && run.run_attempt > 0) || run.status !== 'completed' ||
+          run.conclusion !== 'success' || run.path !== current.path || run.workflow_id !== current.workflow_id ||
           run.repository?.id !== repository.id || run.head_repository?.id !== repository.id ||
-          !['pull_request', 'push'].includes(run.event) || !sha(run.head_sha) ||
-          run.head_commit?.id !== run.head_sha || run.head_commit.tree_id !== tree) continue;
-
+          !run.head_branch || (request ? run.head_branch.startsWith('release-please--') :
+            run.event !== 'push' || !['develop', 'main'].includes(run.head_branch)) ||
+          !sha(run.head_sha) || run.head_commit?.id !== run.head_sha || run.head_commit.tree_id !== tree) continue;
       const jobs = await jobsFor(run);
-      let tested = run.head_sha;
       const succeeded = job => job.run_id === run.id && job.run_attempt === run.run_attempt &&
-        job.status === 'completed' && job.conclusion === 'success';
-      if (run.event === 'pull_request') {
-        // Keep the independent head-tree check above. A caller can choose a job name.
-        const matches = jobs.filter(job => job.name?.startsWith(stem));
-        const [proof] = matches;
-        if (matches.length !== 1 || !succeeded(proof)) continue;
-        tested = proof.name.slice(stem.length);
-        if (!sha(tested)) continue;
-      }
-      if (references(run, tested, repository.full_name) !== refs) continue;
-      if (run.event === 'pull_request') {
+        job.status === 'completed' && job.conclusion === 'success' &&
+        Date.parse(job.completed_at) >= now - 86400000 && Date.parse(job.completed_at) <= now;
+      const unique = name => jobs.filter(j => j.name.toLowerCase() === name.toLowerCase()).length === 1;
+      const proof = jobs.find(j => j.name === detector.name);
+      if (!proof || !unique(proof.name) || !succeeded(proof)) continue;
+      const evidence = proof.steps.filter(s => s.conclusion === 'success' && s.name.startsWith('Publish Molecule scenario selection '));
+      if (evidence.length !== 1) continue;
+      const [, tested, branch, inputs] = /^Publish Molecule scenario selection ([a-f0-9]{40}) (\S+) (\w+)$/.exec(evidence[0].name) || [];
+      if (inputs !== digest || (request ? !['main', 'develop'].includes(branch) ||
+          run.pull_requests?.some(pr => pr.base?.ref !== branch || pr.head?.sha !== run.head_sha) :
+          tested !== run.head_sha || branch !== 'refs/heads/' + run.head_branch) ||
+          references(run, tested, repository.full_name) !== refs) continue;
+      if (request) {
         const { sha: id, parents, commit, committer } = await get(`commits/${tested}`);
         if (id !== tested || parents?.length !== 2 || !sha(parents[0].sha) || parents[1].sha !== run.head_sha ||
-            committer?.login !== 'web-flow' || commit?.verification?.verified !== true ||
-            commit.tree?.sha !== tree) continue;
+            committer?.login !== 'web-flow' || commit?.verification?.verified !== true || commit.tree?.sha !== tree) continue;
       }
-      // Cache setup and conditional jobs can pass without executing the check.
       const passed = jobs.filter(job => {
-        if (!job.name || job.name.startsWith(stem) || !succeeded(job) ||
-            jobs.some(other => other !== job && other.name.toLowerCase() === job.name.toLowerCase())) return false;
-        const steps = job.name.endsWith(' / Ansible Lint') ? ['Run ansible-lint'] :
-          job.name.endsWith(' / ansible-test integration') ? ['Run ansible-test integration --docker'] :
-          job.name.endsWith(' / Caller pre-commit hooks') ? ['Run caller pre-commit hooks'] :
-          job.name.endsWith(' / Caller repository tests') ? ['Run caller test command', 'Run pytest'] :
-          job.name.endsWith(' / Validate') ? ['Check flake'] : null;
-        return !steps || job.steps?.some(s => steps.includes(s.name) && s.conclusion === 'success');
+        if (!succeeded(job) || !unique(job.name)) return false;
+        const ran = name => job.steps?.some(s => s.name === name && s.conclusion === 'success');
+        if (prefix && job.name === prefix + 'Ansible Lint') return ran('Run ansible-lint');
+        if (prefix && scenarios.some(s => job.name === `${prefix}Molecule (${s})`)) return ran('Run molecule');
+        if (caller.molecule && job.name.startsWith(caller.molecule + ' / Molecule (')) return ran('Run Molecule tests');
+        return caller.checks.has(job.name) && ran(caller.checks.get(job.name));
       }).map(job => job.name);
       if (!passed.length) continue;
-
-      const suffix = suite === 'Nix' ? ' / Detect Changes ' : ' / Detect Changes / Detect Changes ';
-      if (suite === 'Caller') {
-        core.setOutput('job_name', detector.name);
-      } else if (stem.endsWith(suffix)) {
-        const prefix = stem.slice(0, -suffix.length) + ' / ';
-        if (suite === 'Nix') core.setOutput('skip_nix', passed.includes(prefix + 'Nix Validate / Validate'));
-        else {
-          const scenarios = JSON.parse(process.env.SCENARIOS);
-          const pending = scenarios.filter(name => !passed.includes(`${prefix}Molecule (${name})`));
-          if (pending.length < scenarios.length) core.setOutput('pending', pending);
-          core.setOutput('skip_lint', passed.includes(prefix + 'Ansible Lint'));
-        }
+      if (prefix) {
+        const pending = scenarios.filter(name => !passed.includes(`${prefix}Molecule (${name})`));
+        if (pending.length < scenarios.length) core.setOutput('pending', pending);
+        core.setOutput('skip_lint', passed.includes(prefix + 'Ansible Lint'));
       }
+      if (caller.test) core.setOutput('skip_tests', passed.includes(caller.test));
+      if (caller.shards.length) core.setOutput('pending_shards', caller.shards.flatMap((name, i) => passed.includes(name) ? [] : [i + 1]));
       core.setOutput('passed_jobs', passed);
       core.info(`Matched run ${run.id}, attempt ${run.run_attempt}`);
       return 'matched';

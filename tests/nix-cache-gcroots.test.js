@@ -14,19 +14,11 @@ const workflowPath = path.join(__dirname, '..', '.github', 'workflows', '_nix-va
 const workflow = fs.readFileSync(workflowPath, 'utf8');
 const stepName = 'Keep built outputs in the Nix cache';
 
-test('a push with proof skips builds only on an exact cache hit', () => {
-  for (const focused of [false, true]) {
-    const step = focused ? 'Check focused flake checks' : 'Check flake';
-    const condition = workflow.split('- name: ' + step + '\n')[1].split('\n')[0].split('if: ')[1];
-    const expression = condition.replace(/\$\{\{|\}\}/g, '').replace('inputs.focused_checks', String(focused))
-      .replace('inputs.cache_only', 'proof').replace('github.event_name', "'push'")
-      .replace('steps.nix-cache.outputs.hit-primary-key', 'hit');
-    const builds = new Function('hit', 'proof', 'return ' + expression);
-    for (const hit of ['true', 'false', '']) {
-      assert.equal(builds(hit, true), hit !== 'true');
-      assert.equal(builds(hit, false), true);
-    }
-  }
+test('a focused pass cannot replace a full check on a warm push', () => {
+  const condition = workflow.split('- name: Check flake\n')[1].split('\n')[0].split('if: ')[1]
+    .replace(/\$\{\{|\}\}/g, '').replace('steps.nix-cache.outputs.hit-primary-key', "'true'");
+  assert.equal(new Function('inputs', 'github', 'return ' + condition)(
+    { focused_checks: false, cache_only: true }, { event_name: 'push' }), true);
 });
 
 function readStepScript() {

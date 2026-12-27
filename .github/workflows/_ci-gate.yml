@@ -18,22 +18,8 @@
 #
 # Content-aware scope classifier (`scope` job):
 #
-# Runs unconditionally, in parallel with `changes`. Every conditional check
-# job below carries its ORIGINAL filter-based `if:`, ANDed with one more
-# clause reading `needs.scope.outputs.ci` (or `.molecule`) - narrowing
-# further when the classifier is confident nothing more is needed, never
-# widening past what the filter already allows. A lint/format/security-scan
-# tier job runs when `ci` is `full` OR `lint-only` (only skips on `none`); a
-# full-suite tier job (Nix Build, Python CI) requires `ci == 'full'`. Every
-# such clause reads `needs.scope.result != 'success' || ...`: a scope job
-# that fails, or has no TYPESAFE_API_KEY plumbed through this file's own
-# caller yet, defers ENTIRELY to the pre-existing filter - "the classifier
-# is unreachable" behaves exactly like "this feature doesn't exist yet",
-# never like "skip everything". `dependency-review`, `shared-checks`,
-# `osv-scan`, `agent-patch-guard`,
-# and `renovate-annotations` are deliberately NOT gated on `scope` - each
-# has its own documented reason a supply-chain/workflow-security scan must
-# never be skippable by ANY signal, deterministic or classified.
+# On focused runs, scope may narrow path-based selection. A missing or failed
+# classification leaves the path filters in charge. Full runs ignore scope.
 # A pull request labeled `fast-path` skips only `nix-build` and Molecule when
 # its current GitHub API diff is under 15 added-plus-deleted lines and under
 # 5 changed files; the label never overrides either size limit.
@@ -502,9 +488,6 @@ on:
     # today, with three copies of the filter body free to drift apart.
     # `_ansible-ci.yml` already exports its filters; this matches it.
     outputs:
-      passed_jobs:
-        description: JSON list of full job names proven on one matching attempt.
-        value: ${{ jobs.changes.outputs.passed_jobs }}
       nix:
         description: Whether the change touched Nix paths
         value: ${{ jobs.changes.outputs.nix }}
@@ -580,19 +563,11 @@ permissions:
 jobs:
   # ============================================================================
   # CONTENT-AWARE SCOPE CLASSIFIER
-  # Always runs (no `if:`), independent of `changes` below. Its outputs are
-  # a SECOND, additional layer on top of the deterministic path filters
-  # `changes` already computes - narrowing further, never replacing them
-  # (each conditional job below still carries its original filter-based
-  # `if:`). `allowed-failures: scope` in the gate aggregate means a
-  # classifier infra failure is visible as a red job but never blocks the
-  # Merge Gate; every job below only narrows when `needs.scope.result ==
-  # 'success'` AND the output says so, so a scope failure or an empty
-  # secret defers entirely to the pre-existing filter logic (the classifier
-  # is unreachable = everything the filters already decided still runs).
-  # https://github.com/JacobPEvans/.github-ai/blob/main/.github/scope-rubric.md
   scope:
     name: Classify CI scope (Jev)
+    if: &classify >-
+      github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
+      github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/')
     uses: JacobPEvans/.github-ai/.github/workflows/scope-classify.yml@v4
     secrets:
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
@@ -601,23 +576,17 @@ jobs:
   # CHANGE DETECTION
   # ============================================================================
   changes:
-    name: Detect Changes ${{ github.sha }}
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
+    name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
-      passed_jobs: ${{ steps.history.outputs.passed_jobs || '[]' }}
-      skip_nix: ${{ steps.history.outputs.skip_nix }}
       nix: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.nix == 'true' || (inputs.profile == 'nix' && steps.unmapped.outputs.full == 'true'))) }}
       markdown: ${{ steps.tier.outputs.test_tier == 'full' || steps.tier.outputs.test_tier == 'lint-only' || steps.filter.outputs.markdown == 'true' || (inputs.profile == 'docs' && steps.unmapped.outputs.full == 'true') }}
       python: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.python == 'true' || (inputs.profile == 'python' && steps.unmapped.outputs.full == 'true'))) }}
       ansible: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.ansible == 'true' || (inputs.profile == 'ansible' && steps.unmapped.outputs.full == 'true'))) }}
       terraform: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.terraform == 'true' || (inputs.profile == 'tofu' && steps.unmapped.outputs.full == 'true'))) }}
       extra: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && steps.filter.outputs.extra == 'true') }}
-      agent-packages: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.agent-packages == 'true' }}
+      agent-packages: ${{ steps.tier.outputs.test_tier == 'full' || steps.filter.outputs.agent-packages == 'true' }}
       test_tier: ${{ steps.tier.outputs.test_tier }}
       production_pr: ${{ steps.tier.outputs.production_pr }}
       profile-unmapped: ${{ steps.unmapped.outputs.full == 'true' }}
@@ -627,13 +596,11 @@ jobs:
       fast_path: ${{ steps.tier.outputs.fast_path }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: ${{ (inputs.profile == 'nix' || inputs.nix_validate) && '2' || '1' }}
       # One filter body: an explicit `filters` input wins, else the profile's
       # block, else the markdown default (the behaviour with no profile set).
       - name: Resolve filter body
         id: resolve
-        if: &classify github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        if: *classify
         env:
           PROFILE: ${{ inputs.profile }}
           CALLER_FILTERS: ${{ inputs.filters }}
@@ -785,7 +752,7 @@ jobs:
           BASE_REF="${BASE_REF#refs/heads/}"
           production_pr=false
           case "$EVENT_NAME" in
-            push|schedule|workflow_dispatch) test_tier=full ;;
+            push|release|schedule|workflow_dispatch) test_tier=full ;;
             pull_request)
               if [[ "$HEAD_REF" == release-please--* ]]; then
                 test_tier=full
@@ -835,23 +802,10 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
           sparse-checkout: |
-            .github/scripts/ci-tested.js
             scripts/ci-gate-detect-deps-only.sh
             scripts/ci-gate-unmapped.sh
             scripts/ci-gate-uses-resolve.sh
           sparse-checkout-cone-mode: false
-
-      - name: Find passed jobs on this tree
-        id: history
-        if: (inputs.profile == 'nix' || inputs.nix_validate) && !inputs.all_systems && steps.tier.outputs.test_tier == 'full'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        env:
-          CHECK_RUN_ID: ${{ job.check_run_id }}
-          GH_TOKEN: ${{ github.token }}
-        with:
-          result-encoding: string
-          script: |
-            return require('./.gh-shared/.github/scripts/ci-tested.js')({ context, core, suite: 'Nix', token: process.env.GH_TOKEN })
 
       # A profile must never skip a path it does not map: a changed file (docs
       # excepted) that no filter covers runs the full profile with a warning.
@@ -876,6 +830,7 @@ jobs:
 
       - name: Detect Dependency-Only Commits
         id: detect-deps
+        if: *classify
         env:
           AUTHOR: ${{ github.event.pull_request.user.login || github.event.merge_group.head_commit.author.name || '' }}
           COMMIT_MSG: ${{ github.event.pull_request.title || github.event.merge_group.head_commit.message || '' }}
@@ -910,13 +865,12 @@ jobs:
     needs: [changes, scope]
     # Relevance-tier PRs keep path, dependency-only and scope gating. Full-tier
     # events run the enabled suite regardless of those classifiers.
-    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && (needs.changes.outputs.skip_nix != 'true' || github.event_name == 'push') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
     # Keep nested workflow calls on the same immutable source revision while
     # validating changes to this reusable workflow repository.
     uses: ./.github/workflows/_nix-validate.yml
     with:
       all_systems: ${{ needs.changes.outputs.test_tier == 'full' && inputs.all_systems }}
-      cache_only: ${{ needs.changes.outputs.skip_nix == 'true' }}
       focused_checks: ${{ needs.changes.outputs.test_tier != 'full' }}
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.nix_validate_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
       timeout_minutes: ${{ inputs.nix_validate_timeout_minutes }}
@@ -1196,13 +1150,22 @@ jobs:
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
-            flake-lock-fresh,
-            ${{ (!(inputs.nix_validate || inputs.profile == 'nix') || needs.changes.outputs.test_tier != 'full' ||
-            (github.event_name != 'push' && needs.changes.outputs.skip_nix == 'true')) && 'nix-validate,' || '' }}
+            ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+            github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && 'scope,' || '' }}
+            ${{ inputs.flake_lock_max_age_days <= 0 && 'flake-lock-fresh,' || '' }}
+            ${{ (!(inputs.nix_validate || inputs.profile == 'nix') || needs.changes.outputs.test_tier != 'full') && 'nix-validate,' || '' }}
             ${{ (!(inputs.ansible_ci || inputs.profile == 'ansible') || needs.changes.outputs.test_tier != 'full') && 'ansible-ci,' || '' }}
-            nix-build, agent-packages, python-security, python-ci, renovate-annotations,
-            tofu-ci, osv-scan, dependency-review, agent-patch-guard,
-            repo-tests, release-settle
+            ${{ (!inputs.nix_build || needs.changes.outputs.test_tier != 'full') && 'nix-build,' || '' }}
+            ${{ needs.changes.outputs.agent-packages == 'false' && 'agent-packages,' || '' }}
+            ${{ (!(inputs.python_security || inputs.profile == 'python') || needs.changes.outputs.test_tier != 'full') && 'python-security,' || '' }}
+            ${{ (!(inputs.python_ci || inputs.profile == 'python') || needs.changes.outputs.test_tier != 'full') && 'python-ci,' || '' }}
+            ${{ !inputs.renovate_annotations && 'renovate-annotations,' || '' }}
+            ${{ (!(inputs.tofu_ci || inputs.profile == 'tofu') || needs.changes.outputs.test_tier != 'full') && 'tofu-ci,' || '' }}
+            ${{ (!inputs.osv_scan || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'osv-scan,' || '' }}
+            ${{ (!inputs.dependency_review || github.event.repository.private || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'dependency-review,' || '' }}
+            ${{ (!inputs.agent_patch_guard || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'agent-patch-guard,' || '' }}
+            ${{ (inputs.test_command == '' || needs.changes.outputs.test_tier == 'lint-only') && 'repo-tests,' || '' }}
+            ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login != 'jacobpevans-release-please[bot]' || !startsWith(github.head_ref, 'release-please--')) && 'release-settle' || '' }}
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       - &gate-caller-results

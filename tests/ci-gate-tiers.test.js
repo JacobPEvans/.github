@@ -52,8 +52,7 @@ function chooseTier(args) {
 }
 
 test('event, base and head choose the CI tiers', () => {
-  assert.equal(chooseTier({ event: 'push' }), 'test_tier=full');
-  for (const event of ['schedule', 'workflow_dispatch']) {
+  for (const event of ['push', 'release', 'schedule', 'workflow_dispatch']) {
     assert.equal(chooseTier({ event }), 'test_tier=full');
   }
   assert.equal(chooseTier({ event: 'pull_request', head: 'release-please--branches--develop', base: 'develop' }), 'test_tier=full');

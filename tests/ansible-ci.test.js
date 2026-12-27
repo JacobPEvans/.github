@@ -183,7 +183,7 @@ test('tiny output is wired from Detect Changes and narrows Molecule only outside
   assert.match(ansibleCi, /full_suite:\n\s+description:.*\n\s+type: boolean\n\s+default: false/);
   assert.match(
     ansibleCi,
-    /needs\.changes\.outputs\.molecule == 'true'\) &&\n\s+\(inputs\.full_suite \|\| needs\.changes\.outputs\.tiny != 'true'\)/,
+    /needs\.changes\.outputs\.molecule == 'true' &&\n\s+\(needs\.changes\.outputs\.full_run == 'true' \|\| needs\.changes\.outputs\.tiny != 'true'\)/,
   );
 });
 
@@ -407,20 +407,40 @@ test('the molecule output is false when the selector maps the change to no scena
   );
 });
 
-test('a nightly run selects the full suite like a push to main', () => {
+function select(event, ref, selected = '') {
   const step = ansibleChanges.slice(ansibleChanges.indexOf('- name: Publish Molecule scenario selection'));
   const script = step.match(/\n {8}run: \|\n((?: {10}[^\n]*(?:\n|$))*)/)[1].replace(/^ {10}/gm, '');
-  const select = (event, ref) => {
-    const output = join(mkdtempSync(join(tmpdir(), 'ansible-ci-nightly-')), 'github-output');
-    execFileSync('bash', ['-e', '-c', script], {
-      env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, EVENT_NAME: event, REF: ref, FULL_SUITE: 'false', FULL_PROFILE: '', SELECTED_SCENARIOS: '' },
-    });
-    return readFileSync(output, 'utf8').trim();
-  };
+  const output = join(mkdtempSync(join(tmpdir(), 'ansible-ci-')), 'github-output');
+  execFileSync('bash', ['-e', '-c', script], {
+    env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, EVENT_NAME: event, REF: ref, FULL_SUITE: 'false', FULL_PROFILE: '', SELECTED_SCENARIOS: selected },
+  });
+  return readFileSync(output, 'utf8').trim();
+}
+
+test('a nightly run selects the full suite like a push to main', () => {
   for (const event of ['schedule', 'workflow_dispatch']) assert.equal(select(event, 'refs/heads/develop'), 'full=true\nscenarios=');
   assert.equal(select('push', 'refs/heads/main'), 'full=true\nscenarios=');
   assert.equal(select('pull_request', 'refs/pull/1/merge'), 'scenarios=[]');
   assert.equal(ansibleChanges.match(/steps\.scenario_scope\.outputs\.full == 'true'/g).length, 3);
+});
+
+test('a docs-only develop push starts from all checks despite an empty selection', () => {
+  assert.equal(select('push', 'refs/heads/develop', '[]'), 'full=true\nscenarios=');
+  const skips = ansibleCi.split('CI_GATE_ALLOWED_SKIPS: >-')[1].split('        run:')[0];
+  const allowed = (outputs) => skips.replace(/\$\{\{([^}]+)\}\}/g, (_, expr) =>
+    new Function('inputs', 'needs', 'github', 'return (' + expr + ')')(
+      { lint: true, molecule: true }, { changes: { outputs } }, { event_name: 'push' }));
+  const full = { full_run: 'true', ansible: 'true', molecule: 'true' };
+  assert.doesNotMatch(allowed(full), /ansible-lint|molecule/);
+  assert.match(allowed({ ...full, pending: '[]' }), /molecule/);
+});
+
+test('tags and releases always select all checks', () => {
+  const guard = jobStep(ansibleChanges, 'Require a previous commit').match(/\$\{\{([^}]+)\}\}/)[1];
+  const tag = { event_name: 'push', ref: 'refs/tags/v1', ref_type: 'tag', event: { before: '0'.repeat(40) } };
+  assert.equal(new Function('github', 'return (' + guard + ')')(tag), false);
+  assert.equal(select('push', tag.ref, '[]'), 'full=true\nscenarios=');
+  assert.equal(select('release', 'refs/heads/topic', '[]'), 'full=true\nscenarios=');
 });
 
 test('a Markdown-only change selects no lint or Molecule outside the push to main', () => {
@@ -572,21 +592,7 @@ test('the full discovered set is published so the caller can widen the full-suit
   assert.match(ansibleCi, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
 });
 
-test('caller tests require exact names and shards keep their original numbers', () => {
-  const script = jobStep(ansibleChanges, 'Select untested caller jobs').split('run: |\n')[1];
-  const jobs = ['Check (1)', 'Check (2)'];
-  for (const [passed, pending] of [[['tests', 'check (2)', 'Other / Check (1)'], [1, 2]], [['Tests', jobs[0]], [2]], [jobs, []]]) {
-    const output = join(mkdtempSync(join(tmpdir(), 'ansible-shards-')), 'github-output');
-    execFileSync('bash', ['-e', '-c', script], {
-      env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, JOBS: JSON.stringify({ name: 'Tests', shards: jobs }),
-        PASSED: JSON.stringify(passed) } });
-    assert.equal(readFileSync(output, 'utf8').trim(), `passed=${passed.includes('Tests')}\npending=${JSON.stringify(pending)}`);
-  }
-});
-
-test('reuse leaves caller selections intact and filters only the shared matrix', () => {
-  const flags = ansibleChanges.slice(ansibleChanges.indexOf('      ansible: >-'), ansibleChanges.indexOf('    steps:'));
-  assert.doesNotMatch(flags, /steps\.history/);
+test('the shared matrix starts full and runs only pending scenarios', () => {
   assert.deepEqual(moleculeMatrix({ scope: '["a"]', fullRun: true, scenarios: '["a","b"]' }), ['a', 'b']);
   assert.deepEqual(moleculeMatrix({ scope: '["a","b"]', pending: '["b"]' }), ['b']);
 });
