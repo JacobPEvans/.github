@@ -52,8 +52,10 @@ function chooseTier(args) {
 }
 
 test('event, base and head choose the CI tiers', () => {
-  assert.equal(chooseTier({ event: 'push' }), 'test_tier=full');
-  assert.equal(chooseTier({ event: 'schedule' }), 'test_tier=relevance');
+  for (const event of ['push', 'release', 'schedule', 'workflow_dispatch']) {
+    assert.equal(chooseTier({ event }), 'test_tier=full');
+  }
+  assert.equal(chooseTier({ event: 'pull_request', head: 'release-please--branches--develop', base: 'develop' }), 'test_tier=full');
   // Feature and develop PRs into develop run the relevance tier.
   assert.equal(chooseTier({ event: 'pull_request', base: 'develop', head: 'feature/x', nonDoc: 'true' }), 'test_tier=relevance');
   assert.equal(chooseTier({ event: 'pull_request', base: 'develop', head: 'develop', nonDoc: 'true' }), 'test_tier=relevance');
@@ -63,7 +65,7 @@ test('event, base and head choose the CI tiers', () => {
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'hotfix/fix-1', nonDoc: 'true' }), 'test_tier=full');
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'promote/1.3.0', nonDoc: 'true' }), 'test_tier=full');
   assert.equal(tierOutputs({ event: 'pull_request', base: 'main', head: 'promote/1.3.0', nonDoc: 'true' }).includes('production_pr=true'), true);
-  assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'develop', nonDoc: 'false' }), 'test_tier=lint-only');
+  assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'develop', nonDoc: 'false' }), 'test_tier=full');
   // A feature branch straight into the production branch does not get the full tier.
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'feature/x', nonDoc: 'true' }), 'test_tier=relevance');
   // A trunk repository (default branch trunk) gives its promotion-style pull requests the same tier.
@@ -86,10 +88,11 @@ test('trunk repositories run the full tier on feature pull requests into the pro
   assert.equal(chooseTier({ ...trunk, base: 'feature/y', nonDoc: 'true' }), 'test_tier=relevance');
 });
 
-test('fork pull requests never get the promotion tier, even with a develop or hotfix head name', () => {
+test('fork pull requests never get the promotion or release tier', () => {
   const fork = { event: 'pull_request', base: 'main', productionBranch: 'main', defaultBranch: 'develop', headRepo: 'someone/fork', baseRepo: 'owner/repo', nonDoc: 'true' };
   assert.equal(chooseTier({ ...fork, head: 'develop' }), 'test_tier=relevance');
   assert.equal(chooseTier({ ...fork, head: 'hotfix/fix-1' }), 'test_tier=relevance');
+  assert.equal(chooseTier({ ...fork, head: 'release-please--branches--main' }), 'test_tier=relevance');
   assert.equal(tierOutputs({ ...fork, head: 'develop' }).includes('production_pr=true'), false);
   // The same head name from the base repository keeps the promotion tier.
   assert.equal(chooseTier({ ...fork, head: 'develop', headRepo: 'owner/repo' }), 'test_tier=full');

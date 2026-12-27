@@ -18,22 +18,8 @@
 #
 # Content-aware scope classifier (`scope` job):
 #
-# Runs unconditionally, in parallel with `changes`. Every conditional check
-# job below carries its ORIGINAL filter-based `if:`, ANDed with one more
-# clause reading `needs.scope.outputs.ci` (or `.molecule`) - narrowing
-# further when the classifier is confident nothing more is needed, never
-# widening past what the filter already allows. A lint/format/security-scan
-# tier job runs when `ci` is `full` OR `lint-only` (only skips on `none`); a
-# full-suite tier job (Nix Build, Python CI) requires `ci == 'full'`. Every
-# such clause reads `needs.scope.result != 'success' || ...`: a scope job
-# that fails, or has no TYPESAFE_API_KEY plumbed through this file's own
-# caller yet, defers ENTIRELY to the pre-existing filter - "the classifier
-# is unreachable" behaves exactly like "this feature doesn't exist yet",
-# never like "skip everything". `dependency-review`, `shared-checks`,
-# `osv-scan`, `agent-patch-guard`,
-# and `renovate-annotations` are deliberately NOT gated on `scope` - each
-# has its own documented reason a supply-chain/workflow-security scan must
-# never be skippable by ANY signal, deterministic or classified.
+# On focused runs, scope may narrow path-based selection. A missing or failed
+# classification leaves the path filters in charge. Full runs ignore scope.
 # A pull request labeled `fast-path` skips only `nix-build` and Molecule when
 # its current GitHub API diff is under 15 added-plus-deleted lines and under
 # 5 changed files; the label never overrides either size limit.
@@ -577,19 +563,11 @@ permissions:
 jobs:
   # ============================================================================
   # CONTENT-AWARE SCOPE CLASSIFIER
-  # Always runs (no `if:`), independent of `changes` below. Its outputs are
-  # a SECOND, additional layer on top of the deterministic path filters
-  # `changes` already computes - narrowing further, never replacing them
-  # (each conditional job below still carries its original filter-based
-  # `if:`). `allowed-failures: scope` in the gate aggregate means a
-  # classifier infra failure is visible as a red job but never blocks the
-  # Merge Gate; every job below only narrows when `needs.scope.result ==
-  # 'success'` AND the output says so, so a scope failure or an empty
-  # secret defers entirely to the pre-existing filter logic (the classifier
-  # is unreachable = everything the filters already decided still runs).
-  # https://github.com/JacobPEvans/.github-ai/blob/main/.github/scope-rubric.md
   scope:
     name: Classify CI scope (Jev)
+    if: &classify >-
+      github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
+      github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/')
     uses: JacobPEvans/.github-ai/.github/workflows/scope-classify.yml@v4
     secrets:
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
@@ -601,14 +579,18 @@ jobs:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
     timeout-minutes: 2
+    env:
+      FEATURE_PUSH: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'develop' }}
     outputs:
+      feature_push: ${{ env.FEATURE_PUSH }}
+      focused_checks: ${{ steps.tier.outputs.test_tier != 'full' || (env.FEATURE_PUSH == 'true' && github.ref_name != github.event.repository.default_branch) }}
       nix: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.nix == 'true' || (inputs.profile == 'nix' && steps.unmapped.outputs.full == 'true'))) }}
       markdown: ${{ steps.tier.outputs.test_tier == 'full' || steps.tier.outputs.test_tier == 'lint-only' || steps.filter.outputs.markdown == 'true' || (inputs.profile == 'docs' && steps.unmapped.outputs.full == 'true') }}
       python: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.python == 'true' || (inputs.profile == 'python' && steps.unmapped.outputs.full == 'true'))) }}
       ansible: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.ansible == 'true' || (inputs.profile == 'ansible' && steps.unmapped.outputs.full == 'true'))) }}
       terraform: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.terraform == 'true' || (inputs.profile == 'tofu' && steps.unmapped.outputs.full == 'true'))) }}
       extra: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && steps.filter.outputs.extra == 'true') }}
-      agent-packages: ${{ steps.filter.outputs.agent-packages == 'true' }}
+      agent-packages: ${{ (steps.tier.outputs.test_tier == 'full' && env.FEATURE_PUSH != 'true') || steps.filter.outputs.agent-packages == 'true' }}
       test_tier: ${{ steps.tier.outputs.test_tier }}
       production_pr: ${{ steps.tier.outputs.production_pr }}
       profile-unmapped: ${{ steps.unmapped.outputs.full == 'true' }}
@@ -622,6 +604,7 @@ jobs:
       # block, else the markdown default (the behaviour with no profile set).
       - name: Resolve filter body
         id: resolve
+        if: *classify
         env:
           PROFILE: ${{ inputs.profile }}
           CALLER_FILTERS: ${{ inputs.filters }}
@@ -686,6 +669,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
+        if: *classify
         with:
           # Merge groups compare their exact queued base/head SHAs. On a push,
           # comparing to the same long-lived branch uses the commit immediately
@@ -702,6 +686,7 @@ jobs:
       # caller's `filters` input defines its own `nix` key.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: lockfilter
+        if: *classify
         with:
           # Keep static lock/source classification aligned with the caller's
           # push range, PR base, or exact merge-group base/head pair.
@@ -727,7 +712,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.merge_group.base_ref || github.base_ref || '' }}
           HEAD_REF: ${{ github.event.merge_group.head_ref || github.head_ref || '' }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
           PRODUCTION_BRANCH: ${{ inputs.production_branch }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -749,7 +734,11 @@ jobs:
           fast_path=false
           fast_path_lines=n/a
           fast_path_files=n/a
-          if [[ "$EVENT_NAME" == pull_request ]]; then
+          promotion=false
+          if [[ "$BASE_REF" == main && ( "$HEAD_REF" == develop || "$HEAD_REF" == promote/* ) ]]; then
+            promotion=true
+          fi
+          if [[ "$EVENT_NAME" == pull_request && "$HEAD_REF" != release-please--* && "$promotion" == false ]]; then
             if [[ -n "${REPO:-}" && -n "${PR_NUMBER:-}" ]] && pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"; then
               has_fast_path="$(jq -r '[.labels[]?.name] | index("fast-path") != null' <<< "$pr_json")"
               additions="$(jq -r '.additions' <<< "$pr_json")"
@@ -767,11 +756,13 @@ jobs:
           BASE_REF="${BASE_REF#refs/heads/}"
           production_pr=false
           case "$EVENT_NAME" in
-            push) test_tier=full ;;
+            push|release|schedule|workflow_dispatch) test_tier=full ;;
             pull_request)
-              if [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
+              if [[ "$HEAD_REF" == release-please--* && "$HEAD_REPO" == "$BASE_REPO" ]]; then
+                test_tier=full
+              elif [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
                 production_pr=true
-                if [[ "$NON_DOC" == true ]]; then
+                if [[ "$NON_DOC" == true || "$promotion" == true ]]; then
                   test_tier=full
                 else
                   test_tier=lint-only
@@ -824,7 +815,7 @@ jobs:
       # excepted) that no filter covers runs the full profile with a warning.
       - name: Flag paths no profile filter covers
         id: unmapped
-        if: ${{ inputs.profile != '' }}
+        if: steps.resolve.outcome == 'success' && inputs.profile != ''
         env:
           ALL: ${{ steps.filter.outputs.changed-all_files }}
           NIX: ${{ steps.filter.outputs.nix_files }}
@@ -843,6 +834,7 @@ jobs:
 
       - name: Detect Dependency-Only Commits
         id: detect-deps
+        if: *classify
         env:
           AUTHOR: ${{ github.event.pull_request.user.login || github.event.merge_group.head_commit.author.name || '' }}
           COMMIT_MSG: ${{ github.event.pull_request.title || github.event.merge_group.head_commit.message || '' }}
@@ -882,8 +874,8 @@ jobs:
     # validating changes to this reusable workflow repository.
     uses: ./.github/workflows/_nix-validate.yml
     with:
-      all_systems: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.all_systems }}
-      focused_checks: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      all_systems: ${{ needs.changes.outputs.focused_checks == 'false' && inputs.all_systems }}
+      focused_checks: ${{ needs.changes.outputs.focused_checks == 'true' }}
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.nix_validate_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
       timeout_minutes: ${{ inputs.nix_validate_timeout_minutes }}
 
@@ -905,7 +897,7 @@ jobs:
     needs: [changes, scope]
     # Full-tier events bypass dependency-only and scope narrowing; other PRs
     # retain the existing relevance and default-branch gates.
-    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true') && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
+    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--'))) && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
     uses: ./.github/workflows/_nix-build.yml
     with:
       build-command: ${{ inputs.nix_build_command }}
@@ -923,8 +915,7 @@ jobs:
         !inputs.token_limits && 'token-limits' || '' }},${{ !inputs.zizmor && 'zizmor' || '' }}
       changed_files_only: ${{ !inputs.workflow_lint && 'actionlint,commit-sha-length' || '' }}
 
-  # Skills and policies of Agent Package Manager. Read from the diff alone, so
-  # a repository without them never starts the job.
+  # Check agent packages on relevant changes and unconditional full runs.
   agent-packages:
     name: Agent Packages
     needs: changes
@@ -1163,10 +1154,23 @@ jobs:
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
-            flake-lock-fresh,
-            nix-validate, nix-build, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations,
-            tofu-ci, osv-scan, dependency-review, agent-patch-guard,
-            repo-tests, release-settle
+            ${{ needs.changes.outputs.feature_push == 'true' && 'flake-lock-fresh,nix-validate,nix-build,agent-packages,python-security,python-ci,ansible-ci,renovate-annotations,tofu-ci,repo-tests,' || '' }}
+            ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+            github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && 'scope,' || '' }}
+            ${{ inputs.flake_lock_max_age_days <= 0 && 'flake-lock-fresh,' || '' }}
+            ${{ (!(inputs.nix_validate || inputs.profile == 'nix') || needs.changes.outputs.test_tier != 'full') && 'nix-validate,' || '' }}
+            ${{ (!(inputs.ansible_ci || inputs.profile == 'ansible') || needs.changes.outputs.test_tier != 'full') && 'ansible-ci,' || '' }}
+            ${{ (!inputs.nix_build || needs.changes.outputs.test_tier != 'full') && 'nix-build,' || '' }}
+            ${{ needs.changes.outputs.agent-packages == 'false' && 'agent-packages,' || '' }}
+            ${{ (!(inputs.python_security || inputs.profile == 'python') || needs.changes.outputs.test_tier != 'full') && 'python-security,' || '' }}
+            ${{ (!(inputs.python_ci || inputs.profile == 'python') || needs.changes.outputs.test_tier != 'full') && 'python-ci,' || '' }}
+            ${{ !inputs.renovate_annotations && 'renovate-annotations,' || '' }}
+            ${{ (!(inputs.tofu_ci || inputs.profile == 'tofu') || needs.changes.outputs.test_tier != 'full') && 'tofu-ci,' || '' }}
+            ${{ (!inputs.osv_scan || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'osv-scan,' || '' }}
+            ${{ (!inputs.dependency_review || github.event.repository.private || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'dependency-review,' || '' }}
+            ${{ (!inputs.agent_patch_guard || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'agent-patch-guard,' || '' }}
+            ${{ (inputs.test_command == '' || needs.changes.outputs.test_tier == 'lint-only') && 'repo-tests,' || '' }}
+            ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login != 'jacobpevans-release-please[bot]' || !startsWith(github.head_ref, 'release-please--')) && 'release-settle' || '' }}
           CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       - &gate-caller-results

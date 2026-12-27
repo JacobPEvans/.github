@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -115,6 +118,34 @@ test('scenario discovery, runner selection, matrix scheduling, and timeouts are 
   assert.match(workflow, /max-parallel: \$\{\{ inputs\.max_parallel \|\| 256 \}\}/);
   assert.match(workflow, /serialize_scenario && format\('molecule-/);
   assert.match(workflow, /cancel-in-progress: false/);
+});
+
+test('scenario subtraction must cover discovery even when the matrix is empty', t => {
+  const spec = JSON.parse(execFileSync('python3', ['-c',
+    'import json, sys, yaml; print(json.dumps(yaml.load(sys.stdin, Loader=yaml.BaseLoader)))'], { input: workflow }));
+  const select = spec.jobs.discover.steps.find(step => step.id === 'select');
+  const defaults = Object.fromEntries(Object.entries(select.env).map(([key, value]) =>
+    [key, spec.on.workflow_call.inputs[value.match(/inputs\.(\w+)/)?.[1]]?.default ?? '']));
+  const dir = mkdtempSync(join(tmpdir(), 'molecule-select-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [scenarios, passed, remaining] of [
+    ['', ['a', 'b'], '[]'], ['', ['a'], '["b"]'], ['["a"]', [], '["a"]'],
+    ['["a"]', ['a'], null], ['[]', [], null], ['["a","c"]', ['a'], null],
+  ]) {
+    const output = join(dir, 'output');
+    const result = spawnSync('bash', ['-e', '-c', select.run], { encoding: 'utf8', env: {
+      PATH: process.env.PATH, ...defaults, GITHUB_OUTPUT: output, CALLER_JOB: 'Roles',
+      SCENARIOS_INPUT: scenarios, DISCOVERED_SCENARIOS: '["a","b"]',
+      PASSED_JOBS: JSON.stringify(passed.map(name => `Roles / Molecule (${name})`)),
+    } });
+    if (remaining === null) {
+      assert.notEqual(result.status, 0, scenarios);
+      assert.match(result.stderr, /discovered scenarios/);
+    } else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(readFileSync(output, 'utf8').endsWith(`scenarios=${remaining}\nhas_scenarios=${remaining !== '[]'}\n`));
+    }
+  }
 });
 
 test('Galaxy cache and installation controls cover caller modes', () => {

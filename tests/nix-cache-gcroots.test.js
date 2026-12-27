@@ -14,6 +14,13 @@ const workflowPath = path.join(__dirname, '..', '.github', 'workflows', '_nix-va
 const workflow = fs.readFileSync(workflowPath, 'utf8');
 const stepName = 'Keep built outputs in the Nix cache';
 
+test('a focused pass cannot replace a full check on a warm push', () => {
+  const condition = workflow.split('- name: Check flake\n')[1].split('\n')[0].split('if: ')[1]
+    .replace(/\$\{\{|\}\}/g, '').replace('steps.nix-cache.outputs.hit-primary-key', "'true'");
+  assert.equal(new Function('inputs', 'github', 'return ' + condition)(
+    { focused_checks: false, cache_only: true }, { event_name: 'push' }), true);
+});
+
 function readStepScript() {
   const lines = workflow.split('\n');
   const nameIndex = lines.findIndex((line) => line === `      - name: ${stepName}`);

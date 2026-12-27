@@ -14,6 +14,14 @@ name: _molecule
 on:
   workflow_call:
     inputs:
+      passed_jobs:
+        description: Full job names from the shared change detector.
+        type: string
+        default: "[]"
+      caller_job:
+        description: Full name of the job calling this workflow.
+        type: string
+        default: ""
       scenarios:
         description: JSON array of selected scenario names; an empty string requests discovery.
         type: string
@@ -376,6 +384,8 @@ jobs:
       - name: Validate inputs and select scenarios
         id: select
         env:
+          PASSED_JOBS: ${{ inputs.passed_jobs }}
+          CALLER_JOB: ${{ inputs.caller_job }}
           SCENARIOS_INPUT: ${{ inputs.scenarios }}
           FULL_SUITE: ${{ inputs.full_suite }}
           DISCOVERY_MODE: ${{ inputs.scenario_discovery }}
@@ -539,6 +549,14 @@ jobs:
           if max_parallel == 0 and os.environ.get("MAX_PARALLEL", "") not in {"", "0"}:
               fail("max_parallel must be 1 to 256 when provided")
 
+          caller = os.environ["CALLER_JOB"]
+          if caller:
+              passed = parse_json("passed_jobs", os.environ["PASSED_JOBS"] or "[]", list)
+              removed = {name for name in selected if f"{caller} / Molecule ({name})" in passed}
+              selected = [name for name in selected if name not in removed]
+              if (passed or not selected) and (not discovered or removed | set(selected) != set(discovered)):
+                  fail("Reused and pending jobs must cover the discovered scenarios")
+              print(f"Reused scenarios: {sorted(removed)}")
           payload = json.dumps(selected, separators=(",", ":"))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"scenarios={payload}\n")

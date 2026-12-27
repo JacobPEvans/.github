@@ -5,6 +5,14 @@ name: _ansible-changes
 on:
   workflow_call:
     inputs:
+      caller_tests:
+        description: JSON object mapping test, shards and molecule to caller job IDs.
+        type: string
+        default: ""
+      check_inputs:
+        description: Resolved inputs of the calling Ansible workflow.
+        type: string
+        default: ""
       full_suite:
         description: Ignore path and tiny-diff relevance gates when selected by _ci-gate's event tier.
         type: boolean
@@ -23,11 +31,8 @@ on:
         default: ""
       molecule_discover_scenarios:
         description: >-
-          Opt in to discovery: when true and molecule_scenarios names no
-          scenario ('[]' or ''), every molecule/<name>/ directory holding a
-          molecule.yml becomes a scenario, filtered to roles/<name>/**,
-          molecule/<name>/** and the shared molecule/resources/**. Explicit
-          molecule_scenarios and molecule_scenario_filters still win.
+          Discover molecule/*/molecule.yml when the list is empty. Explicit filters take precedence
+          over the role, scenario and shared resource paths. Full runs include every scenario.
         type: boolean
         default: false
       molecule_contract_filters:
@@ -39,11 +44,26 @@ on:
         type: string
         default: ubuntu-24.04
     outputs:
+      skip_tests:
+        description: Whether the named caller test job passed.
+        value: ${{ jobs.changes.outputs.skip_tests }}
+      pending_shards:
+        description: One-based shard numbers without a matching pass.
+        value: ${{ jobs.changes.outputs.pending_shards }}
+      passed_jobs:
+        description: JSON list of full job names proven on one matching attempt.
+        value: ${{ jobs.changes.outputs.passed_jobs }}
+      full_run:
+        description: Start with all enabled checks before removing proven jobs.
+        value: ${{ jobs.changes.outputs.full_run }}
+      skip_lint:
+        description: Whether the shared Ansible Lint job already passed.
+        value: ${{ jobs.changes.outputs.skip_lint }}
+      pending:
+        description: Remaining shared Molecule scenarios after reuse, empty when unchanged.
+        value: ${{ jobs.changes.outputs.pending }}
       ansible:
-        description: >-
-          Whether ansible-relevant files changed (the standardized filter).
-          Callers gate their own repo-local jobs on this so every job in the
-          repo shares ONE change-detection definition.
+        description: Whether to run the Ansible checks, including caller jobs.
         value: ${{ jobs.changes.outputs.ansible }}
       molecule:
         description: Whether molecule-relevant files changed and a Molecule scenario exists (the standardized filter).
@@ -60,17 +80,10 @@ on:
         description: Whether the caller has a renovate.json to validate.
         value: ${{ jobs.changes.outputs.renovate_config_present }}
       molecule_scenarios:
-        description: >-
-          JSON array of scenarios mapped to changed paths, [] when a caller
-          contract covers the change, and an empty string for the full suite
-          (selected by _ci-gate, a push to main, or an unmapped path).
+        description: Selected scenario names as JSON, [] for no work or an empty string for the full list.
         value: ${{ jobs.changes.outputs.molecule_scenarios }}
       molecule_discovered_scenarios:
-        description: >-
-          JSON array of every scenario molecule_discover_scenarios found
-          ('[]' when discovery is off or found nothing), so a caller can widen
-          the matrix to the full discovered set when the selection is the full
-          suite.
+        description: All discovered scenarios as JSON, or [] when discovery finds none or is off.
         value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
 
 permissions:
@@ -82,37 +95,34 @@ jobs:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
+    env:
+      CHECK_HISTORY: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) }}
     outputs:
+      skip_tests: ${{ steps.history.outcome == 'success' && steps.history.outputs.skip_tests || '' }}
+      pending_shards: ${{ steps.history.outcome == 'success' && steps.history.outputs.pending_shards || '' }}
+      passed_jobs: ${{ steps.history.outcome == 'success' && steps.history.outputs.passed_jobs || '[]' }}
+      skip_lint: ${{ steps.history.outcome == 'success' && steps.history.outputs.skip_lint || '' }}
+      full_run: ${{ steps.scenario_scope.outputs.full }}
+      pending: ${{ steps.history.outcome == 'success' && steps.history.outputs.pending || '' }}
       ansible: >-
         ${{ inputs.full_suite
             || (steps.filter.outputs.ansible == 'true'
             && steps.nondocs.outputs.match == 'true')
-            || github.event_name == 'schedule'
-            || (github.event_name == 'push'
-            && github.ref == 'refs/heads/main') }}
-      # False when the selector mapped the change to no scenario ([]), so a
-      # caller that runs its own Molecule job on this output never starts an
-      # empty matrix.
+            || steps.scenario_scope.outputs.full == 'true' }}
       molecule: >-
         ${{ steps.molecule_scenarios.outputs.present == 'true'
             && (inputs.full_suite
             || (steps.filter.outputs.molecule == 'true'
             && steps.nondocs.outputs.match == 'true')
-            || github.event_name == 'schedule'
-            || (github.event_name == 'push'
-            && github.ref == 'refs/heads/main'))
+            || steps.scenario_scope.outputs.full == 'true')
             && steps.scenario_scope.outputs.scenarios != '[]' }}
-      renovate_config: ${{ inputs.full_suite || steps.filter.outputs.renovate_config == 'true' }}
+      renovate_config: ${{ steps.scenario_scope.outputs.full == 'true' || steps.filter.outputs.renovate_config == 'true' }}
       renovate_config_present: ${{ steps.renovate-config-file.outputs.present }}
       # Normalize ONCE for every consumer: an empty string means all scenarios
-      # only after a push to main or at night; focused PRs and branch pushes use mapped
-      # scenarios or [] when caller contracts cover the change.
+      # on full runs. Focused changes use mapped scenarios or [] for caller contracts.
       molecule_scenarios: ${{ steps.scenario_scope.outputs.scenarios }}
-      # Every scenario discovery found, so a caller can run the full discovered
-      # set when the selection above widens to the full suite. '[]' when
-      # discovery is off or found no scenario.
       molecule_discovered_scenarios: ${{ steps.molecule_discovery.outputs.scenarios || '[]' }}
-      tiny: ${{ steps.tiny.outputs.tiny }}
+      tiny: ${{ steps.history.outcome == 'success' && steps.tiny.outputs.tiny || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -123,8 +133,6 @@ jobs:
         id: renovate-config-file
         if: ${{ hashFiles('renovate.json') != '' }}
         run: echo "present=true" >> "$GITHUB_OUTPUT"
-      # A repo without a Molecule scenario has nothing for the molecule job to
-      # run, so that job is skipped there rather than failing on a missing file.
       - name: Detect Molecule scenarios
         id: molecule_scenarios
         if: ${{ hashFiles('**/molecule/*/molecule.yml') != '' }}
@@ -132,13 +140,7 @@ jobs:
       - name: Note that no Molecule scenario exists
         if: ${{ hashFiles('**/molecule/*/molecule.yml') == '' }}
         run: echo "::notice::no Molecule scenarios in this repository, Molecule job not applicable"
-      # Discovery: adding a role must not edit the CI caller. With the opt-in
-      # and no explicit scenario list, every molecule/<name>/ directory that
-      # holds a molecule.yml is a scenario (shared folders such as
-      # molecule/resources hold no molecule.yml, so they are never one), each
-      # mapped to its own role and molecule paths plus the shared test files
-      # that affect every scenario. Runs on every event so a push to main can
-      # widen to the full discovered set even though classify skips there.
+      # Full runs need the discovered list even when path classification is off.
       - name: Discover Molecule scenarios from the molecule directory
         id: molecule_discovery
         if: >-
@@ -184,12 +186,19 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Require a previous commit for focused branch pushes
         if: >-
-          ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' &&
+          ${{ github.event_name == 'push' && github.ref_type == 'branch' &&
+          github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' &&
           github.event.before == '0000000000000000000000000000000000000000' }}
         run: |
           echo "Cannot classify a first push without a previous commit." >&2
           exit 1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        if: &classify >-
+          github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
+          github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') &&
+          (github.event_name == 'push' || !inputs.full_suite) && !startsWith(github.head_ref, 'release-please--') &&
+          !(github.base_ref == 'main' && (github.head_ref == 'develop' || startsWith(github.head_ref, 'promote/'))) &&
+          (github.event_name != 'push' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'))
         id: filter
         with:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
@@ -206,18 +215,8 @@ jobs:
               - '.ansible-lint'
               - '.yamllint'
               - 'requirements.yml'
-              # Callers gate pytest and ansible-lint on THIS filter, so a
-              # test-only change has to match it. The globs above cover YAML
-              # suites via '**.yml', but a Python suite under tests/ matched
-              # nothing: both jobs reported SKIPPED, Merge Gate allowed the
-              # skips, and a test-only PR could merge on a green board having
-              # never been run. Same fix already applied to the molecule filter
-              # below — they were fixed separately because they gate different
-              # jobs, which is exactly why the second gap survived the first.
+              # Caller tests also exercise repository scripts.
               - 'tests/**'
-              # Repo scripts (the converge runner and its helpers) are what
-              # those Python suites exercise, so a script-only change must run
-              # them too.
               - 'scripts/**'
             molecule:
               - 'roles/**'
@@ -232,17 +231,12 @@ jobs:
               - 'ansible.cfg'
               - '.github/workflows/**'
               - '.github/scripts/**'
-              # Suites that live outside molecule/ but run under the molecule
-              # workflow. Without these, editing one of those tests does not
-              # run it: a change confined to the suite leaves this filter
-              # false, every molecule job is skipped, and the PR merges green
-              # having never exercised the thing it changed.
               - 'tests/**'
             renovate_config:
               - 'renovate.json'
-      # A change made only of Markdown (a role README, for example) runs no
-      # lint or Molecule; `match` is true when any changed file is not .md/.mdx.
+      # A Markdown-only change skips focused Ansible jobs.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        if: *classify
         id: nondocs
         with:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
@@ -257,9 +251,7 @@ jobs:
       # contract before narrowing the matrix.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: classify
-        if: >-
-          ${{ github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
+        if: *classify
         with:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
           list-files: json
@@ -322,7 +314,7 @@ jobs:
         id: tiny
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && !startsWith(github.head_ref, 'release-please--') && github.base_ref || '' }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
           ADDITIONS: ${{ github.event.pull_request.additions }}
           DELETIONS: ${{ github.event.pull_request.deletions }}
@@ -342,16 +334,14 @@ jobs:
           printf 'tiny=%s\n' "$tiny" >> "$GITHUB_OUTPUT"
       - name: Note that mapping is not required when Molecule is off
         if: >-
-          ${{ (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+          ${{ steps.classify.outcome == 'success' &&
           steps.filter.outputs.molecule == 'true' &&
           !inputs.molecule }}
         run: echo "::notice::molecule off, mapping not required"
       - name: Name each unmapped Molecule path and run the full profile
         id: unmapped
         if: >-
-          ${{ (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+          ${{ steps.classify.outcome == 'success' &&
           inputs.molecule &&
           steps.filter.outputs.molecule == 'true' &&
           steps.classify.outputs.full_matrix != 'true' &&
@@ -367,23 +357,23 @@ jobs:
           done < <(jq -r '.[]' <<<"${MOLECULE_FILES:-[]}")
           echo "full_profile=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: shared
         if: >-
-          ${{ (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
-          (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '' ||
-          steps.molecule_discovery.outputs.filters != '') }}
+          env.CHECK_HISTORY == 'true' || (steps.classify.outcome == 'success' &&
+          (inputs.molecule_scenario_filters != '' || inputs.molecule_contract_filters != '' || steps.molecule_discovery.outputs.filters != ''))
+        continue-on-error: ${{ env.CHECK_HISTORY == 'true' }}
         with:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
-          sparse-checkout: .github/scripts/select-molecule-scenarios.js
+          sparse-checkout: |
+            .github/scripts/select-molecule-scenarios.js
+            .github/scripts/ci-tested.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js for Molecule scenario selection
-        if: >-
-          ${{ (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
+        if: &select >-
+          ${{ steps.shared.outcome == 'success' && steps.classify.outcome == 'success' &&
           (inputs.molecule_scenario_filters != '' ||
           inputs.molecule_contract_filters != '' ||
           steps.molecule_discovery.outputs.filters != '') }}
@@ -393,29 +383,43 @@ jobs:
           package-manager-cache: false
       - name: Select scenarios only when every relevant path is covered
         id: scenario_selection
-        if: >-
-          ${{ (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
-          (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '' ||
-          steps.molecule_discovery.outputs.filters != '') }}
+        if: *select
         env:
           CHANGED_FILES: ${{ steps.classify.outputs.changed_files }}
           MATCHED_FILTERS: ${{ steps.classify.outputs.changes }}
           FILTER_OUTPUTS: ${{ toJSON(steps.classify.outputs) }}
         run: node .gh-shared/.github/scripts/select-molecule-scenarios.js
-      - name: Publish Molecule scenario selection
+      - name: Find passed jobs on this tree
+        id: history
+        if: steps.shared.outcome == 'success' && env.CHECK_HISTORY == 'true'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          INPUTS: ${{ toJSON(inputs) }}
+          SCENARIOS: >-
+            ${{ ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') &&
+            inputs.molecule_discover_scenarios && steps.molecule_discovery.outputs.scenarios) ||
+            inputs.molecule_scenarios || '[]' }}
+        with:
+          script: |
+            await require('./.gh-shared/.github/scripts/ci-tested.js')({ context, core })
+      - name: Publish Molecule scenario selection ${{ github.sha }} ${{ github.base_ref || github.ref }} ${{ steps.history.outcome == 'success' && steps.history.outputs.digest || '' }}
         id: scenario_scope
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          FULL_SUITE: ${{ inputs.full_suite }}
+          FULL_SUITE: >-
+            ${{ (env.CHECK_HISTORY == 'true' && steps.history.outcome != 'success') ||
+            inputs.full_suite || startsWith(github.head_ref, 'release-please--') ||
+            (github.base_ref == 'main' && (github.head_ref == 'develop' || startsWith(github.head_ref, 'promote/'))) }}
           SELECTED_SCENARIOS: ${{ steps.scenario_selection.outputs.scenarios }}
           FULL_PROFILE: ${{ steps.unmapped.outputs.full_profile || steps.scenario_selection.outputs.full_profile }}
         run: |
-          if [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule ||
-                ( "$EVENT_NAME" == push && "$REF" == refs/heads/main ) ]]; then
-            printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
+          if [[ "$FULL_SUITE" == true || "$REF" == refs/tags/* || "$EVENT_NAME" == release ||
+                "$EVENT_NAME" == schedule || "$EVENT_NAME" == workflow_dispatch ||
+                ( "$EVENT_NAME" == push && ( "$REF" == refs/heads/main || "$REF" == refs/heads/develop ) ) ]]; then
+            printf 'full=true\nscenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ "$FULL_PROFILE" == true ]]; then
             printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ -n "$SELECTED_SCENARIOS" ]]; then

@@ -1,50 +1,14 @@
-# Reusable: Ansible CI (Merge Gatekeeper for ansible repos)
-#
-# Centralizes the ansible CI that drifted into divergent inline/local workflows
-# across ansible-proxmox, ansible-proxmox-apps and ansible-splunk. Owns the parts
-# that must be consistent, using off-the-shelf actions and the shared result
-# aggregator:
-#
-#   changes      -> _ansible-changes.yml, which runs dorny/paths-filter on ONE
-#                   standardized filter (incl. *.j2)
-#   ansible-lint -> ansible-lint from PyPI
-#   molecule     -> matrix from the caller's `molecule_scenarios` (or, with
-#                   `molecule_discover_scenarios`, discovered from every
-#                   molecule/<name>/ directory holding a molecule.yml),
-#                   narrowed on a pull request by `molecule_scenario_filters`,
-#                   optional Doppler secrets via dopplerhq/secrets-fetch-action
-#   shared-checks -> _shared-checks.yml, the checks every repository shares
-#   gate         -> aggregates child results; uses the required "Merge Gate"
-#                   name only when emit_gate is true
-#
-# Repo-specific data-contract tests (inventory schema/load, template render,
-# bespoke syntax) and self-hosted e2e are NOT centralized — they live in the
-# caller, which runs its own "Merge Gate" aggregating this workflow's result
-# plus the local jobs. With emit_gate false, this workflow still validates its
-# child results under the name "Result Validation".
-#
-# Thin caller (no extra local jobs) — pass emit_gate: true to name this job
-# "Merge Gate":
-#   jobs:
-#     ci:
-#       permissions: { contents: read, pull-requests: read }
-#       uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
-#       with: { emit_gate: true }
-# Scope policy (canonical): pull requests and non-main pushes use only the
-# Molecule scenarios mapped to their changed paths. An unmapped path never
-# fails the run. It runs the full profile (the caller's `molecule_scenarios`)
-# and emits one warning naming the path, with or without mappings. Declared
-# full-matrix inputs defer Molecule to the post-merge run on `main`. CI harness
-# files under `.github/` select no scenario once mappings are configured. Keep
-# every classifier inside the required Merge Gate. See the policy and history in
-# README.md.
-#
-
+# Share Ansible lint, scenario selection and result validation.
+# Set emit_gate only when the caller has no local jobs to aggregate.
 name: _ansible-ci
 
 on:
   workflow_call:
     inputs:
+      caller_tests:
+        description: JSON object mapping test, shards and molecule to caller job IDs.
+        type: string
+        default: ""
       python_version:
         description: Python version for the molecule job.
         type: string
@@ -70,46 +34,25 @@ on:
         type: string
         default: '["default"]'
       molecule_scenario_filters:
-        description: >-
-          Optional YAML map of molecule scenario name -> paths, in
-          dorny/paths-filter syntax. Pull requests and non-main pushes run only
-          the scenarios whose paths changed. An unmapped Molecule path runs the
-          full profile and warns, whether or not mappings are configured.
-          Full-matrix paths defer all Molecule work to the push to main after
-          merge.
+        description: Map scenario names to paths for focused checks. Unmapped changes run the full profile.
         type: string
         default: ""
       molecule_discover_scenarios:
         description: >-
-          Discover the Molecule scenarios from the molecule directory instead
-          of listing them in the caller. When true and molecule_scenarios is
-          empty ('[]' or ''), every molecule/<name>/ directory holding a
-          molecule.yml becomes a scenario, each filtered to roles/<name>/**,
-          molecule/<name>/** and the shared molecule/resources/**, so adding a
-          role never has to edit the caller. On a pull request only the
-          scenarios whose filter matched run; a push to the default branch or
-          full_suite runs all discovered scenarios. Explicit molecule_scenarios
-          and molecule_scenario_filters still win.
+          Discover molecule/*/molecule.yml when the list is empty. Explicit filters take precedence
+          over the role, scenario and shared resource paths. Full runs include every scenario.
         type: boolean
         default: false
       molecule_contract_filters:
-        description: >-
-          Optional path-filter map named contract_only for files covered by caller-owned
-          contract checks without a Molecule scenario. Every Molecule-relevant
-          changed path must be covered. Use only when the contract check runs
-          inside the same required Merge Gate.
+        description: Map contract_only paths to checks covered by the same gate outside Molecule.
         type: string
         default: ""
       full_matrix_base:
-        description: >-
-          Deprecated compatibility input. Pull request base branches no
-          longer widen the Molecule matrix; the full suite runs after merge.
+        description: Deprecated. Event selection controls the full matrix.
         type: string
         default: main
       molecule_requirements:
-        description: >-
-          Pip requirements file with the molecule job's dependencies (each repo
-          owns one so its driver + version pins are respected).
+        description: Pip requirements file for the caller's Molecule dependencies.
         type: string
         default: "requirements-ci.txt"
       molecule_doppler:
@@ -125,47 +68,23 @@ on:
         type: string
         default: "prd"
       emit_gate:
-        description: >-
-          Use the required "Merge Gate" name. When false, this job runs as
-          "Result Validation" so a caller-owned gate receives a terminal
-          success or failure from this workflow. Default false: callers run
-          their own gate aggregating repo-local jobs.
+        description: Use "Merge Gate" instead of "Result Validation" when this workflow owns the gate.
         type: boolean
         default: false
       renovate_annotations:
-        description: >-
-          Enable `Renovate Annotations` (fails on an unannotated version pin
-          under a path the annotated-pin Renovate customManagers cover, via
-          `_renovate-annotations.yml`, gated on this workflow's own `ansible`
-          filter above). Every Ansible repo in the org calls THIS workflow
-          directly, not `_ci-gate.yml` (see its own `renovate_annotations`
-          input) — so this is the only place the check is actually reachable
-          for the Ansible fleet. Default false: opt in per repo.
+        description: Check version annotations on selected Ansible paths.
         type: boolean
         default: false
       pin_enforce:
-        description: >-
-          With `renovate_annotations`, fail on floating container image and
-          version pins in role defaults and group_vars (see
-          `_renovate-annotations.yml`). Default false reports them as warnings
-          only; set true once the repo's pins have landed.
+        description: Fail the annotation check on floating pins in role defaults and group_vars.
         type: boolean
         default: false
       runner_label:
-        description: >-
-          Runner label for the quick jobs (changes, ansible-lint, gate). These
-          finish in well under a minute on hosted runners, so they stay hosted
-          by default; `molecule_runner_label` retargets the heavy molecule job
-          separately.
+        description: Runner for change detection and quick checks.
         type: string
         default: ubuntu-24.04
       molecule_runner_label:
-        description: >-
-          Runner label for the molecule job only. Default ubuntu-24.04 keeps it
-          hosted; a caller whose repo has the self-hosted fleet passes a fleet
-          label (e.g. `proxmox`) to run molecule on a pre-baked runner. Only
-          takes effect for a private repo's own (non-fork) PRs; a public repo
-          and every fork PR always fall back to ubuntu-24.04.
+        description: Runner for private same-repository Molecule jobs. Public and fork runs stay hosted.
         type: string
         default: ubuntu-24.04
     secrets:
@@ -173,11 +92,14 @@ on:
         description: Doppler service token, only needed when molecule_doppler is true.
         required: false
     outputs:
+      skip_tests:
+        description: Whether the named caller test job passed.
+        value: ${{ jobs.changes.outputs.skip_tests }}
+      pending_shards:
+        description: One-based shard numbers without a matching pass.
+        value: ${{ jobs.changes.outputs.pending_shards }}
       ansible:
-        description: >-
-          Whether ansible-relevant files changed (the standardized filter).
-          Callers gate their own repo-local jobs on this so every job in the
-          repo shares ONE change-detection definition.
+        description: Whether to run the Ansible checks, including caller jobs.
         value: ${{ jobs.changes.outputs.ansible }}
       molecule:
         description: Whether molecule-relevant files changed and a Molecule scenario exists (the standardized filter).
@@ -194,18 +116,10 @@ on:
         description: Whether the caller has a renovate.json to validate.
         value: ${{ jobs.changes.outputs.renovate_config_present }}
       molecule_scenarios:
-        description: >-
-          JSON array of scenarios mapped to changed paths, [] when a caller
-          contract covers the change, and an empty string for the full suite
-          (selected by _ci-gate, a push to main, or an unmapped path). Callers
-          that own Molecule locally (`molecule: false`) read this output so
-          every repo shares ONE change-detection definition.
+        description: Selected scenario names as JSON, [] for no work or an empty string for the full list.
         value: ${{ jobs.changes.outputs.molecule_scenarios }}
       molecule_discovered_scenarios:
-        description: >-
-          JSON array of every scenario `molecule_discover_scenarios` found
-          ('[]' when discovery is off or found nothing), for callers that own
-          Molecule locally and widen to the full suite.
+        description: All discovered scenarios as JSON, or [] when discovery finds none or is off.
         value: ${{ jobs.changes.outputs.molecule_discovered_scenarios }}
 
 permissions:
@@ -217,6 +131,8 @@ jobs:
     name: Detect Changes
     uses: ./.github/workflows/_ansible-changes.yml
     with:
+      caller_tests: ${{ inputs.caller_tests }}
+      check_inputs: ${{ toJSON(inputs) }}
       full_suite: ${{ inputs.full_suite }}
       molecule: ${{ inputs.molecule }}
       molecule_scenarios: ${{ inputs.molecule_scenarios }}
@@ -228,7 +144,8 @@ jobs:
   ansible-lint:
     name: Ansible Lint
     needs: changes
-    if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
+    # Pushes still populate the dependency caches for subsequent pull requests.
+    if: ${{ inputs.lint && needs.changes.outputs.ansible == 'true' && (needs.changes.outputs.skip_lint != 'true' || github.event_name == 'push') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 10 # slowest good run 320 s
     steps:
@@ -328,6 +245,7 @@ jobs:
         run: rm -rf .org-ansible-checkout
       # uvx fetches the package from PyPI only. The upstream action downloads a file it does not use.
       - name: Run ansible-lint
+        if: needs.changes.outputs.skip_lint != 'true' || steps.galaxy-cache.outputs.cache-hit != 'true'
         env:
           LINT_ARGS: ${{ inputs.lint_args }}
         run: |
@@ -342,10 +260,8 @@ jobs:
     if: >-
       ${{ inputs.lint && inputs.molecule &&
       needs.changes.outputs.molecule == 'true' &&
-      (inputs.full_suite || needs.changes.outputs.tiny != 'true') }}
-    # Molecule gets its own label so it can run on the self-hosted fleet while
-    # the quick jobs stay hosted. Hosted for a public repo and for fork PRs;
-    # self-hosted (molecule_runner_label) only for a private repo's own PRs.
+      (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.tiny != 'true') &&
+      needs.changes.outputs.pending != '[]' }}
     runs-on: >-
       ${{ (github.event.repository.private == true &&
       (!github.event.pull_request ||
@@ -355,11 +271,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Empty means "run everything" — the changes job already applied every
-        # widening rule (see its output comment). With discovery on and no
-        # explicit scenarios, an empty full-suite selection widens to every
-        # discovered scenario instead of the caller's empty list.
-        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
+        # An empty selection widens to the configured or discovered list.
+        scenario: ${{ fromJSON(needs.changes.outputs.pending || needs.changes.outputs.full_run != 'true' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Checkout shared Ansible collections action
@@ -448,15 +361,10 @@ jobs:
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
       changed_files_only: file-size,actionlint,commit-sha-length,zizmor
 
-  # Reachability: every Ansible repo in the org calls THIS workflow directly,
-  # not `_ci-gate.yml` — so `_renovate-annotations.yml` is otherwise
-  # unreachable for the whole fleet.
-  # Opt-in (unlike the token budgets, this is NOT a no-op-by-absence check, so it
-  # stays behind its own toggle rather than running unconditionally).
   renovate-annotations:
     name: Renovate Annotations
     needs: changes
-    if: ${{ inputs.lint && inputs.renovate_annotations && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
+    if: ${{ inputs.lint && inputs.renovate_annotations && needs.changes.outputs.ansible == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/_renovate-annotations.yml
@@ -467,7 +375,7 @@ jobs:
   renovate_config:
     name: Renovate Config Validate
     needs: changes
-    if: ${{ inputs.lint && needs.changes.outputs.renovate_config_present == 'true' && (inputs.full_suite || needs.changes.outputs.renovate_config == 'true') }}
+    if: ${{ inputs.lint && needs.changes.outputs.renovate_config_present == 'true' && (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.renovate_config == 'true') }}
     uses: ./.github/workflows/renovate-config-validate.yml
     with:
       config_file: renovate.json
@@ -476,7 +384,7 @@ jobs:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ !inputs.emit_gate && 'Result Validation' || github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
     needs: [changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config]
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && (!cancelled() || github.event_name != 'push' || github.ref_type != 'branch' || github.ref_name == 'main' || github.ref_name == 'develop') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
@@ -494,5 +402,15 @@ jobs:
       - name: Aggregate results
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
-          CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config
+          CI_GATE_ALLOWED_SKIPS: >-
+            ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'develop' &&
+            'ansible-lint,molecule,shared-checks,renovate-annotations,renovate_config,' || '' }}
+            ${{ (!inputs.lint || needs.changes.outputs.ansible == 'false' ||
+            (github.event_name != 'push' && needs.changes.outputs.skip_lint == 'true')) && 'ansible-lint,' || '' }}
+            ${{ (!inputs.lint || !inputs.molecule || needs.changes.outputs.molecule == 'false' ||
+            (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.tiny == 'true') || needs.changes.outputs.pending == '[]') && 'molecule,' || '' }}
+            ${{ !inputs.lint && 'shared-checks,' || '' }}
+            ${{ (!inputs.lint || !inputs.renovate_annotations || needs.changes.outputs.ansible == 'false') && 'renovate-annotations,' || '' }}
+            ${{ (!inputs.lint || needs.changes.outputs.renovate_config_present != 'true' ||
+            (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.renovate_config != 'true')) && 'renovate_config' || '' }}
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
