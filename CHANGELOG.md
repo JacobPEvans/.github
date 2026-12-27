@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.0](https://github.com/JacobPEvans/.github/compare/v1.111.1...v1.112.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** install Ansible collections from their Git sources when Galaxy is down ([#543](https://github.com/JacobPEvans/.github/issues/543)) ([eea7bab](https://github.com/JacobPEvans/.github/commit/eea7babd70b495c528dfbc8e3240b6809bb6ed3e))
+
 ## [1.111.1](https://github.com/JacobPEvans/.github/compare/v1.111.0...v1.111.1) (2026-12-26)
 
 
