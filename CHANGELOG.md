@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.1](https://github.com/JacobPEvans/.github/compare/v1.112.0...v1.112.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci:** add two collections to the Git sources ([#545](https://github.com/JacobPEvans/.github/issues/545)) ([930800e](https://github.com/JacobPEvans/.github/commit/930800edd5059d219a507d270b7702269d5069b5))
+
 ## [1.112.0](https://github.com/JacobPEvans/.github/compare/v1.111.1...v1.112.0) (2026-12-27)
 
 
