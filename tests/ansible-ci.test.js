@@ -9,6 +9,7 @@ const test = require('node:test');
 
 const ansibleCi = readFileSync('.github/workflows/_ansible-ci.yml', 'utf8');
 const ansibleChanges = readFileSync('.github/workflows/_ansible-changes.yml', 'utf8');
+const changes = JSON.parse(execFileSync('yq', ['-r', '.jobs.changes | @json', '-'], { input: ansibleChanges }));
 const renovateValidator = readFileSync('.github/workflows/renovate-config-validate.yml', 'utf8');
 const renovateAnnotations = readFileSync('.github/workflows/_renovate-annotations.yml', 'utf8');
 const renovatePreset = JSON.parse(readFileSync('renovate-presets.json', 'utf8'));
@@ -177,7 +178,7 @@ test('shared Ansible CI delegates change selection to the reusable workflow and 
 
 test('tiny output is wired from Detect Changes and narrows Molecule only outside the full tier', () => {
   assert.match(ansibleCi, /tiny:\n\s+description: >-\n(?:.*\n)*?\s+value: \$\{\{ jobs\.changes\.outputs\.tiny \}\}/);
-  assert.match(ansibleChanges, /tiny: \$\{\{ steps\.tiny\.outputs\.tiny \}\}/);
+  assert.match(changes.outputs.tiny, /steps\.tiny\.outputs\.tiny/);
   assert.match(ansibleChanges, /- name: Detect tiny develop pull request\n\s+id: tiny/);
   assert.match(ansibleChanges, /printf 'tiny=%s\\n' "\$tiny" >> "\$GITHUB_OUTPUT"/);
   assert.match(ansibleCi, /full_suite:\n\s+description:.*\n\s+type: boolean\n\s+default: false/);
@@ -364,9 +365,9 @@ test('scenario selection provisions Node.js even on a runner without Node on PAT
   assert.match(setup, /uses: actions\/setup-node@[0-9a-f]{40}/);
   assert.match(setup, /node-version: '22'/);
   assert.match(setup, /package-manager-cache: false/);
-  const selectorCondition = selector.match(/if: >-\n[\s\S]*?\}\}/);
-  assert.ok(selectorCondition, 'scenario selector has an explicit condition');
-  assert.equal(setup.match(/if: >-\n[\s\S]*?\}\}/)?.[0], selectorCondition[0]);
+  const condition = changes.steps.find(step => step.id === 'scenario_selection').if;
+  assert.ok(condition, 'scenario selector has an explicit condition');
+  assert.equal(changes.steps.find(step => step.uses?.startsWith('actions/setup-node@')).if, condition);
 });
 
 test('lint roles path keeps the repo ansible.cfg roles_path between repo roles/ and Galaxy roles', () => {
@@ -441,6 +442,29 @@ test('tags and releases always select all checks', () => {
   assert.equal(new Function('github', 'return (' + guard + ')')(tag), false);
   assert.equal(select('push', tag.ref, '[]'), 'full=true\nscenarios=');
   assert.equal(select('release', 'refs/heads/topic', '[]'), 'full=true\nscenarios=');
+});
+
+test('detector setup and load failures discard every skip output and run the full suite', () => {
+  const { steps, outputs } = changes;
+  const checkout = steps.find(step => step.with?.path === '.gh-shared');
+  const history = steps.find(step => step.id === 'history');
+  const scope = steps.find(step => step.id === 'scenario_scope');
+  assert.equal(history['continue-on-error'], true);
+  const skips = { skip_lint: 'true', skip_tests: 'true', pending: '[]', pending_shards: '[]', passed_jobs: '["Tests"]' };
+  for (const outcome of ['failure', 'skipped', 'success']) {
+    const state = { [checkout.id]: { outcome: outcome === 'skipped' ? 'failure' : 'success' },
+      history: { outcome, outputs: skips }, tiny: { outputs: { tiny: 'true' } } };
+    const evaluate = (expr, enabled = 'true') => new Function('steps', 'github', 'inputs', 'startsWith', 'env',
+      'return (' + expr.replace(/\$\{\{|\}\}/g, '') + ')')(state, { head_ref: '', base_ref: 'develop' }, {}, (s, p) => s.startsWith(p), { CHECK_HISTORY: enabled });
+    assert.equal(evaluate(checkout['continue-on-error']), true);
+    assert.equal(evaluate(checkout['continue-on-error'], 'false'), false);
+    assert.equal(evaluate(history.if), outcome !== 'skipped');
+    for (const [key, value] of Object.entries(skips)) {
+      assert.equal(evaluate(outputs[key]), outcome === 'success' ? value : key === 'passed_jobs' ? '[]' : '', key);
+    }
+    assert.equal(evaluate(scope.env.FULL_SUITE), outcome !== 'success');
+    assert.equal(evaluate(outputs.tiny), String(outcome === 'success'));
+  }
 });
 
 test('a Markdown-only change selects no lint or Molecule outside the push to main', () => {
@@ -558,12 +582,10 @@ test('discovered filters feed the same classify filter and selector steps as exp
     ansibleChanges,
     /\$\{\{ inputs\.molecule_scenario_filters \}\}\n {12}\$\{\{ steps\.molecule_discovery\.outputs\.filters \}\}\n {12}\$\{\{ inputs\.molecule_contract_filters \}\}/,
   );
-  const selectorGates = [
-    ...ansibleChanges.matchAll(
-      /\(inputs\.molecule_scenario_filters != '' \|\|\n {10}inputs\.molecule_contract_filters != '' \|\|\n {10}steps\.molecule_discovery\.outputs\.filters != ''\) \}\}/g,
-    ),
-  ];
-  assert.equal(selectorGates.length, 2, 'Node.js setup and selection both run with discovered filters');
+  for (const id of ['shared', 'scenario_selection']) {
+    assert.match(changes.steps.find(step => step.id === id).if,
+      /inputs\.molecule_scenario_filters != '' \|\| inputs\.molecule_contract_filters != '' \|\| steps\.molecule_discovery\.outputs\.filters != ''/);
+  }
   assert.match(ansibleChanges, /path: \.gh-shared\n +sparse-checkout: \|\n +\.github\/scripts\/select-molecule-scenarios.js/);
   assert.match(
     ansibleChanges,

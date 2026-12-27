@@ -1,6 +1,6 @@
 'use strict';
 
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 const git = (ref, cwd) => execFileSync('git', ['rev-parse', ref], { cwd, encoding: 'utf8', timeout: 2000 }).trim();
@@ -24,35 +24,51 @@ function fixedInputs(path, caller) {
   const dynamic = value => /\$\{\{|\b(?:GITHUB_|RUNNER_)/.test(JSON.stringify(value)
     .replace(/\$\{\{ (?:github\.workspace|runner\.os|hashFiles\('requirements\.yml'\)|matrix\.(?:part|shard)) \}\}/g, ''));
   if (dynamic([workflow.env, workflow.defaults])) return false;
-  const checks = new Map(), shards = [];
+  const checks = new Map(), shards = [], names = [], steps = [], evidence = new Set();
   const test = workflow.jobs[caller.test]?.name;
   const molecule = workflow.jobs[caller.molecule];
   if (caller.molecule && (!molecule?.uses?.startsWith('JacobPEvans/.github/.github/workflows/_molecule.yml@') ||
       (molecule.with?.scenario_discovery || 'directories') !== 'directories')) return false;
   for (const [id, job] of Object.entries(workflow.jobs)) {
-    if (id === 'gate' && (job.uses?.endsWith('/_ci-gate.yml@v1') ||
+    const matrix = job.strategy?.matrix;
+    const gate = /^\$\{\{ github\.event_name == 'push' && '([^']+)' \|\| '([^']+)' \}\}$/.exec(job.name);
+    if (!matrix) names.push(...(gate ? gate.slice(1) : [job.name || id]));
+    for (const step of job.steps || []) {
+      const label = (step.name || 'Run ' + (step.run || step.uses).split('\n')[0]).trim().toLowerCase();
+      if (label.includes('${{') || /^(publish molecule scenario selection |run (ansible-lint|molecule|molecule tests)$)/.test(label)) return false;
+      steps.push(label);
+      if (step.run && step === job.steps.at(-1)) evidence.add(label);
+    }
+    if (!matrix && id === 'gate' && (job.uses?.endsWith('/_ci-gate.yml@v1') ||
         job.steps?.some(step => step.uses?.startsWith('re-actors/alls-green@')))) continue;
     const { scenarios, passed_jobs, ...args } = job.with || {};
     if (job['continue-on-error'] || dynamic([job.name, args, job.steps, job.env, job.defaults, job['runs-on'], job.container, job.services]) ||
         (dynamic([scenarios]) && !/^\$\{\{ needs\.changes\.outputs\.molecule_scenarios( \|\| needs\.changes\.outputs\.molecule_discovered_scenarios)? \}\}$/.test(scenarios)) ||
         (passed_jobs && passed_jobs !== '${{ needs.changes.outputs.passed_jobs }}') ||
         job.steps?.some(step => step['continue-on-error'] || (step.if && !/^steps\.galaxy-cache\.outputs\.cache-hit [!=]= 'true'$/.test(step.if)))) return false;
-    const matrix = job.strategy?.matrix;
-    if (matrix && (job.uses || id === caller.test)) return false;
-    if (id !== caller.test && id !== caller.shards) continue;
+    if (matrix && (job.uses || id === caller.test) || !matrix && id === caller.shards) return false;
+    if (!matrix && id !== caller.test) continue;
     const step = job.steps.at(-1);
     if (!job.name || !step.name || !step.run || step.if) return false;
     if (id === caller.test) checks.set(test, step.name);
-    if (id !== caller.shards) continue;
+    if (!matrix) continue;
     const [[key, expression]] = Object.entries(matrix);
     const match = /^\$\{\{ fromJSON\(needs\.(?:changes|ci)\.outputs\.pending_shards \|\| '(\[\d+(?:,\d+)*\])'\) \}\}$/.exec(expression);
     if (!match || Object.keys(matrix).length !== 1 || !['part', 'shard'].includes(key)) return false;
-    for (const number of JSON.parse(match[1])) {
+    for (const [i, number] of JSON.parse(match[1]).entries()) {
       const name = job.name.replace('${{ matrix.' + key + ' }}', number);
-      if (number !== shards.length + 1 || name === job.name || checks.has(name)) return false;
+      if (number !== i + 1 || name === job.name) return false;
+      names.push(name);
+      if (id !== caller.shards) continue;
       shards.push(name);
       checks.set(name, step.name);
     }
+  }
+  // Count declarations, including jobs absent from the successful attempt.
+  if (names.some(name => name.includes(' / ') || name.includes('${{')) ||
+      new Set(names.map(name => name.trim().toLowerCase())).size !== names.length) return false;
+  for (const label of evidence) {
+    if (steps.filter(name => name === label).length !== 1) return false;
   }
   return { test, molecule: molecule?.name || caller.molecule, checks, shards };
 }
@@ -100,6 +116,9 @@ module.exports = async ({ context, core }) => {
     const suffix = 'Detect Changes / Detect Changes';
     const prefix = detector.name.endsWith(' / ' + suffix) && detector.name.slice(0, -suffix.length);
     const scenarios = JSON.parse(SCENARIOS);
+    const grepStatus = spawnSync('git', ['grep', '-qwE', 'GITHUB_(EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|HEAD_REF|BASE_REF)',
+      'HEAD', '--', ':!.github/workflows', ':!*.md'], { timeout: 2000 }).status;
+    if (grepStatus !== 0 && grepStatus !== 1) return 'full';
     const now = Date.now();
     const { workflow_runs: runs } = await get(`actions/workflows/${current.workflow_id}/runs?status=success&per_page=100`);
     for (const run of runs) {
@@ -133,6 +152,7 @@ module.exports = async ({ context, core }) => {
         if (!succeeded(job) || !unique(job.name)) return false;
         const ran = name => job.steps?.some(s => s.name === name && s.conclusion === 'success');
         if (prefix && job.name === prefix + 'Ansible Lint') return ran('Run ansible-lint');
+        if (grepStatus === 0) return false;
         if (prefix && scenarios.some(s => job.name === `${prefix}Molecule (${s})`)) return ran('Run molecule');
         if (caller.molecule && job.name.startsWith(caller.molecule + ' / Molecule (')) return ran('Run Molecule tests');
         return caller.checks.has(job.name) && ran(caller.checks.get(job.name));

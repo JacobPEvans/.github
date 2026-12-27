@@ -20,17 +20,23 @@ mkdirSync('.github/workflows', { recursive: true });
 writeFileSync('.github/workflows/ci-gate.yml', `jobs:
   ci:
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
+  roles:
+    uses: JacobPEvans/.github/.github/workflows/_molecule.yml@v1
   tests:
     name: Tests
-    steps: [{name: Run tests, run: pytest}]
+    steps: [{name: Run tests, run: ./ci-test}]
   parts:
     name: Check (\${{ matrix.part }})
     strategy:
       matrix:
         part: \${{ fromJSON(needs.ci.outputs.pending_shards || '[1,2]') }}
-    steps: [{name: Run tests, run: pytest}]
+    steps: [{name: Run shard, run: pytest}]
 `);
-git('add', '.github');
+writeFileSync('ci-test', 'echo GITHUB_REF_SUFFIX\n');
+writeFileSync('notes.md', 'GITHUB_EVENT_NAME\n');
+writeFileSync('.github/workflows/other.yml', '# GITHUB_BASE_REF\n');
+git('add', '.github', 'ci-test', 'notes.md');
+writeFileSync('untracked', 'GITHUB_HEAD_REF\n');
 writeFileSync('VERSION', '0.9.0\n');
 git('add', 'VERSION');
 git('commit', '-qm', 'test: set base version');
@@ -58,7 +64,7 @@ const local = sha => ({ path: 'owner/repo/.github/workflows/_local.yml', sha });
 const current = { id: 10, run_attempt: 1, repository, workflow_id: 7, path: '.github/workflows/ci-gate.yml',
   created_at: new Date().toISOString(), referenced_workflows: [shared, gate] };
 const previous = { ...current, id: 9, run_attempt: 2, status: 'completed', conclusion: 'success',
-  event: 'pull_request', head_branch: 'topic', head_repository: repository, head_sha: head, head_commit: { id: head, tree_id: tree },
+  event: 'pull_request', head_branch: 'topic', head_repository: repository, head_sha: head,
   pull_requests: [] };
 const tested = { sha: merge, parents: [{ sha: base }, { sha: head }], committer: { login: 'web-flow' },
   commit: { verification: { verified: true }, tree: { sha: tree } } };
@@ -68,7 +74,25 @@ const [a, b] = ['a', 'b'].map(s => ({ ...job(`ci / Molecule (${s})`), steps: [jo
 const promotion = { event: 'pull_request', branch: 'promote/1' };
 const all = [lint, a, b];
 const caller = { test: 'tests', shards: 'parts' };
-const check = name => ({ ...job(name), steps: [job('Run tests')] });
+const check = name => ({ ...job(name), steps: [job(name.startsWith('Check') ? 'Run shard' : 'Run tests')] });
+
+test('declared jobs cannot share check or evidence step names even when only one ran', async t => {
+  for (const [name, step] of [['Tests', 'Run tests'], ['Tests', 'Smoke'], ['Smoke', 'Run tests'],
+    ['Check (2)', 'Smoke'], ['Smoke', 'Run shard'], ['Smoke', 'Run molecule'], ['ci / Ansible Lint', 'Smoke'],
+    ['roles', 'Smoke'], ['Smoke', 'Run Molecule tests']]) {
+    const extra = `  smoke:\n    name: ${name}\n    if: false\n    steps: [{name: ${step}, run: smoke}]\n`;
+    await history(t, { caller, jobs: [check('Tests')], edit: [current.path, extra] });
+  }
+});
+
+test('event variables in tracked commands prevent caller and scenario reuse', async t => {
+  const jobs = [check('Tests'), check('Check (1)'), a, { ...job('roles / Molecule (a)'), steps: [job('Run Molecule tests')] }];
+  const options = { caller: { ...caller, molecule: 'roles' }, jobs };
+  await history(t, options, { skip_tests: true, pending_shards: [2], skip_lint: false, pending: ['b'] });
+  for (const suffix of ['EVENT_NAME', 'EVENT_PATH', 'REF', 'REF_NAME', 'REF_TYPE', 'HEAD_REF', 'BASE_REF']) {
+    await history(t, { ...options, edit: ['ci-test', `echo "$GITHUB_${suffix}"\n`] });
+  }
+});
 
 for (const [name, options, expected = {}] of [
   ['squash after branch deletion', {}, { skip_lint: true, pending: [] }],
@@ -133,27 +157,36 @@ for (const [name, options, expected = {}] of [
   ['rate limited', { status: 429 }],
   ['timeout', { timeout: true }],
 ]) {
-  test('job history: ' + name, async t => {
+  test('job history: ' + name, t => history(t, options, expected));
+}
+
+async function history(t, options, expected = {}) {
+  if (options.edit) {
+    writeFileSync(...options.edit, { flag: 'a' });
+    git('commit', '-qam', 'test: vary checked tree');
+  }
+  try {
+    const treeId = options.edit ? git('rev-parse', 'HEAD^{tree}') : tree;
     const push = options.run?.event === 'push';
     const sha = push ? head : options.merge || merge;
     const target = options.target || (push ? 'refs/heads/develop' : 'develop');
     const caller_tests = JSON.stringify(options.caller);
     process.env.INPUTS = JSON.stringify({ molecule_scenario_arg: 'a', caller_tests });
     const inputs = JSON.stringify({ molecule_scenario_arg: options.priorArg || 'a', caller_tests });
-    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify([tree, inputs, process.env.SCENARIOS])).digest('hex');
+    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify([treeId, inputs, process.env.SCENARIOS])).digest('hex');
     const step = workflow.match(/- name: (Publish Molecule scenario selection.*)/)[1]
-      .replace('${{ github.sha }}', sha).replace('${{ github.base_ref || github.ref }}', target).replace('${{ steps.history.outputs.digest }}', digest);
+      .replace('${{ github.sha }}', sha).replace('${{ github.base_ref || github.ref }}', target).replace(/\$\{\{ [^}]*steps\.history\.outputs\.digest[^}]*\}\}/, digest);
     const proof = { ...job(label(sha)), ...options.detector, steps: [job(step)] };
     const calls = t.mock.method(globalThis, 'fetch', async url => {
       if (options.timeout) throw new Error('timeout');
       if (options.status) return { ok: false, status: options.status };
       if (url.endsWith('/runs/10')) return Response.json({ ...current, ...options.current });
       if (url.includes('/workflows/')) {
-        const runs = options.empty ? [] : [{ ...previous, ...options.run }];
+        const runs = options.empty ? [] : [{ ...previous, head_commit: { id: head, tree_id: treeId }, ...options.run }];
         return Response.json({ workflow_runs: runs });
       }
       if (url.endsWith('/commits/' + merge)) return options.missing ? new Response(null, { status: 404 }) :
-        Response.json({ ...tested, ...options.commit });
+        Response.json({ ...tested, commit: { ...tested.commit, tree: { sha: treeId } }, ...options.commit });
       if (url.endsWith('/runs/10/attempts/1/jobs?per_page=100')) return Response.json({ total_count: 1, jobs: [
         { id: 88, run_id: 10, run_attempt: 1, check_run_url: 'checks/42', name: label(checkout) },
       ] });
@@ -162,7 +195,8 @@ for (const [name, options, expected = {}] of [
       if (options.duplicate) jobs.push(proof);
       return Response.json({ total_count: jobs.length, jobs: jobs.slice(0, 100) });
     });
-    const context = { sha: options.sha || checkout, eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
+    const context = { sha: options.sha || (options.edit ? git('rev-parse', 'HEAD') : checkout),
+      eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
       payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository }, base: { ref: 'main' } } } };
     const outputs = {};
     const core = { info() {}, setOutput(key, value) { outputs[key] = value; } };
@@ -178,5 +212,8 @@ for (const [name, options, expected = {}] of [
       delete outputs.passed_jobs;
     }
     assert.deepEqual(outputs, expected);
-  });
+  } finally {
+    if (options.edit) git('checkout', '-q', '--detach', checkout);
+    t.mock.restoreAll();
+  }
 }

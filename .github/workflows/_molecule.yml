@@ -552,7 +552,11 @@ jobs:
           caller = os.environ["CALLER_JOB"]
           if caller:
               passed = parse_json("passed_jobs", os.environ["PASSED_JOBS"] or "[]", list)
-              selected = [name for name in selected if f"{caller} / Molecule ({name})" not in passed]
+              removed = {name for name in selected if f"{caller} / Molecule ({name})" in passed}
+              selected = [name for name in selected if name not in removed]
+              if (passed or not selected) and (not discovered or removed | set(selected) != set(discovered)):
+                  fail("Reused and pending jobs must cover the discovered scenarios")
+              print(f"Reused scenarios: {sorted(removed)}")
           payload = json.dumps(selected, separators=(",", ":"))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"scenarios={payload}\n")

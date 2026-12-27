@@ -384,7 +384,7 @@ jobs:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ !inputs.emit_gate && 'Result Validation' || github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
     needs: [changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config]
-    if: ${{ always() }}
+    if: ${{ always() && (!cancelled() || github.event_name != 'push' || github.ref_type != 'branch' || github.ref_name == 'main' || github.ref_name == 'develop') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
@@ -403,6 +403,8 @@ jobs:
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
+            ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'develop' &&
+            'ansible-lint,molecule,shared-checks,renovate-annotations,renovate_config,' || '' }}
             ${{ (!inputs.lint || needs.changes.outputs.ansible == 'false' ||
             (github.event_name != 'push' && needs.changes.outputs.skip_lint == 'true')) && 'ansible-lint,' || '' }}
             ${{ (!inputs.lint || !inputs.molecule || needs.changes.outputs.molecule == 'false' ||

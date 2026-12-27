@@ -95,13 +95,15 @@ jobs:
     name: Detect Changes
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
+    env:
+      CHECK_HISTORY: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) }}
     outputs:
-      skip_tests: ${{ steps.history.outputs.skip_tests }}
-      pending_shards: ${{ steps.history.outputs.pending_shards }}
-      passed_jobs: ${{ steps.history.outputs.passed_jobs || '[]' }}
-      skip_lint: ${{ steps.history.outputs.skip_lint }}
+      skip_tests: ${{ steps.history.outcome == 'success' && steps.history.outputs.skip_tests || '' }}
+      pending_shards: ${{ steps.history.outcome == 'success' && steps.history.outputs.pending_shards || '' }}
+      passed_jobs: ${{ steps.history.outcome == 'success' && steps.history.outputs.passed_jobs || '[]' }}
+      skip_lint: ${{ steps.history.outcome == 'success' && steps.history.outputs.skip_lint || '' }}
       full_run: ${{ steps.scenario_scope.outputs.full }}
-      pending: ${{ steps.history.outputs.pending }}
+      pending: ${{ steps.history.outcome == 'success' && steps.history.outputs.pending || '' }}
       ansible: >-
         ${{ inputs.full_suite
             || (steps.filter.outputs.ansible == 'true'
@@ -120,13 +122,13 @@ jobs:
       # on full runs. Focused changes use mapped scenarios or [] for caller contracts.
       molecule_scenarios: ${{ steps.scenario_scope.outputs.scenarios }}
       molecule_discovered_scenarios: ${{ steps.molecule_discovery.outputs.scenarios || '[]' }}
-      tiny: ${{ steps.tiny.outputs.tiny }}
+      tiny: ${{ steps.history.outcome == 'success' && steps.tiny.outputs.tiny || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           # Push needs `before` locally; checkout authenticates the clone, later fetches do not.
-          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
       - name: Detect whether a Renovate config exists
         id: renovate-config-file
         if: ${{ hashFiles('renovate.json') != '' }}
@@ -194,7 +196,7 @@ jobs:
         if: &classify >-
           github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
           github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/') &&
-          !inputs.full_suite && !startsWith(github.head_ref, 'release-please--') &&
+          (github.event_name == 'push' || !inputs.full_suite) && !startsWith(github.head_ref, 'release-please--') &&
           !(github.base_ref == 'main' && (github.head_ref == 'develop' || startsWith(github.head_ref, 'promote/'))) &&
           (github.event_name != 'push' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'))
         id: filter
@@ -355,6 +357,11 @@ jobs:
           done < <(jq -r '.[]' <<<"${MOLECULE_FILES:-[]}")
           echo "full_profile=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: shared
+        if: >-
+          env.CHECK_HISTORY == 'true' || (steps.classify.outcome == 'success' &&
+          (inputs.molecule_scenario_filters != '' || inputs.molecule_contract_filters != '' || steps.molecule_discovery.outputs.filters != ''))
+        continue-on-error: ${{ env.CHECK_HISTORY == 'true' }}
         with:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
@@ -365,8 +372,8 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js for Molecule scenario selection
-        if: >-
-          ${{ steps.classify.outcome == 'success' &&
+        if: &select >-
+          ${{ steps.shared.outcome == 'success' && steps.classify.outcome == 'success' &&
           (inputs.molecule_scenario_filters != '' ||
           inputs.molecule_contract_filters != '' ||
           steps.molecule_discovery.outputs.filters != '') }}
@@ -376,11 +383,7 @@ jobs:
           package-manager-cache: false
       - name: Select scenarios only when every relevant path is covered
         id: scenario_selection
-        if: >-
-          ${{ steps.classify.outcome == 'success' &&
-          (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '' ||
-          steps.molecule_discovery.outputs.filters != '') }}
+        if: *select
         env:
           CHANGED_FILES: ${{ steps.classify.outputs.changed_files }}
           MATCHED_FILTERS: ${{ steps.classify.outputs.changes }}
@@ -388,6 +391,8 @@ jobs:
         run: node .gh-shared/.github/scripts/select-molecule-scenarios.js
       - name: Find passed jobs on this tree
         id: history
+        if: steps.shared.outcome == 'success' && env.CHECK_HISTORY == 'true'
+        continue-on-error: true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           CHECK_RUN_ID: ${{ job.check_run_id }}
@@ -399,13 +404,14 @@ jobs:
         with:
           script: |
             await require('./.gh-shared/.github/scripts/ci-tested.js')({ context, core })
-      - name: Publish Molecule scenario selection ${{ github.sha }} ${{ github.base_ref || github.ref }} ${{ steps.history.outputs.digest }}
+      - name: Publish Molecule scenario selection ${{ github.sha }} ${{ github.base_ref || github.ref }} ${{ steps.history.outcome == 'success' && steps.history.outputs.digest || '' }}
         id: scenario_scope
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
           FULL_SUITE: >-
-            ${{ inputs.full_suite || startsWith(github.head_ref, 'release-please--') ||
+            ${{ (env.CHECK_HISTORY == 'true' && steps.history.outcome != 'success') ||
+            inputs.full_suite || startsWith(github.head_ref, 'release-please--') ||
             (github.base_ref == 'main' && (github.head_ref == 'develop' || startsWith(github.head_ref, 'promote/'))) }}
           SELECTED_SCENARIOS: ${{ steps.scenario_selection.outputs.scenarios }}
           FULL_PROFILE: ${{ steps.unmapped.outputs.full_profile || steps.scenario_selection.outputs.full_profile }}
