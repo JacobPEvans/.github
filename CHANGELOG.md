@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.114.0](https://github.com/JacobPEvans/.github/compare/v1.113.0...v1.114.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** print the slowest tasks of a Molecule run ([#562](https://github.com/JacobPEvans/.github/issues/562)) ([4705ea6](https://github.com/JacobPEvans/.github/commit/4705ea6e8645e183665af4a05ca287fc0a7b4477))
+
 ## [1.113.0](https://github.com/JacobPEvans/.github/compare/v1.112.7...v1.113.0) (2026-12-27)
 
 
