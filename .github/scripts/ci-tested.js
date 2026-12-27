@@ -41,7 +41,7 @@ function fixedInputs(path, caller) {
     }
     if (!matrix && id === 'gate' && (job.uses?.endsWith('/_ci-gate.yml@v1') ||
         job.steps?.some(step => step.uses?.startsWith('re-actors/alls-green@')))) continue;
-    const { scenarios, passed_jobs, ...args } = job.with || {};
+    const { scenarios, passed_jobs, full_suite, ...args } = job.with || {};
     if (job['continue-on-error'] || dynamic([job.name, args, job.steps, job.env, job.defaults, job['runs-on'], job.container, job.services]) ||
         (dynamic([scenarios]) && !/^\$\{\{ needs\.changes\.outputs\.molecule_scenarios( \|\| needs\.changes\.outputs\.molecule_discovered_scenarios)? \}\}$/.test(scenarios)) ||
         (passed_jobs && passed_jobs !== '${{ needs.changes.outputs.passed_jobs }}') ||

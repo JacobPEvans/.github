@@ -132,6 +132,14 @@ test('declared jobs cannot share check or evidence step names even when only one
   }
 });
 
+test('a computed scenario selection keeps reuse, any other computed input ends it', async t => {
+  const options = { caller: { ...caller, molecule: 'roles' }, jobs: [check('Tests')] };
+  for (const [input, expected] of [['full_suite', { skip_tests: true, pending_shards: [1, 2], skip_lint: false }], ['extra_env']]) {
+    const extra = `  more:\n    uses: JacobPEvans/.github/.github/workflows/_molecule.yml@v1\n    with: {${input}: "\${{ github.event_name == 'push' }}"}\n`;
+    await history(t, { ...options, edit: [current.path, extra] }, expected);
+  }
+});
+
 test('event variables in tracked commands prevent caller and scenario reuse', async t => {
   const jobs = [check('Tests'), check('Check (1)'), a, { ...job('roles / Molecule (a)'), steps: [job('Run Molecule tests')] }];
   const options = { caller: { ...caller, molecule: 'roles' }, jobs };
