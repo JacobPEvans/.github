@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.0](https://github.com/JacobPEvans/.github/compare/v1.115.0...v1.116.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** route Molecule jobs by job class ([#566](https://github.com/JacobPEvans/.github/issues/566)) ([d6760c6](https://github.com/JacobPEvans/.github/commit/d6760c6c191f9094485a4daa9f01272cf886df24))
+
 ## [1.115.0](https://github.com/JacobPEvans/.github/compare/v1.114.0...v1.115.0) (2026-12-27)
 
 
