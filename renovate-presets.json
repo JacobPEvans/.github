@@ -766,6 +766,19 @@
       "automerge": false
     },
     {
+      "description": "A new PostgreSQL major needs a data migration, so it is planned as its own change and never proposed as an image update.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/(^|/)postgres$/"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "First-party agent packages follow their major tag, such as v0. Lock-file maintenance moves the lockfile to the commit that tag names.",
       "matchManagers": [
         "apm"
