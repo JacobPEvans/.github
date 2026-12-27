@@ -100,7 +100,7 @@ roles:
   await history(t, { edit, digest, offline: true });
 });
 
-test('a release request runs in full and proves only executed checks for its own merge push', async t => {
+test('a release request runs in full and proves only executed checks for its own merge and promotion', async t => {
   for (const target of ['develop', 'main']) {
     const branch = 'release-please--branches--' + target;
     const merged = { merged_at: current.created_at, merge_commit_sha: checkout, base: { ref: target },
@@ -108,14 +108,17 @@ test('a release request runs in full and proves only executed checks for its own
     const release = { target, ref: 'refs/heads/' + target, run: { head_branch: branch }, pulls: [merged],
       jobs: [a, job(b.name, 'skipped')] };
     await history(t, { event: 'pull_request', branch, base: target, offline: true });
-    await history(t, release, { skip_lint: false, pending: ['b'] });
-    await history(t, { ...release, ...promotion });
     await history(t, { ...release, ref: 'refs/heads/' + (target === 'main' ? 'develop' : 'main') });
-    await history(t, { ...release, pulls: [] });
-    for (const change of [{ merged_at: null }, { merge_commit_sha: head }, { base: { ref: 'topic' } },
-      { head: { ...merged.head, sha: base } }, { head: { ...merged.head, repo: { id: 2 } } },
-      { head: { ...merged.head, ref: 'topic' } }]) {
-      await history(t, { ...release, pulls: [{ ...merged, ...change }] });
+    if (target === 'main') await history(t, { ...release, ...promotion });
+    else await history(t, { ...release, ...promotion, head: base });
+    for (const options of target === 'main' ? [release] : [release, { ...release, ...promotion }]) {
+      await history(t, options, { skip_lint: false, pending: ['b'] });
+      await history(t, { ...options, pulls: [] });
+      for (const change of [{ merged_at: null }, { merge_commit_sha: head }, { base: { ref: 'topic' } },
+        { head: { ...merged.head, sha: base } }, { head: { ...merged.head, repo: { id: 2 } } },
+        { head: { ...merged.head, ref: 'topic' } }]) {
+        await history(t, { ...options, pulls: [{ ...merged, ...change }] });
+      }
     }
   }
 });
@@ -229,7 +232,7 @@ async function history(t, options, expected = {}) {
         const runs = options.empty ? [] : [{ ...previous, head_commit: { id: head, tree_id: treeId }, ...options.run }];
         return Response.json({ workflow_runs: runs });
       }
-      if (url.endsWith('/commits/' + checkout + '/pulls')) return Response.json(options.pulls);
+      if (url.endsWith('/commits/' + (options.head || checkout) + '/pulls')) return Response.json(options.pulls);
       if (url.endsWith('/commits/' + merge)) return options.missing ? new Response(null, { status: 404 }) :
         Response.json({ ...tested, commit: { ...tested.commit, tree: { sha: treeId } }, ...options.commit });
       if (url.endsWith('/runs/10/attempts/1/jobs?per_page=100')) return Response.json({ total_count: 1, jobs: [
@@ -242,7 +245,7 @@ async function history(t, options, expected = {}) {
     });
     const context = { sha: options.sha || (options.edit ? git('rev-parse', 'HEAD') : checkout),
       eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
-      payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository },
+      payload: { repository, pull_request: { head: { ref: options.branch, sha: options.head || checkout, repo: options.fork ? { id: 2 } : repository },
         base: { ref: options.base || 'main' } } } };
     const outputs = {};
     let failed = false;
