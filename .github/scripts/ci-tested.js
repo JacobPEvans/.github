@@ -123,11 +123,12 @@ module.exports = async ({ context, core }) => {
     const { workflow_runs: runs } = await get(`actions/workflows/${current.workflow_id}/runs?status=success&per_page=100`);
     for (const run of runs) {
       const request = run.event === 'pull_request';
+      const release = request && run.head_branch?.startsWith('release-please--');
       if (!(run.id > 0 && run.id < runId && run.run_attempt > 0) || run.status !== 'completed' ||
           run.conclusion !== 'success' || run.path !== current.path || run.workflow_id !== current.workflow_id ||
           run.repository?.id !== repository.id || run.head_repository?.id !== repository.id ||
-          !run.head_branch || (request ? run.head_branch.startsWith('release-please--') :
-            run.event !== 'push' || !['develop', 'main'].includes(run.head_branch)) ||
+          !run.head_branch || (release && !push) ||
+          (!request && (run.event !== 'push' || !['develop', 'main'].includes(run.head_branch))) ||
           !sha(run.head_sha) || run.head_commit?.id !== run.head_sha || run.head_commit.tree_id !== tree) continue;
       const jobs = await jobsFor(run);
       const succeeded = job => job.run_id === run.id && job.run_attempt === run.run_attempt &&
@@ -147,6 +148,12 @@ module.exports = async ({ context, core }) => {
         const { sha: id, parents, commit, committer } = await get(`commits/${tested}`);
         if (id !== tested || parents?.length !== 2 || !sha(parents[0].sha) || parents[1].sha !== run.head_sha ||
             committer?.login !== 'web-flow' || commit?.verification?.verified !== true || commit.tree?.sha !== tree) continue;
+        if (release) {
+          if (ref !== 'refs/heads/' + branch || run.head_branch !== 'release-please--branches--' + branch) continue;
+          const pulls = await get(`commits/${context.sha}/pulls`);
+          if (!pulls.some(pr => pr.merged_at && pr.merge_commit_sha === context.sha && pr.base?.ref === branch &&
+              pr.head?.repo?.id === repository.id && pr.head.ref === run.head_branch && pr.head.sha === run.head_sha)) continue;
+        }
       }
       const passed = jobs.filter(job => {
         if (!succeeded(job) || !unique(job.name)) return false;

@@ -76,6 +76,26 @@ const all = [lint, a, b];
 const caller = { test: 'tests', shards: 'parts' };
 const check = name => ({ ...job(name), steps: [job(name.startsWith('Check') ? 'Run shard' : 'Run tests')] });
 
+test('a release request runs in full and proves only executed checks for its own merge push', async t => {
+  for (const target of ['develop', 'main']) {
+    const branch = 'release-please--branches--' + target;
+    const merged = { merged_at: current.created_at, merge_commit_sha: checkout, base: { ref: target },
+      head: { ref: branch, sha: head, repo: repository } };
+    const release = { target, ref: 'refs/heads/' + target, run: { head_branch: branch }, pulls: [merged],
+      jobs: [a, job(b.name, 'skipped')] };
+    await history(t, { event: 'pull_request', branch, base: target, offline: true });
+    await history(t, release, { skip_lint: false, pending: ['b'] });
+    await history(t, { ...release, ...promotion });
+    await history(t, { ...release, ref: 'refs/heads/' + (target === 'main' ? 'develop' : 'main') });
+    await history(t, { ...release, pulls: [] });
+    for (const change of [{ merged_at: null }, { merge_commit_sha: head }, { base: { ref: 'topic' } },
+      { head: { ...merged.head, sha: base } }, { head: { ...merged.head, repo: { id: 2 } } },
+      { head: { ...merged.head, ref: 'topic' } }]) {
+      await history(t, { ...release, pulls: [{ ...merged, ...change }] });
+    }
+  }
+});
+
 test('declared jobs cannot share check or evidence step names even when only one ran', async t => {
   for (const [name, step] of [['Tests', 'Run tests'], ['Tests', 'Smoke'], ['Smoke', 'Run tests'],
     ['Check (2)', 'Smoke'], ['Smoke', 'Run shard'], ['Smoke', 'Run molecule'], ['ci / Ansible Lint', 'Smoke'],
@@ -123,7 +143,6 @@ for (const [name, options, expected = {}] of [
   ['partial reuse does not propagate', { jobs: [job(a.name, 'skipped'), b] }, { skip_lint: false, pending: ['a'] }],
   ['cache-only lint', { jobs: [{ ...lint, steps: [job('Run ansible-lint', 'skipped')] }] }],
   ['case collision', { jobs: [lint, job('ci / Ansible lint', 'skipped')] }],
-  ['release request', { ...promotion, branch: 'release-please--branches--main', offline: true }],
   ['version bump on push', { run: { head_commit: { id: head, tree_id: git('rev-parse', base + '^{tree}') } } }],
   ['checkout differs from event', { sha: head }],
   ['prior detector missing', { proof: [] }],
@@ -140,7 +159,6 @@ for (const [name, options, expected = {}] of [
   ['unverified merge', { commit: { commit: { ...tested.commit, verification: { verified: false } } } }],
   ['different committer', { commit: { committer: { login: 'other' } } }],
   ['base changed tested content', { commit: { commit: { ...tested.commit, tree: { sha: base } } } }],
-  ['release request history', { run: { head_branch: 'release-please--branches--develop' } }],
   ['other target', { target: 'topic' }],
   ['feature push history', { run: { event: 'push' } }],
   ['tag named main', { run: { event: 'push', head_branch: 'main' }, target: 'refs/tags/main' }],
@@ -185,6 +203,7 @@ async function history(t, options, expected = {}) {
         const runs = options.empty ? [] : [{ ...previous, head_commit: { id: head, tree_id: treeId }, ...options.run }];
         return Response.json({ workflow_runs: runs });
       }
+      if (url.endsWith('/commits/' + checkout + '/pulls')) return Response.json(options.pulls);
       if (url.endsWith('/commits/' + merge)) return options.missing ? new Response(null, { status: 404 }) :
         Response.json({ ...tested, commit: { ...tested.commit, tree: { sha: treeId } }, ...options.commit });
       if (url.endsWith('/runs/10/attempts/1/jobs?per_page=100')) return Response.json({ total_count: 1, jobs: [
@@ -197,10 +216,12 @@ async function history(t, options, expected = {}) {
     });
     const context = { sha: options.sha || (options.edit ? git('rev-parse', 'HEAD') : checkout),
       eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
-      payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository }, base: { ref: 'main' } } } };
+      payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository },
+        base: { ref: options.base || 'main' } } } };
     const outputs = {};
     const core = { info() {}, setOutput(key, value) { outputs[key] = value; } };
     const mode = await detect({ context, core });
+    if (options.branch?.startsWith('release-please--')) assert.equal(outputs.digest, digest);
     delete outputs.digest;
     assert.notEqual(mode, 'reuse');
     if (options.offline) assert.equal(calls.mock.callCount(), 0);
