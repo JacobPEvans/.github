@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.7](https://github.com/JacobPEvans/.github/compare/v1.112.6...v1.112.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci:** lint finds the roles of the repository's own collection ([#558](https://github.com/JacobPEvans/.github/issues/558)) ([0f407bb](https://github.com/JacobPEvans/.github/commit/0f407bbe03dbe1298e92356d4691d9ff00efdfdb))
+
 ## [1.112.6](https://github.com/JacobPEvans/.github/compare/v1.112.5...v1.112.6) (2026-12-27)
 
 
