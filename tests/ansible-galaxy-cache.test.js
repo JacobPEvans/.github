@@ -9,6 +9,14 @@ const workflow = readFileSync(
   join(__dirname, '../.github/workflows/_ansible-ci.yml'),
   'utf8',
 );
+const action = readFileSync(
+  join(__dirname, '../.github/actions/ansible-collections/action.yml'),
+  'utf8',
+);
+const galaxySources = readFileSync(
+  join(__dirname, '../.github/actions/ansible-collections/galaxy-sources.yml'),
+  'utf8',
+);
 
 const ansibleLintStart = workflow.indexOf('  ansible-lint:\n');
 const moleculeStart = workflow.indexOf('\n  molecule:\n', ansibleLintStart);
@@ -55,7 +63,7 @@ test('refreshes collections on every run and reconciles roles before lint', () =
     assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
-  assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
+  assert.match(collections, /uses: \.\/\.org-ansible-checkout\/\.github\/actions\/ansible-collections/);
 });
 
 test('uses a fresh, versioned Galaxy cache namespace in both jobs', () => {
@@ -83,5 +91,14 @@ test('refreshes Molecule collections and roles on every run', () => {
     assert.equal(runsWhen(collections, state), state.runs, JSON.stringify(state));
     assert.equal(runsWhen(roles, state), state.runs, JSON.stringify(state));
   }
-  assert.ok(/dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/.test(collections));
+  assert.match(collections, /uses: \.\/\.org-ansible-checkout\/\.github\/actions\/ansible-collections/);
+});
+
+test('collection action uses Galaxy, cached offline copies, and pinned Git sources in order', () => {
+  assert.match(action, /ansible-galaxy collection install -r requirements\.yml \|\| offline \|\| \{/);
+  assert.match(action, /ansible-galaxy collection install -r "\$GALAXY_SOURCES" && offline/);
+  assert.match(action, /GALAXY_SOURCES: \$\{\{ github\.action_path \}\}\/galaxy-sources\.yml/);
+  for (const version of galaxySources.matchAll(/^\s+version: (.*)$/gm)) {
+    assert.match(version[1], /^[0-9a-f]{40}(?: # .+)?$/);
+  }
 });

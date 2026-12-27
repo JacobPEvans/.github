@@ -119,16 +119,18 @@ test('scenario discovery, runner selection, matrix scheduling, and timeouts are 
 
 test('Galaxy cache and installation controls cover caller modes', () => {
   assert.match(workflow, /ansible-galaxy-v2-/);
-  assert.match(workflow, /collections_only\)/);
-  assert.match(workflow, /GALAXY_INSTALL_MODE: \$\{\{ inputs\.galaxy_install_mode \}\}/);
+  assert.match(inputDeclaration('galaxy_install_mode'), /requirements, collections_only, or repo_script/);
+  assert.match(workflow, /inputs\.galaxy_install_mode == 'collections_only'/);
   assert.match(workflow, /python3 "\$GALAXY_INSTALL_SCRIPT"/);
   assert.match(inputDeclaration('galaxy_refresh_contracts_v5'), /Ignored/);
   assert.doesNotMatch(workflow, /homelab-contracts\.git#\/ansible\/,v5/);
   assert.doesNotMatch(workflow, /- name: Install Ansible Galaxy requirements\n\s+if:/);
   assert.doesNotMatch(workflow, /ansible-galaxy collection install -r requirements\.yml --force/);
-  assert.match(workflow, /rm -rf "\$ANSIBLE_COLLECTIONS_PATH\/ansible_collections\/dryvist\/homelab"\n +case "\$GALAXY_INSTALL_MODE"/);
+  assert.match(workflow, /uses: \.\/\.org-ansible-checkout\/\.github\/actions\/ansible-collections/);
+  assert.match(workflow, /server_timeout_seconds: \$\{\{ inputs\.galaxy_server_timeout_seconds \}\}/);
   assert.match(inputDeclaration('galaxy_force_install'), /Ignored/);
-  assert.match(workflow, /ansible-galaxy role install -r requirements\.yml \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}\n +ansible-galaxy install -r requirements\.yml\n/);
+  assert.match(workflow, /ansible-galaxy role install -r requirements\.yml \$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}/);
+  assert.match(workflow, /Reject unsupported Galaxy install mode[\s\S]*?exit 1/);
 });
 
 test('optional static checks run once in discovery and pre-Molecule scripts are caller-relative', () => {
@@ -170,7 +172,7 @@ test('Galaxy cache and Ansible search paths share the configured Ansible home', 
   assert.match(homeStep, /echo "ANSIBLE_HOME=\$ansible_home"[\s\S]*?printf 'ANSIBLE_ROLES_PATH=%s\\n' "\$roles_path"[\s\S]*?echo "ANSIBLE_COLLECTIONS_PATH=\$ansible_home\/collections"\n\s+\} >> "\$GITHUB_ENV"/);
   assert.match(homeStep, /echo "ansible_home=\$ansible_home" >> "\$GITHUB_OUTPUT"/);
 
-  const cacheStep = workflow.split('- name: Cache Ansible Galaxy content\n')[1]?.split('\n      - name: Install Ansible Galaxy requirements')[0] ?? '';
+  const cacheStep = workflow.split('- name: Cache Ansible Galaxy content\n')[1]?.split('\n      - name: Install Ansible collections')[0] ?? '';
   const ansibleCi = readFileSync(new URL('../.github/workflows/_ansible-ci.yml', import.meta.url), 'utf8');
   for (const part of ['collections', 'roles']) {
     const sharedPath = cacheStep.match(new RegExp(`'shared' && '([^']+)' \\|\\| steps\\.ansible-home\\.outputs\\.ansible_home \\}\\}/${part}`))?.[1];
@@ -200,6 +202,8 @@ test('all third-party actions are pinned by SHA with a version comment', () => {
   const uses = [...workflow.matchAll(/^\s*uses:\s+(.+)$/gm)].map((match) => match[1]);
   assert.ok(uses.length > 0);
   for (const use of uses) {
+    if (use === './.org-ansible-checkout/.github/actions/ansible-collections') continue;
     assert.match(use, /^[^@]+@[0-9a-f]{40}\s+#\s+\S+$/, `action is not SHA-pinned with a version comment: ${use}`);
   }
+  assert.match(workflow, /repository: JacobPEvans\/\.github\n\s+ref: \$\{\{ job\.workflow_sha \}\}/);
 });
