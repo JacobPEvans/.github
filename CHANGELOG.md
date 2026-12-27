@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.112.2](https://github.com/JacobPEvans/.github/compare/v1.112.1...v1.112.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci:** abort a stalled collection clone after 30 seconds ([#548](https://github.com/JacobPEvans/.github/issues/548)) ([fec0aa9](https://github.com/JacobPEvans/.github/commit/fec0aa96321c29f9e0973ddbadff836748a9ede3))
+
+
+### Performance
+
+* **ci:** reuse verified Ansible checks on identical content ([#547](https://github.com/JacobPEvans/.github/issues/547)) ([6440adb](https://github.com/JacobPEvans/.github/commit/6440adb63ca764b4b13892fe2373e3cdaebf91a2))
+
 ## [1.112.1](https://github.com/JacobPEvans/.github/compare/v1.112.0...v1.112.1) (2026-12-27)
 
 
