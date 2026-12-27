@@ -173,6 +173,9 @@ on:
         description: Doppler service token, only needed when molecule_doppler is true.
         required: false
     outputs:
+      tested:
+        description: Whether a successful run already tested this content.
+        value: ${{ jobs.changes.outputs.tested }}
       ansible:
         description: >-
           Whether ansible-relevant files changed (the standardized filter).
@@ -228,7 +231,8 @@ jobs:
   ansible-lint:
     name: Ansible Lint
     needs: changes
-    if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
+    # Pushes still populate the dependency caches for subsequent pull requests.
+    if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true' || (github.event_name == 'push' && needs.changes.outputs.tested == 'true')) }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 10 # slowest good run 320 s
     steps:
@@ -331,6 +335,7 @@ jobs:
         run: rm -rf .org-ansible-checkout
       # uvx fetches the package from PyPI only. The upstream action downloads a file it does not use.
       - name: Run ansible-lint
+        if: needs.changes.outputs.tested != 'true'
         env:
           LINT_ARGS: ${{ inputs.lint_args }}
         run: |
@@ -493,3 +498,10 @@ jobs:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
+      - name: Tested Ansible tree ${{ needs.changes.outputs.tree }}
+        if: >-
+          needs.changes.outputs.tree != '' && needs.changes.outputs.tested != 'true' &&
+          needs.changes.outputs.tiny != 'true' && needs.ansible-lint.result == 'success' &&
+          (!inputs.molecule || needs.molecule.result == 'success') &&
+          ((!inputs.molecule && inputs.molecule_scenario_filters == '') || needs.changes.outputs.molecule_scenarios == '')
+        run: echo "Ansible checks passed."

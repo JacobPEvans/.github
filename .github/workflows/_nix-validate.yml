@@ -6,6 +6,10 @@ name: _nix-validate
 on:
   workflow_call:
     inputs:
+      cache_only:
+        description: Populate the push cache for an already validated tree.
+        type: boolean
+        default: false
       runner_label:
         description: >-
           GitHub Actions runner label to run the validate job on. Defaults to
@@ -170,7 +174,7 @@ jobs:
           save: ${{ github.event_name != 'pull_request' }}
 
       - name: Check flake
-        if: ${{ !inputs.focused_checks }}
+        if: ${{ !inputs.focused_checks && !(inputs.cache_only && github.event_name == 'push') }}
         # --all-systems evaluates outputs for every declared system to catch
         # darwin-only broken packages from the linux runner. Disabled by setting
         # `all_systems: false` for repos whose checks build platform-specific
@@ -193,7 +197,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Check focused flake checks
-        if: inputs.focused_checks
+        if: inputs.focused_checks && !(inputs.cache_only && github.event_name == 'push')
         env:
           ALL_SYSTEMS_FLAG: ${{ inputs.all_systems && '--all-systems' || '' }}
           FOCUSED_CHECKS_SHARD: ${{ inputs.focused_checks_shard }}

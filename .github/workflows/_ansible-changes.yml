@@ -39,6 +39,12 @@ on:
         type: string
         default: ubuntu-24.04
     outputs:
+      tested:
+        description: Whether a successful run already tested this content.
+        value: ${{ jobs.changes.outputs.tested }}
+      tree:
+        description: Git tree checked out for the tests.
+        value: ${{ jobs.changes.outputs.tree }}
       ansible:
         description: >-
           Whether ansible-relevant files changed (the standardized filter).
@@ -83,13 +89,15 @@ jobs:
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
+      tested: ${{ steps.history.outputs.result == 'reuse' }}
+      tree: ${{ steps.history.outputs.tree }}
       ansible: >-
         ${{ inputs.full_suite
             || (steps.filter.outputs.ansible == 'true'
             && steps.nondocs.outputs.match == 'true')
-            || github.event_name == 'schedule'
-            || (github.event_name == 'push'
-            && github.ref == 'refs/heads/main') }}
+            && steps.history.outputs.result != 'reuse'
+            || steps.history.outputs.result == 'full'
+            || github.event_name == 'schedule' }}
       # False when the selector mapped the change to no scenario ([]), so a
       # caller that runs its own Molecule job on this output never starts an
       # empty matrix.
@@ -98,6 +106,7 @@ jobs:
             && (inputs.full_suite
             || (steps.filter.outputs.molecule == 'true'
             && steps.nondocs.outputs.match == 'true')
+            || steps.history.outputs.result == 'full'
             || github.event_name == 'schedule'
             || (github.event_name == 'push'
             && github.ref == 'refs/heads/main'))
@@ -118,7 +127,7 @@ jobs:
         with:
           persist-credentials: false
           # Push needs `before` locally; checkout authenticates the clone, later fetches do not.
-          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '3' }}
       - name: Detect whether a Renovate config exists
         id: renovate-config-file
         if: ${{ hashFiles('renovate.json') != '' }}
@@ -322,7 +331,7 @@ jobs:
         id: tiny
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && !startsWith(github.head_ref, 'release-please--') && github.base_ref || '' }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
           ADDITIONS: ${{ github.event.pull_request.additions }}
           DELETIONS: ${{ github.event.pull_request.deletions }}
@@ -368,7 +377,7 @@ jobs:
           echo "full_profile=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: >-
-          ${{ (github.event_name == 'pull_request' ||
+          ${{ github.event_name == 'schedule' || !inputs.full_suite || (github.event_name == 'pull_request' ||
           (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
           (inputs.molecule_scenario_filters != '' ||
           inputs.molecule_contract_filters != '' ||
@@ -377,9 +386,23 @@ jobs:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
-          sparse-checkout: .github/scripts/select-molecule-scenarios.js
+          sparse-checkout: |
+            .github/scripts/select-molecule-scenarios.js
+            .github/scripts/ci-tested.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Check for a tested Ansible tree
+        id: history
+        if: github.event_name == 'schedule' || !inputs.full_suite
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          CALLER_MOLECULE: ${{ !inputs.molecule && inputs.molecule_scenario_filters != '' }}
+        with:
+          result-encoding: string
+          script: |
+            return require('./.gh-shared/.github/scripts/ci-tested.js')({
+              context, core, suite: 'Ansible', callerMolecule: process.env.CALLER_MOLECULE === 'true'
+            })
       - name: Set up Node.js for Molecule scenario selection
         if: >-
           ${{ (github.event_name == 'pull_request' ||
@@ -409,11 +432,14 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          FULL_SUITE: ${{ inputs.full_suite }}
+          FULL_SUITE: ${{ inputs.full_suite || steps.history.outputs.result == 'full' }}
+          TESTED: ${{ steps.history.outputs.result == 'reuse' }}
           SELECTED_SCENARIOS: ${{ steps.scenario_selection.outputs.scenarios }}
           FULL_PROFILE: ${{ steps.unmapped.outputs.full_profile || steps.scenario_selection.outputs.full_profile }}
         run: |
-          if [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule ||
+          if [[ "${TESTED:-}" == true ]]; then
+            printf 'scenarios=[]\n' >> "$GITHUB_OUTPUT"
+          elif [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule ||
                 ( "$EVENT_NAME" == push && "$REF" == refs/heads/main ) ]]; then
             printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ "$FULL_PROFILE" == true ]]; then
