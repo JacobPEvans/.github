@@ -27,7 +27,14 @@ concurrency:
 jobs:
   conventions:
     name: Presence
-    runs-on: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' || 'ubuntu-26.04' }}
+    runs-on: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository &&
+          (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') &&
+           (github.event.repository.private && contains(fromJSON(
+             '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'),
+             github.repository_owner) && 'review' || 'ubuntu-26.04') ||
+           github.event.repository.private == true &&
+           format(fromJSON(vars.CI_ROUTES || '{}').short || 'ubuntu-24.04', github.run_id)) || 'ubuntu-24.04' }}
     timeout-minutes: 2
     env:
       # Repo opt-in to hard enforcement; unset repos stay in WARN mode.

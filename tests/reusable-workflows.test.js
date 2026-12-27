@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -18,9 +19,11 @@ test('the scan finds the shared gate among the reusable workflows', () => {
 
 test('_ci-gate preserves the fork PR runner guard without forcing merge groups hosted', () => {
   const gate = readWorkflow('_ci-gate.yml');
-  const selectors = gate.split('\n').filter((line) =>
-    /^\s+(?:runs-on|runner_label): \$\{\{/.test(line) && /inputs\.\w*(?:runner|label)/.test(line),
-  );
+  const { jobs } = JSON.parse(execFileSync('python3', [
+    '-c', 'import json, sys, yaml; print(json.dumps(yaml.load(sys.stdin, Loader=yaml.BaseLoader)))',
+  ], { input: gate }));
+  const selectors = Object.values(jobs).map((job) => job['runs-on'] ?? job.with?.runner_label)
+    .filter((line) => /inputs\.\w*(?:runner|label)/.test(line));
   assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
   for (const line of selectors) {
     assert.doesNotMatch(line, /github\.event_name != 'merge_group'/, line.trim());

@@ -112,23 +112,10 @@
 # (`is-deps-only`, `is-flake-lock-change`, `is-nix-source-change`) and
 # reused by both jobs.
 #
-# Caller-runner guard (central invariant): every `runs-on:`/`runner_label:`
-# in this file preserves the caller-selected label except for fork PRs:
-#   (!github.event.pull_request ||
-#    github.event.pull_request.head.repo.full_name == github.repository)
-#     && inputs.runner_label || 'ubuntu-24.04'
-# The orchestration jobs `changes` and `gate` substitute
-# `inputs.orchestration_runner` for `inputs.runner_label` in that expression.
+# Forks and unverified upstream runs stay hosted even with caller-supplied labels.
+# Only an absent CI_ROUTES key preserves the label inputs. An empty route stays hosted.
+# Orchestration and light checks use short. Other checks use runner_class.
 # `major-tag` signs with an App key, so it always uses a hosted runner.
-# The defaults of these inputs follow the caller: a private repository of an
-# owner whose runner group admits it gets `self-hosted` for the heavy checks and
-# `review` for the orchestration and light ones, any other gets ubuntu-24.04.
-# A fork PR must never execute fork-author-controlled code on a caller's
-# self-hosted runners. Merge groups use the caller's label, as push and
-# same-repository PR runs do: queue membership already passed branch rules and
-# approval. Centralized here so consumers (nix-ai, nix-darwin, ...) no longer
-# repeat the guard on every job. Pattern reference:
-# runs-on.com/configuration/job-labels (Fork PRs).
 #
 # Callers may include additional filters; this workflow ignores them. To add
 # a new conditional check, add: input toggle, conditional job, and entry in
@@ -385,53 +372,50 @@ on:
         type: boolean
         default: true
 
+      runner_class:
+        description: Job class for ordinary checks when CI_ROUTES is set (short, medium, or long).
+        type: string
+        default: medium
+
       runner_label:
         description: >-
-          GitHub Actions runner label for the check jobs in this workflow.
-          Also passed through to every child reusable workflow this gate calls
-          (`Nix Validate`, `Shared Checks`, `Python Security`),
-          so a single input migrates the checks. `Detect Changes` and
-          `Merge Gate` use `orchestration_runner` instead, and `Major Tag` is always hosted.
-          Defaults to self-hosted in a private repository of a listed owner,
-          where hosted minutes are billed, and to ubuntu-24.04 in any other.
+          Runner for ordinary checks when CI_ROUTES is absent. Defaults to self-hosted
+          in a private repository of a listed owner and ubuntu-24.04 elsewhere.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'self-hosted' || 'ubuntu-24.04' }}
+        default: >-
+          ${{ github.event.repository.private && contains(fromJSON(
+          '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'),
+          github.repository_owner) && 'self-hosted' || 'ubuntu-24.04' }}
 
       orchestration_runner:
         description: >-
-          GitHub Actions runner label for `Detect Changes` and `Merge Gate`. Defaults to the review pool in a private
-          repository of a listed owner, apart from the pool of the heavy checks, and to a
-          GitHub-hosted image in any other. Subject to the same fork-PR
-          guard as `runner_label`.
+          Runner for Detect Changes, Release Settle and Merge Gate when CI_ROUTES is absent.
+          Defaults to review in a private repository of a listed owner and ubuntu-24.04 elsewhere.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' || 'ubuntu-24.04' }}
+        default: >-
+          ${{ github.event.repository.private && contains(fromJSON(
+          '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'),
+          github.repository_owner) && 'review' || 'ubuntu-24.04' }}
 
       nix_validate_runner_label:
         description: >-
-          Runner label for `Nix Validate` only. `nix flake check` on a large
-          flake needs more CPU and disk than the doc checks, and a consumer
-          should not have to move its whole gate onto a big runner (or keep a
-          repo-local copy of the job) to give one job a bigger machine. Empty
-          (default) means "same as runner_label". Subject to the same fork-PR
-          guard.
+          Runner for Nix Validate when CI_ROUTES is absent. Empty uses runner_label.
         type: string
         required: false
         default: ''
 
       light_runner_label:
         description: >-
-          Runner label for the light checks only: `Shared Checks`, `Agent Packages`,
-          `Agent Patch Guard`, `Agent PR Body` and `Renovate Annotations`. They need no private
-          network or large machine, so a caller whose `runner_label` is a small
-          self-hosted pool can send them elsewhere and keep that pool for the
-          heavy checks. Defaults to the review pool in a private repository of a listed owner.
-          Empty, the default in any other, means "same as runner_label".
-          Subject to the same fork-PR guard.
+          Runner for light checks when CI_ROUTES is absent. Defaults to review in a private
+          repository of a listed owner. Empty uses runner_label.
         type: string
         required: false
-        default: ${{ github.event.repository.private && contains(fromJSON('["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' || '' }}
+        default: >-
+          ${{ github.event.repository.private && contains(fromJSON(
+          '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'),
+          github.repository_owner) && 'review' || '' }}
 
       nix_validate_timeout_minutes:
         description: >-
@@ -577,7 +561,18 @@ jobs:
   # ============================================================================
   changes:
     name: Detect Changes
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
+    runs-on: &orchestration-runner >-
+      ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+          (github.event_name != 'workflow_run' ||
+           (github.event.workflow_run.head_repository.full_name == github.repository &&
+            contains(fromJSON('["push","pull_request","merge_group","schedule","workflow_dispatch"]'),
+                     github.event.workflow_run.event))) &&
+          (github.event.pull_request || !startsWith(github.event_name, 'pull_request')) &&
+          (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') && inputs.orchestration_runner ||
+           github.event.repository.private == true &&
+           (github.event.pull_request || contains(fromJSON(
+             '["push","merge_group","schedule","workflow_dispatch","workflow_run"]'), github.event_name)) &&
+           format(fromJSON(vars.CI_ROUTES || '{}').short || 'ubuntu-24.04', github.run_id)) || 'ubuntu-24.04' }}
     timeout-minutes: 2
     env:
       FEATURE_PUSH: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'develop' }}
@@ -876,7 +871,21 @@ jobs:
     with:
       all_systems: ${{ needs.changes.outputs.focused_checks == 'false' && inputs.all_systems }}
       focused_checks: ${{ needs.changes.outputs.focused_checks == 'true' }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.nix_validate_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: >-
+        ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+            (github.event_name != 'workflow_run' ||
+             (github.event.workflow_run.head_repository.full_name == github.repository &&
+              contains(fromJSON('["push","pull_request","merge_group","schedule","workflow_dispatch"]'),
+                       github.event.workflow_run.event))) &&
+            (github.event.pull_request || !startsWith(github.event_name, 'pull_request')) &&
+            (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') &&
+             (inputs.nix_validate_runner_label || inputs.runner_label) ||
+             github.event.repository.private == true &&
+             (github.event.pull_request || contains(fromJSON(
+               '["push","merge_group","schedule","workflow_dispatch","workflow_run"]'), github.event_name)) &&
+             contains(fromJSON('["short","medium","long"]'), inputs.runner_class || 'medium') &&
+             format(fromJSON(vars.CI_ROUTES || '{}')[inputs.runner_class || 'medium'] || 'ubuntu-24.04',
+                    github.run_id)) || 'ubuntu-24.04' }}
       timeout_minutes: ${{ inputs.nix_validate_timeout_minutes }}
 
   # macos-latest is hardcoded in _nix-build.yml (no runner_label input), so
@@ -909,7 +918,19 @@ jobs:
     name: Shared Checks
     uses: ./.github/workflows/_shared-checks.yml
     with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: &light-runner >-
+        ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+            (github.event_name != 'workflow_run' ||
+             (github.event.workflow_run.head_repository.full_name == github.repository &&
+              contains(fromJSON('["push","pull_request","merge_group","schedule","workflow_dispatch"]'),
+                       github.event.workflow_run.event))) &&
+            (github.event.pull_request || !startsWith(github.event_name, 'pull_request')) &&
+            (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') &&
+             (inputs.light_runner_label || inputs.runner_label) ||
+             github.event.repository.private == true &&
+             (github.event.pull_request || contains(fromJSON(
+               '["push","merge_group","schedule","workflow_dispatch","workflow_run"]'), github.event_name)) &&
+             format(fromJSON(vars.CI_ROUTES || '{}').short || 'ubuntu-24.04', github.run_id)) || 'ubuntu-24.04' }}
       skip: >-
         ${{ !inputs.markdown_lint && 'markdownlint' || '' }},${{ !inputs.file_size && 'file-size' || '' }},${{
         !inputs.token_limits && 'token-limits' || '' }},${{ !inputs.zizmor && 'zizmor' || '' }}
@@ -922,7 +943,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.agent-packages == 'true' }}
     uses: ./.github/workflows/_agent-packages.yml
     with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: *light-runner
 
   python-security:
     name: Python Security
@@ -932,7 +953,20 @@ jobs:
     with:
       python-dirs: ${{ inputs.python_security_dirs }}
       ignore-vulns: ${{ inputs.python_security_ignore_vulns }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      runner_label: &check-runner >-
+        ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+            (github.event_name != 'workflow_run' ||
+             (github.event.workflow_run.head_repository.full_name == github.repository &&
+              contains(fromJSON('["push","pull_request","merge_group","schedule","workflow_dispatch"]'),
+                       github.event.workflow_run.event))) &&
+            (github.event.pull_request || !startsWith(github.event_name, 'pull_request')) &&
+            (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') && inputs.runner_label ||
+             github.event.repository.private == true &&
+             (github.event.pull_request || contains(fromJSON(
+               '["push","merge_group","schedule","workflow_dispatch","workflow_run"]'), github.event_name)) &&
+             contains(fromJSON('["short","medium","long"]'), inputs.runner_class || 'medium') &&
+             format(fromJSON(vars.CI_ROUTES || '{}')[inputs.runner_class || 'medium'] || 'ubuntu-24.04',
+                    github.run_id)) || 'ubuntu-24.04' }}
     # No `secrets: inherit` — _python-security.yml declares and consumes no
     # secrets, and unconditional inheritance trips zizmor's secrets-inherit
     # audit.
@@ -947,7 +981,7 @@ jobs:
     uses: ./.github/workflows/_python-ci.yml
     with:
       python_versions: ${{ inputs.python_ci_versions }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      runner_label: *check-runner
 
   # dependency-review is intentionally NOT `needs: changes` / filter-gated —
   # a supply-chain scan must run on every pull_request and merge_group
@@ -958,7 +992,7 @@ jobs:
   dependency-review:
     name: Dependency Review
     if: ${{ inputs.dependency_review && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.event.repository.private == false }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+    runs-on: *check-runner
     timeout-minutes: 2
     # contents:read ONLY — a called workflow's job may never request more than
     # the caller granted, or the whole run dies at graph validation
@@ -984,7 +1018,7 @@ jobs:
     if: ${{ inputs.agent_patch_guard && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     uses: ./.github/workflows/_agent-patch-guard.yml
     with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: *light-runner
 
   # Deliberately NOT in `gate.needs` — advisory pilot, warns only (see
   # _agent-pr-body.yml); not gated on `changes` (no path filter applies).
@@ -994,7 +1028,7 @@ jobs:
     uses: ./.github/workflows/_agent-pr-body.yml
     with:
       block: ${{ inputs.agent_pr_body_block }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: *light-runner
 
   # No caller currently sets `ansible_ci: true` here (ansible repos call
   # `_ansible-ci.yml` directly, with their own local molecule handling) -
@@ -1012,7 +1046,7 @@ jobs:
       # said "none"; any other answer, or a scope failure, leaves it on.
       molecule: ${{ needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || needs.scope.result != 'success' || needs.scope.outputs.molecule != 'none') }}
       full_suite: ${{ needs.changes.outputs.test_tier == 'full' }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      runner_label: *check-runner
 
   # NOT filter-gated (same convention as osv-scan/dependency-review below): a
   # caller's `filters` input may not define an `ansible:` key at all, in
@@ -1027,7 +1061,7 @@ jobs:
     if: ${{ inputs.renovate_annotations }}
     uses: ./.github/workflows/_renovate-annotations.yml
     with:
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.light_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
+      runner_label: *light-runner
 
   tofu-ci:
     name: OpenTofu CI
@@ -1040,7 +1074,7 @@ jobs:
       test: ${{ inputs.tofu_test }}
       security_scan: ${{ inputs.tofu_security_scan }}
       docs_check: ${{ inputs.tofu_docs_check }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      runner_label: *check-runner
 
   # osv-scan is NOT filter-gated — a vulnerability scan must run on every
   # pull_request and merge_group regardless of which paths a diff touches.
@@ -1050,7 +1084,7 @@ jobs:
     uses: ./.github/workflows/_osv-scan.yml
     with:
       config_file: ${{ inputs.osv_config_file }}
-      runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+      runner_label: *check-runner
 
   # The caller's own unit tests, run as one gate check so they can block a
   # merge. Set `test_command` to the exact command the repo runs locally. Not
@@ -1059,7 +1093,7 @@ jobs:
     name: Repo Tests
     needs: changes
     if: ${{ inputs.test_command != '' && needs.changes.outputs.test_tier != 'lint-only' }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
+    runs-on: *check-runner
     timeout-minutes: 10 # slowest good run 284 s
     permissions:
       contents: read
@@ -1101,7 +1135,7 @@ jobs:
       ${{ github.event_name == 'pull_request'
       && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
       && startsWith(github.event.pull_request.head.ref, 'release-please--') }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
+    runs-on: *orchestration-runner
     timeout-minutes: 2
     environment: release-settle
     permissions: {}
@@ -1120,7 +1154,7 @@ jobs:
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
-    runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
+    runs-on: *orchestration-runner
     timeout-minutes: 2
     permissions:
       # `actions: read` lets the run-report step read this run's jobs (durations
