@@ -253,6 +253,25 @@ jobs:
         env:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
+      # This checkout supplies the shared collection action and lint defaults at
+      # the exact commit that owns this reusable workflow.
+      - name: Checkout org Ansible helpers
+        if: >-
+          hashFiles('requirements.yml') != ''
+          || hashFiles('.ansible-lint', '.ansible-lint.yml', '.ansible-lint.yaml',
+          '.config/ansible-lint.yml', '.config/ansible-lint.yaml') == ''
+          || hashFiles('.yamllint', '.yamllint.yml', '.yamllint.yaml') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: JacobPEvans/.github
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: |
+            .github/actions/ansible-collections
+            precommit/configs/ansible-lint.yml
+            precommit/configs/yamllint.yml
+          sparse-checkout-cone-mode: false
+          path: .org-ansible-checkout
+          persist-credentials: false
       # The collection install runs on every run and keeps cached Galaxy
       # collections that match. The contracts tag moves without a new version, so
       # its cached copy is dropped first. A cache miss reinstalls every role; an exact
@@ -275,14 +294,7 @@ jobs:
         run: echo "::notice::no requirements.yml, nothing to install"
       - name: Install Ansible collections
         if: ${{ hashFiles('requirements.yml') != '' }}
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        with:
-          max_attempts: 3
-          retry_wait_seconds: 30
-          timeout_minutes: 5
-          command: |
-            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
-            ansible-galaxy collection install -r requirements.yml
+        uses: ./.org-ansible-checkout/.github/actions/ansible-collections
       # Roles install to ~/.ansible/roles, outside the checkout, so ansible-lint
       # never lints vendored Galaxy role code. Without -p, ansible-galaxy writes
       # to the first roles_path in ansible.cfg (roles/), inside the linted tree.
@@ -304,21 +316,6 @@ jobs:
       # Callers without their own lint configs get the org canonical ones.
       # The side checkout is removed before ansible-lint runs, so its YAML is
       # not linted as project content.
-      - name: Checkout org ansible-lint and yamllint configs
-        if: >-
-          hashFiles('.ansible-lint', '.ansible-lint.yml', '.ansible-lint.yaml',
-          '.config/ansible-lint.yml', '.config/ansible-lint.yaml') == ''
-          || hashFiles('.yamllint', '.yamllint.yml', '.yamllint.yaml') == ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: JacobPEvans/.github
-          ref: ${{ job.workflow_sha }}
-          sparse-checkout: |
-            precommit/configs/ansible-lint.yml
-            precommit/configs/yamllint.yml
-          sparse-checkout-cone-mode: false
-          path: .org-ansible-checkout
-          persist-credentials: false
       - name: Apply org-default ansible-lint config
         if: >-
           hashFiles('.ansible-lint', '.ansible-lint.yml', '.ansible-lint.yaml',
@@ -365,6 +362,16 @@ jobs:
         scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout shared Ansible collections action
+        if: ${{ hashFiles('requirements.yml') != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: JacobPEvans/.github
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: .github/actions/ansible-collections
+          sparse-checkout-cone-mode: false
+          path: .org-ansible-checkout
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ inputs.python_version }}
@@ -394,14 +401,10 @@ jobs:
         run: echo "::notice::no requirements.yml, nothing to install"
       - name: Install Ansible collections
         if: ${{ hashFiles('requirements.yml') != '' }}
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        with:
-          max_attempts: 3
-          retry_wait_seconds: 30
-          timeout_minutes: 5
-          command: |
-            rm -rf ~/.ansible/collections/ansible_collections/dryvist/homelab
-            ansible-galaxy collection install -r requirements.yml
+        uses: ./.org-ansible-checkout/.github/actions/ansible-collections
+      - name: Remove shared Ansible collections action checkout
+        if: ${{ hashFiles('requirements.yml') != '' }}
+        run: rm -rf .org-ansible-checkout
       # `collection install` ignores a `roles:` key, so any role a repo pins in
       # requirements.yml (e.g. splunk.splunk, the shared inventory_resolve) was
       # never installed. Skips cleanly when the file has no `roles:` entries.

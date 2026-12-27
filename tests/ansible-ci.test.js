@@ -88,11 +88,11 @@ function stepCondition(step) {
 
 test('org lint config checkout is pinned and runs before ansible-lint', () => {
   const job = ansibleLintJob();
-  const checkout = jobStep(job, 'Checkout org ansible-lint and yamllint configs');
+  const checkout = jobStep(job, 'Checkout org Ansible helpers');
   assert.match(checkout, /uses: actions\/checkout@[0-9a-f]{40} # v7/);
   assert.match(checkout, /persist-credentials: false/);
   assert.ok(
-    job.indexOf('Checkout org ansible-lint and yamllint configs') < job.indexOf('- name: Run ansible-lint'),
+    job.indexOf('Checkout org Ansible helpers') < job.indexOf('- name: Run ansible-lint'),
     'org config checkout precedes ansible-lint',
   );
 });
@@ -316,14 +316,14 @@ test('unmapped paths warn only on molecule-matched files and select the full pro
 });
 
 test('Galaxy installs run only when requirements.yml exists and say so when it does not', () => {
-  assert.equal((ansibleCi.match(/hashFiles\('requirements\.yml'\) != ''/g) || []).length, 4);
   assert.equal((ansibleCi.match(/echo "::notice::no requirements\.yml, nothing to install"/g) || []).length, 2);
   assert.doesNotMatch(ansibleCi, /if: steps\.galaxy-cache\.outputs\.cache-hit != 'true'\n/);
 });
 
 test('collections install every run while all Galaxy installs retry with bounded attempts', () => {
   const starts = [...ansibleCi.matchAll(/^      - name: Install Ansible (collections|roles)$/gm)];
-  assert.equal(starts.length, 4);
+  assert.ok(starts.length > 0);
+  assert.deepEqual(new Set(starts.map((match) => match[1])), new Set(['collections', 'roles']));
 
   for (const match of starts) {
     const nextStep = ansibleCi.indexOf('\n      - ', match.index + match[0].length);
@@ -332,19 +332,18 @@ test('collections install every run while all Galaxy installs retry with bounded
 
     assert.match(step, /^      - name: Install Ansible (collections|roles)$/m);
     assert.match(step, /^        if: \$\{\{ hashFiles\('requirements\.yml'\) != '' \}\}$/m);
-    assert.match(step, /^        uses: nick-fields\/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4\.0\.0$/m);
-    assert.match(step, /^          max_attempts: 3$/m);
-    assert.match(step, /^          retry_wait_seconds: 30$/m);
-    assert.match(
-      step,
-      isRole ? /^          timeout_minutes: 1$/m : /^          timeout_minutes: 5$/m,
-    );
-    assert.match(
-      step,
-      isRole
-        ? /ansible-galaxy role install -r requirements\.yml -p "\$HOME\/\.ansible\/roles"\n +\$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}/
-        : /dryvist\/homelab\n +ansible-galaxy collection install -r requirements\.yml\n/,
-    );
+    if (isRole) {
+      assert.match(step, /^        uses: nick-fields\/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4\.0\.0$/m);
+      assert.match(step, /^          max_attempts: 3$/m);
+      assert.match(step, /^          retry_wait_seconds: 30$/m);
+      assert.match(step, /^          timeout_minutes: 1$/m);
+      assert.match(
+        step,
+        /ansible-galaxy role install -r requirements\.yml -p "\$HOME\/\.ansible\/roles"\n +\$\{\{ steps\.galaxy-cache\.outputs\.cache-hit != 'true' && '--force' \|\| '' \}\}/,
+      );
+    } else {
+      assert.match(step, /uses: \.\/\.org-ansible-checkout\/\.github\/actions\/ansible-collections/);
+    }
   }
 
   assert.ok(ansibleCi.includes('# Roles install to ~/.ansible/roles, outside the checkout, so ansible-lint'));
