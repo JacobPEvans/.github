@@ -5,6 +5,10 @@ name: _ansible-changes
 on:
   workflow_call:
     inputs:
+      caller_tests:
+        description: JSON object with a full test job name and optional shard names in one-based order.
+        type: string
+        default: ""
       full_suite:
         description: Ignore path and tiny-diff relevance gates when selected by _ci-gate's event tier.
         type: boolean
@@ -39,6 +43,12 @@ on:
         type: string
         default: ubuntu-24.04
     outputs:
+      skip_tests:
+        description: Whether the named caller test job passed.
+        value: ${{ jobs.changes.outputs.skip_tests }}
+      pending_shards:
+        description: One-based shard numbers without a matching pass.
+        value: ${{ jobs.changes.outputs.pending_shards }}
       passed_jobs:
         description: JSON list of full job names proven on one matching attempt.
         value: ${{ jobs.changes.outputs.passed_jobs }}
@@ -91,10 +101,12 @@ permissions:
 
 jobs:
   changes:
-    name: Detect Changes
+    name: Detect Changes ${{ github.sha }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
+      skip_tests: ${{ steps.tests.outputs.passed }}
+      pending_shards: ${{ steps.tests.outputs.pending }}
       passed_jobs: ${{ steps.history.outputs.passed_jobs || '[]' }}
       skip_lint: ${{ steps.history.outputs.skip_lint }}
       full_run: ${{ steps.history.outputs.result == 'full' }}
@@ -449,3 +461,16 @@ jobs:
           result-encoding: string
           script: |
             return require('./.gh-shared/.github/scripts/ci-tested.js')({ context, core, suite: 'Ansible' })
+      - name: Select untested caller jobs
+        id: tests
+        if: inputs.caller_tests != '' && steps.history.outputs.passed_jobs != ''
+        env:
+          JOBS: ${{ inputs.caller_tests }}
+          PASSED: ${{ steps.history.outputs.passed_jobs }}
+        run: |
+          jq -er --argjson passed "$PASSED" '
+            .name as $name | "passed=\($passed | index($name) != null)",
+            (.shards | select(type == "array" and length > 0 and length == (unique | length)) |
+             to_entries | map(select(.value as $job | $passed | index($job) == null) | .key + 1) |
+             "pending=\(.)")
+          ' <<< "$JOBS" >> "$GITHUB_OUTPUT"

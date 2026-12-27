@@ -573,6 +573,18 @@ test('the full discovered set is published so the caller can widen the full-suit
   assert.match(ansibleCi, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
 });
 
+test('caller tests require exact names and shards keep their original numbers', () => {
+  const script = jobStep(ansibleChanges, 'Select untested caller jobs').split('run: |\n')[1];
+  const jobs = ['Check (1)', 'Check (2)'];
+  for (const [passed, pending] of [[['tests', 'check (2)', 'Other / Check (1)'], [1, 2]], [['Tests', jobs[0]], [2]], [jobs, []]]) {
+    const output = join(mkdtempSync(join(tmpdir(), 'ansible-shards-')), 'github-output');
+    execFileSync('bash', ['-e', '-c', script], {
+      env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, JOBS: JSON.stringify({ name: 'Tests', shards: jobs }),
+        PASSED: JSON.stringify(passed) } });
+    assert.equal(readFileSync(output, 'utf8').trim(), `passed=${passed.includes('Tests')}\npending=${JSON.stringify(pending)}`);
+  }
+});
+
 test('reuse leaves caller selections intact and filters only the shared matrix', () => {
   const flags = ansibleChanges.slice(ansibleChanges.indexOf('      ansible: >-'), ansibleChanges.indexOf('    steps:'));
   assert.doesNotMatch(flags, /steps\.history/);

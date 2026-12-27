@@ -601,7 +601,7 @@ jobs:
   # CHANGE DETECTION
   # ============================================================================
   changes:
-    name: Detect Changes
+    name: Detect Changes ${{ github.sha }}
     permissions:
       actions: read
       contents: read
