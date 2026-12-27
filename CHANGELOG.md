@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.1](https://github.com/JacobPEvans/.github/compare/v1.116.0...v1.116.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **renovate:** update the jpe-siem-observability repositories ([#568](https://github.com/JacobPEvans/.github/issues/568)) ([e8afb06](https://github.com/JacobPEvans/.github/commit/e8afb06587f04d1cff24a4459d0bb419ed636f91))
+
 ## [1.116.0](https://github.com/JacobPEvans/.github/compare/v1.115.0...v1.116.0) (2026-12-27)
 
 
