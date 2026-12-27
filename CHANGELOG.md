@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.5](https://github.com/JacobPEvans/.github/compare/v1.112.4...v1.112.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci:** reuse passed scenarios when the caller computes full_suite ([#554](https://github.com/JacobPEvans/.github/issues/554)) ([256dc54](https://github.com/JacobPEvans/.github/commit/256dc5478c4592d20383beef7ce1f877e28689ab))
+
 ## [1.112.4](https://github.com/JacobPEvans/.github/compare/v1.112.3...v1.112.4) (2026-12-27)
 
 
