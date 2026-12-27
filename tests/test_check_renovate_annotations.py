@@ -79,6 +79,31 @@ class CheckRenovateAnnotationsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("unannotated version pin", result.stderr)
 
+    def test_github_collection_pin_with_its_release_needs_no_annotation(self):
+        for name, expected in (
+            ("https://github.com/ansible-collections/amazon.aws.git", 0),
+            ("https://git.example.com/ansible-collections/amazon.aws.git", 1),
+        ):
+            with self.subTest(name=name):
+                (self.tmp / "requirements.yml").write_text(
+                    "---\n"
+                    "collections:\n"
+                    f"  - name: {name}\n"
+                    "    type: git\n"
+                    f"    version: {SHA} # 12.0.0\n"
+                )
+                self.assertEqual(self._run().returncode, expected)
+
+    def test_references_and_kubernetes_api_versions_are_not_pins(self):
+        self._write_defaults(
+            'app_catalog_version: "v{{ app_version }}"\n'
+            "app_tls_min_version: VersionTLS12\n"
+            "app_query:\n"
+            "  api_version: v1\n"
+        )
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_role_defaults_pin_keeps_comment_only_gap(self):
         # The requirements.yml relaxation must not leak into role defaults:
         # a real (non-comment) line between the annotation and the pin still

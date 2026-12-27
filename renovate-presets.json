@@ -221,6 +221,17 @@
       "datasourceTemplate": "pypi"
     },
     {
+      "description": "Track Ansible collections pinned to a GitHub commit with the release as a comment; no annotation needed.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)requirements\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "name:\\s*https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\n\\s+type:\\s*git\\n\\s+version:\\s*(?<currentDigest>[0-9a-f]{40})\\s+#\\s*(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
       "description": "Track annotated Git-pinned Ansible collections and roles.",
       "customType": "regex",
       "managerFilePatterns": [
