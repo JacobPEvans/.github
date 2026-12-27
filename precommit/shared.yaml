@@ -16,7 +16,7 @@ repos:
         additional_dependencies: [markdownlint-cli2@0.24.0]
         entry: sh -c 'exec markdownlint-cli2 --config "$SHARED_CHECKS/.markdownlint-cli2.yaml" "$@"' --
         types: [markdown]
-        exclude: (^|/)(CHANGELOG\.md$|node_modules/|\.github/aw/imports/)|^\.(claude|agents)/skills/
+        exclude: (^|/)(CHANGELOG\.md$|node_modules/|\.github/aw/imports/)|^\.(claude|agents)/skills/|^(openwhispr|Daily Notes)/
       - id: token-limits
         name: Token limits (.token-limits.yaml)
         language: python
@@ -27,7 +27,7 @@ repos:
         name: File size (.file-size.yml)
         language: system
         entry: sh -c 'FILE_SIZE_DEFAULTS_CONFIG="$SHARED_CHECKS/configs/file-size-defaults.yml" exec bash "$SHARED_CHECKS/scripts/check-file-sizes.sh" "$@"' --
-        exclude: ^((node_modules|result)/|\.(claude|agents)/skills/)|(^|/)(package-lock\.json|pnpm-lock\.yaml|apm\.lock\.yaml|[^/]*\.lock)$
+        exclude: ^((node_modules|openwhispr|result)/|\.(claude|agents)/skills/)|(^|/)(package-lock\.json|pnpm-lock\.yaml|apm\.lock\.yaml|[^/]*\.lock)$
         require_serial: true
       - id: actionlint
         name: Workflow lint (actionlint)
