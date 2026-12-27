@@ -155,6 +155,21 @@ test('CI_ROUTES selects a runner class only for trusted private jobs', () => {
   }
 });
 
+test('_molecule.yml: CI_ROUTES moves only trusted private jobs, every other job keeps its input', () => {
+  const { discover, test: scenarios } = workflow('.github/workflows/_molecule.yml').jobs;
+  const routes = '{"short":"quick","medium":"normal"}';
+  const inputs = { discover_runner: 'ubuntu-latest', runner_label: 'self-hosted', public_and_fork_hosted: false };
+  for (const [scenario, github, CI_ROUTES, expected] of [
+    ['set private', context(true), routes, ['quick', 'normal']],
+    ['unset private', context(true), undefined, ['ubuntu-latest', 'self-hosted']],
+    ['set public', context(false), routes, ['ubuntu-latest', 'self-hosted']],
+    ['set fork', context(true, 'contributor/fork'), routes, ['ubuntu-latest', 'self-hosted']],
+    ['missing class', context(true), '{}', ['ubuntu-latest', 'self-hosted']],
+  ]) {
+    assert.deepEqual([discover, scenarios].map((job) => runner(job['runs-on'], github, inputs, CI_ROUTES)), expected, scenario);
+  }
+});
+
 for (const file of ['.github/workflows/_nix-validate.yml', '.github/workflows/_nix-build.yml']) {
   test(`${file}: flake nixConfig is trusted only outside fork pull requests`, () => {
     const lines = readFileSync(file, 'utf8').split('\n').filter((line) => line.includes('accept-flake-config ='));
