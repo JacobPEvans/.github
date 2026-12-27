@@ -1,0 +1,44 @@
+name: Install Ansible collections
+description: Install pinned Ansible collections from Galaxy or their Git sources.
+inputs:
+  retry_attempts:
+    description: Maximum install attempts.
+    required: false
+    default: "3"
+  retry_wait_seconds:
+    description: Seconds between install attempts.
+    required: false
+    default: "30"
+  timeout_minutes:
+    description: Timeout for each install attempt.
+    required: false
+    default: "5"
+  server_timeout_seconds:
+    description: Ansible Galaxy server request timeout; zero keeps the default.
+    required: false
+    default: "0"
+runs:
+  using: composite
+  steps:
+    - name: Install Ansible collections
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      with:
+        max_attempts: ${{ inputs.retry_attempts }}
+        retry_wait_seconds: ${{ inputs.retry_wait_seconds }}
+        timeout_minutes: ${{ inputs.timeout_minutes }}
+        command: |
+          set -euo pipefail
+          if [[ "$GALAXY_SERVER_TIMEOUT_SECONDS" -gt 0 ]]; then
+            export ANSIBLE_GALAXY_SERVER_TIMEOUT="$GALAXY_SERVER_TIMEOUT_SECONDS"
+          fi
+          collections_root="${ANSIBLE_COLLECTIONS_PATH:-$HOME/.ansible/collections}"
+          collections_root="${collections_root%%:*}"
+          rm -rf "$collections_root/ansible_collections/dryvist/homelab"
+          offline() { ansible-galaxy collection install -r requirements.yml --offline; }
+          # When Galaxy does not answer: the cached copies, else the source repositories.
+          ansible-galaxy collection install -r requirements.yml || offline || {
+            ansible-galaxy collection install -r "$GALAXY_SOURCES" && offline
+          }
+      env:
+        GALAXY_SOURCES: ${{ github.action_path }}/galaxy-sources.yml
+        GALAXY_SERVER_TIMEOUT_SECONDS: ${{ inputs.server_timeout_seconds }}
