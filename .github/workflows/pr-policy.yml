@@ -12,12 +12,10 @@ jobs:
     name: Workflow Policy
     runs-on: &policy-runner >-
       ${{ github.event.pull_request.head.repo.full_name == github.repository &&
-          (!vars.CI_ROUTES && !contains(toJSON(vars), '"CI_ROUTES":') &&
-           (github.event.repository.private && contains(fromJSON(
-             '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'),
-             github.repository_owner) && 'review' || 'ubuntu-26.04') ||
-           github.event.repository.private == true &&
-           format(fromJSON(vars.CI_ROUTES || '{}').short || 'ubuntu-24.04', github.run_id)) || 'ubuntu-24.04' }}
+          github.event.repository.private && (!vars.CI_ROUTES && contains(fromJSON(
+            '["dryvist","jpe-ai-agents","jpe-ansible","jpe-nix","jpe-opentofu","jpe-private"]'), github.repository_owner) && 'review' ||
+           vars.CI_ROUTES && format(fromJSON(vars.CI_ROUTES).short || 'ubuntu-24.04', github.run_id)) ||
+          !vars.CI_ROUTES && 'ubuntu-26.04' || 'ubuntu-24.04' }}
     timeout-minutes: 2
     permissions:
       contents: read
