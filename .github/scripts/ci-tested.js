@@ -147,7 +147,7 @@ module.exports = async ({ context, core }) => {
       if (!(run.id > 0 && run.id < runId && run.run_attempt > 0) || run.status !== 'completed' ||
           run.conclusion !== 'success' || run.path !== current.path || run.workflow_id !== current.workflow_id ||
           run.repository?.id !== repository.id || run.head_repository?.id !== repository.id ||
-          !run.head_branch || (release && !push) ||
+          !run.head_branch ||
           (!request && (run.event !== 'push' || !['develop', 'main'].includes(run.head_branch))) ||
           !sha(run.head_sha) || run.head_commit?.id !== run.head_sha || run.head_commit.tree_id !== tree) continue;
       const jobs = await jobsFor(run);
@@ -169,9 +169,12 @@ module.exports = async ({ context, core }) => {
         if (id !== tested || parents?.length !== 2 || !sha(parents[0].sha) || parents[1].sha !== run.head_sha ||
             committer?.login !== 'web-flow' || commit?.verification?.verified !== true || commit.tree?.sha !== tree) continue;
         if (release) {
-          if (ref !== 'refs/heads/' + branch || run.head_branch !== 'release-please--branches--' + branch) continue;
-          const pulls = await get(`commits/${context.sha}/pulls`);
-          if (!pulls.some(pr => pr.merged_at && pr.merge_commit_sha === context.sha && pr.base?.ref === branch &&
+          // A promotion carries the merge commit of its release request.
+          const merged = push ? context.sha : pr.head.sha;
+          if ((push ? ref : 'refs/heads/develop') !== 'refs/heads/' + branch ||
+              run.head_branch !== 'release-please--branches--' + branch) continue;
+          const pulls = await get(`commits/${merged}/pulls`);
+          if (!pulls.some(pr => pr.merged_at && pr.merge_commit_sha === merged && pr.base?.ref === branch &&
               pr.head?.repo?.id === repository.id && pr.head.ref === run.head_branch && pr.head.sha === run.head_sha)) continue;
         }
       }
