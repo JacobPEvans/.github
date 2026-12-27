@@ -712,7 +712,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.merge_group.base_ref || github.base_ref || '' }}
           HEAD_REF: ${{ github.event.merge_group.head_ref || github.head_ref || '' }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
           PRODUCTION_BRANCH: ${{ inputs.production_branch }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -758,7 +758,7 @@ jobs:
           case "$EVENT_NAME" in
             push|release|schedule|workflow_dispatch) test_tier=full ;;
             pull_request)
-              if [[ "$HEAD_REF" == release-please--* ]]; then
+              if [[ "$HEAD_REF" == release-please--* && "$HEAD_REPO" == "$BASE_REPO" ]]; then
                 test_tier=full
               elif [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
                 production_pr=true

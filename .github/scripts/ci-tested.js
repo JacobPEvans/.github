@@ -1,6 +1,6 @@
 'use strict';
 
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFile, execFileSync, spawnSync } = require('node:child_process');
 
 const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 const git = (ref, cwd) => execFileSync('git', ['rev-parse', ref], { cwd, encoding: 'utf8', timeout: 2000 }).trim();
@@ -83,7 +83,27 @@ module.exports = async ({ context, core }) => {
     const tree = git('HEAD^{tree}');
     const { INPUTS, SCENARIOS, CHECK_RUN_ID } = process.env;
     if (!INPUTS || !SCENARIOS || !sha(context.sha) || git('HEAD') !== context.sha) return 'full';
-    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify([tree, INPUTS, SCENARIOS])).digest('hex');
+    const req = require('node:fs').existsSync('requirements.yml') ?
+      JSON.parse(execFileSync('yq', ['-r', '. | @json', 'requirements.yml'], { timeout: 2000 })) : [];
+    const deps = Array.isArray(req) ? req : [...(req.collections || []), ...(req.roles || [])];
+    const execFileAsync = require('node:util').promisify(execFile);
+    const commits = await Promise.all(deps.map(async dep => {
+      const src = dep.src || (dep.type === 'git' && dep.source) || dep.name || dep;
+      if (dep.type !== 'git' && dep.scm !== 'git' && !/^(git[+@:]|https?:|ssh:)/.test(src)) return;
+      const [repo, version] = src.replace(/^git\+/, '').split(',');
+      const ref = dep.version ?? (version || 'HEAD');
+      if (sha(ref.toLowerCase())) return;
+      const url = repo.split('#')[0];
+      if (!/^https:\/\/[^/@\s]+\//.test(url)) throw new Error('Unsupported Git source');
+      const { stdout } = await execFileAsync('git', ['ls-remote', '--', url, ref, ref + '^{}'], { timeout: 2000 });
+      const refs = new Map(stdout.trim().split('\n').map(line => line.split('\t').reverse()));
+      const names = [ref, 'refs/heads/' + ref, 'refs/tags/' + ref].filter(name => refs.has(name));
+      const commit = refs.get(names[0] + '^{}') || refs.get(names[0]);
+      if (names.length !== 1 || !sha(commit)) throw new Error('Unresolved Git dependency');
+      return commit;
+    }));
+    const inputs = [tree, INPUTS, SCENARIOS, ...commits.filter(Boolean)];
+    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
     core.setOutput('digest', digest);
     if (!push && !(pull && pr.base.ref === 'main' && /^(develop$|promote\/.+)/.test(pr.head.ref))) {
       return (pull && !pr.head.ref.startsWith('release-please--')) ||
@@ -177,7 +197,7 @@ module.exports = async ({ context, core }) => {
       return 'matched';
     }
   } catch (error) {
-    core.info(`Running the full suite: ${error.message}`);
+    core.setFailed(`Running the full suite: ${error.cmd ? 'dependency lookup failed' : error.message}`);
   }
   return 'full';
 };

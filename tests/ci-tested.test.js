@@ -76,6 +76,30 @@ const all = [lint, a, b];
 const caller = { test: 'tests', shards: 'parts' };
 const check = name => ({ ...job(name), steps: [job(name.startsWith('Check') ? 'Run shard' : 'Run tests')] });
 
+test('reuse requires every moving Git dependency to resolve to the same commit', async t => {
+  const url = 'https://example.invalid/collection.git';
+  git('config', 'url.' + dir + '.insteadOf', url);
+  git('tag', '-a', 'v5', '-m', 'collection', base);
+  git('branch', 'stable', head);
+  const edit = ['requirements.yml', `collections:
+  - {name: "${url}#/ansible/", type: git, version: v5}
+  - {name: https://example.invalid/pinned.git, type: git, version: ${head}}
+  - {name: example.registry, version: ">=2.0"}
+roles:
+  - {src: ${url}, scm: git, version: stable}
+`];
+  const digest = await history(t, { edit, ...promotion, branch: 'topic' }, 'normal');
+  await history(t, { edit, digest }, { skip_lint: true, pending: [] });
+  git('tag', '-f', 'v5', head);
+  await history(t, { edit, digest });
+  git('tag', '-f', 'v5', base);
+  await history(t, { edit, digest }, { skip_lint: true, pending: [] });
+  git('branch', '-f', 'stable', base);
+  await history(t, { edit, digest });
+  git('branch', '-D', 'stable');
+  await history(t, { edit, digest, offline: true });
+});
+
 test('a release request runs in full and proves only executed checks for its own merge push', async t => {
   for (const target of ['develop', 'main']) {
     const branch = 'release-please--branches--' + target;
@@ -134,6 +158,7 @@ for (const [name, options, expected = {}] of [
   ['missing current SHA', { current: { referenced_workflows: [{ path: shared.path }] } }],
   ['exact caller name and original shard numbers', { caller, jobs: [check('Tests'), check('Check (1)')] },
     { skip_tests: true, pending_shards: [2], skip_lint: false }],
+  ['a late output failure invalidates earlier skips', { caller, jobs: [check('Tests')], failOutput: 'passed_jobs' }],
   ['unrelated successes', { caller, jobs: [check('tests'), check('Other / Check (1)')] }],
   ['lint only', { jobs: [lint] }, { skip_lint: true }],
   ['one missing scenario', { jobs: [lint, a] }, { skip_lint: true, pending: ['b'] }],
@@ -181,7 +206,8 @@ for (const [name, options, expected = {}] of [
 async function history(t, options, expected = {}) {
   if (options.edit) {
     writeFileSync(...options.edit, { flag: 'a' });
-    git('commit', '-qam', 'test: vary checked tree');
+    git('add', options.edit[0]);
+    git('commit', '-qm', 'test: vary checked tree');
   }
   try {
     const treeId = options.edit ? git('rev-parse', 'HEAD^{tree}') : tree;
@@ -191,7 +217,7 @@ async function history(t, options, expected = {}) {
     const caller_tests = JSON.stringify(options.caller);
     process.env.INPUTS = JSON.stringify({ molecule_scenario_arg: 'a', caller_tests });
     const inputs = JSON.stringify({ molecule_scenario_arg: options.priorArg || 'a', caller_tests });
-    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify([treeId, inputs, process.env.SCENARIOS])).digest('hex');
+    const digest = options.digest || require('node:crypto').createHash('sha256').update(JSON.stringify([treeId, inputs, process.env.SCENARIOS])).digest('hex');
     const step = workflow.match(/- name: (Publish Molecule scenario selection.*)/)[1]
       .replace('${{ github.sha }}', sha).replace('${{ github.base_ref || github.ref }}', target).replace(/\$\{\{ [^}]*steps\.history\.outputs\.digest[^}]*\}\}/, digest);
     const proof = { ...job(label(sha)), ...options.detector, steps: [job(step)] };
@@ -219,13 +245,24 @@ async function history(t, options, expected = {}) {
       payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository },
         base: { ref: options.base || 'main' } } } };
     const outputs = {};
-    const core = { info() {}, setOutput(key, value) { outputs[key] = value; } };
+    let failed = false;
+    const core = { info() {}, setFailed() { failed = true; }, setOutput(key, value) {
+      if (key === options.failOutput) throw new Error('output unavailable');
+      outputs[key] = value;
+    } };
     const mode = await detect({ context, core });
+    if (options.failOutput) {
+      assert.equal(outputs.skip_tests, true);
+      return assert.equal(failed, true, 'the workflow discards all outputs only on step failure');
+    }
     if (options.branch?.startsWith('release-please--')) assert.equal(outputs.digest, digest);
-    delete outputs.digest;
     assert.notEqual(mode, 'reuse');
     if (options.offline) assert.equal(calls.mock.callCount(), 0);
-    if (expected === 'normal') return assert.equal(mode, 'normal');
+    if (expected === 'normal') {
+      assert.equal(mode, 'normal');
+      return outputs.digest;
+    }
+    delete outputs.digest;
     if (!Object.keys(expected).length) assert.equal(mode, 'full');
     else {
       assert.ok(calls.mock.calls.some(call => call.arguments[0].endsWith('/runs/9/attempts/2/jobs?per_page=100')));
