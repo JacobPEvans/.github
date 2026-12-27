@@ -502,9 +502,9 @@ on:
     # today, with three copies of the filter body free to drift apart.
     # `_ansible-ci.yml` already exports its filters; this matches it.
     outputs:
-      tested:
-        description: Whether a successful run already validated this Nix tree.
-        value: ${{ jobs.changes.outputs.tested }}
+      passed_jobs:
+        description: JSON list of full job names proven on one matching attempt.
+        value: ${{ jobs.changes.outputs.passed_jobs }}
       nix:
         description: Whether the change touched Nix paths
         value: ${{ jobs.changes.outputs.nix }}
@@ -609,17 +609,16 @@ jobs:
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.orchestration_runner || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
-      tested: ${{ steps.history.outputs.result == 'reuse' }}
-      tree: ${{ steps.history.outputs.tree }}
-      full_validation: ${{ steps.history.outputs.result == 'full' }}
-      nix: ${{ steps.history.outputs.result == 'full' || steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.nix == 'true' || (inputs.profile == 'nix' && steps.unmapped.outputs.full == 'true'))) }}
+      passed_jobs: ${{ steps.history.outputs.passed_jobs || '[]' }}
+      skip_nix: ${{ steps.history.outputs.skip_nix }}
+      nix: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.nix == 'true' || (inputs.profile == 'nix' && steps.unmapped.outputs.full == 'true'))) }}
       markdown: ${{ steps.tier.outputs.test_tier == 'full' || steps.tier.outputs.test_tier == 'lint-only' || steps.filter.outputs.markdown == 'true' || (inputs.profile == 'docs' && steps.unmapped.outputs.full == 'true') }}
       python: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.python == 'true' || (inputs.profile == 'python' && steps.unmapped.outputs.full == 'true'))) }}
       ansible: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.ansible == 'true' || (inputs.profile == 'ansible' && steps.unmapped.outputs.full == 'true'))) }}
       terraform: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && (steps.filter.outputs.terraform == 'true' || (inputs.profile == 'tofu' && steps.unmapped.outputs.full == 'true'))) }}
       extra: ${{ steps.tier.outputs.test_tier == 'full' || (steps.tier.outputs.test_tier != 'lint-only' && steps.filter.outputs.extra == 'true') }}
-      agent-packages: ${{ steps.filter.outputs.agent-packages == 'true' }}
-      test_tier: ${{ steps.history.outputs.result == 'full' && 'full' || steps.tier.outputs.test_tier }}
+      agent-packages: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.agent-packages == 'true' }}
+      test_tier: ${{ steps.tier.outputs.test_tier }}
       production_pr: ${{ steps.tier.outputs.production_pr }}
       profile-unmapped: ${{ steps.unmapped.outputs.full == 'true' }}
       is-deps-only: ${{ steps.detect-deps.outputs.is-deps-only }}
@@ -629,11 +628,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: ${{ inputs.profile == 'nix' && '3' || '1' }}
+          fetch-depth: ${{ (inputs.profile == 'nix' || inputs.nix_validate) && '2' || '1' }}
       # One filter body: an explicit `filters` input wins, else the profile's
       # block, else the markdown default (the behaviour with no profile set).
       - name: Resolve filter body
         id: resolve
+        if: &classify github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         env:
           PROFILE: ${{ inputs.profile }}
           CALLER_FILTERS: ${{ inputs.filters }}
@@ -698,6 +698,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
+        if: *classify
         with:
           # Merge groups compare their exact queued base/head SHAs. On a push,
           # comparing to the same long-lived branch uses the commit immediately
@@ -714,6 +715,7 @@ jobs:
       # caller's `filters` input defines its own `nix` key.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: lockfilter
+        if: *classify
         with:
           # Keep static lock/source classification aligned with the caller's
           # push range, PR base, or exact merge-group base/head pair.
@@ -761,7 +763,11 @@ jobs:
           fast_path=false
           fast_path_lines=n/a
           fast_path_files=n/a
-          if [[ "$EVENT_NAME" == pull_request ]]; then
+          promotion=false
+          if [[ "$BASE_REF" == main && ( "$HEAD_REF" == develop || "$HEAD_REF" == promote/* ) ]]; then
+            promotion=true
+          fi
+          if [[ "$EVENT_NAME" == pull_request && "$HEAD_REF" != release-please--* && "$promotion" == false ]]; then
             if [[ -n "${REPO:-}" && -n "${PR_NUMBER:-}" ]] && pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"; then
               has_fast_path="$(jq -r '[.labels[]?.name] | index("fast-path") != null' <<< "$pr_json")"
               additions="$(jq -r '.additions' <<< "$pr_json")"
@@ -779,11 +785,13 @@ jobs:
           BASE_REF="${BASE_REF#refs/heads/}"
           production_pr=false
           case "$EVENT_NAME" in
-            push) test_tier=full ;;
+            push|schedule|workflow_dispatch) test_tier=full ;;
             pull_request)
-              if [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
+              if [[ "$HEAD_REF" == release-please--* ]]; then
+                test_tier=full
+              elif [[ "$BASE_REF" == "$PRODUCTION_BRANCH" && "$HEAD_REPO" == "$BASE_REPO" && ( "$HEAD_REF" == develop || "$HEAD_REF" == hotfix/* || "$HEAD_REF" == promote/* || "$DEFAULT_BRANCH" == "$PRODUCTION_BRANCH" ) ]]; then
                 production_pr=true
-                if [[ "$NON_DOC" == true ]]; then
+                if [[ "$NON_DOC" == true || "$promotion" == true ]]; then
                   test_tier=full
                 else
                   test_tier=lint-only
@@ -833,11 +841,12 @@ jobs:
             scripts/ci-gate-uses-resolve.sh
           sparse-checkout-cone-mode: false
 
-      - name: Check for a tested Nix tree
+      - name: Find passed jobs on this tree
         id: history
-        if: inputs.profile == 'nix' && !inputs.all_systems
+        if: (inputs.profile == 'nix' || inputs.nix_validate) && !inputs.all_systems && steps.tier.outputs.test_tier == 'full'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
           GH_TOKEN: ${{ github.token }}
         with:
           result-encoding: string
@@ -848,7 +857,7 @@ jobs:
       # excepted) that no filter covers runs the full profile with a warning.
       - name: Flag paths no profile filter covers
         id: unmapped
-        if: ${{ inputs.profile != '' }}
+        if: steps.resolve.outcome == 'success' && inputs.profile != ''
         env:
           ALL: ${{ steps.filter.outputs.changed-all_files }}
           NIX: ${{ steps.filter.outputs.nix_files }}
@@ -901,14 +910,14 @@ jobs:
     needs: [changes, scope]
     # Relevance-tier PRs keep path, dependency-only and scope gating. Full-tier
     # events run the enabled suite regardless of those classifiers.
-    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && (needs.changes.outputs.tested != 'true' || github.event_name == 'push') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && (needs.changes.outputs.skip_nix != 'true' || github.event_name == 'push') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
     # Keep nested workflow calls on the same immutable source revision while
     # validating changes to this reusable workflow repository.
     uses: ./.github/workflows/_nix-validate.yml
     with:
-      all_systems: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.all_systems }}
-      cache_only: ${{ needs.changes.outputs.tested == 'true' }}
-      focused_checks: ${{ needs.changes.outputs.full_validation != 'true' && (github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch)) }}
+      all_systems: ${{ needs.changes.outputs.test_tier == 'full' && inputs.all_systems }}
+      cache_only: ${{ needs.changes.outputs.skip_nix == 'true' }}
+      focused_checks: ${{ needs.changes.outputs.test_tier != 'full' }}
       runner_label: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.nix_validate_runner_label || inputs.runner_label) || 'ubuntu-24.04' }}
       timeout_minutes: ${{ inputs.nix_validate_timeout_minutes }}
 
@@ -930,7 +939,7 @@ jobs:
     needs: [changes, scope]
     # Full-tier events bypass dependency-only and scope narrowing; other PRs
     # retain the existing relevance and default-branch gates.
-    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true') && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
+    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--'))) && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
     uses: ./.github/workflows/_nix-build.yml
     with:
       build-command: ${{ inputs.nix_build_command }}
@@ -948,8 +957,7 @@ jobs:
         !inputs.token_limits && 'token-limits' || '' }},${{ !inputs.zizmor && 'zizmor' || '' }}
       changed_files_only: ${{ !inputs.workflow_lint && 'actionlint,commit-sha-length' || '' }}
 
-  # Skills and policies of Agent Package Manager. Read from the diff alone, so
-  # a repository without them never starts the job.
+  # Check agent packages on relevant changes and unconditional full runs.
   agent-packages:
     name: Agent Packages
     needs: changes
@@ -1189,7 +1197,10 @@ jobs:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
             flake-lock-fresh,
-            nix-validate, nix-build, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations,
+            ${{ (!(inputs.nix_validate || inputs.profile == 'nix') || needs.changes.outputs.test_tier != 'full' ||
+            (github.event_name != 'push' && needs.changes.outputs.skip_nix == 'true')) && 'nix-validate,' || '' }}
+            ${{ (!(inputs.ansible_ci || inputs.profile == 'ansible') || needs.changes.outputs.test_tier != 'full') && 'ansible-ci,' || '' }}
+            nix-build, agent-packages, python-security, python-ci, renovate-annotations,
             tofu-ci, osv-scan, dependency-review, agent-patch-guard,
             repo-tests, release-settle
           CI_GATE_ALLOWED_FAILURES: scope
@@ -1202,11 +1213,6 @@ jobs:
           CI_GATE_ALLOWED_SKIPS: ${{ inputs.caller_allowed_skips }}
           CI_GATE_ALLOWED_FAILURES: ''
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
-      - name: Tested Nix tree ${{ needs.changes.outputs.tree }}
-        if: >-
-          needs.changes.outputs.tree != '' && needs.changes.outputs.tested != 'true' &&
-          needs.changes.outputs.full_validation == 'true' && needs.nix-validate.result == 'success'
-        run: echo "Nix validation passed."
       # Run after every sibling is terminal, when timestamps are final.
       - name: Job durations + queue-delay summary
         if: ${{ always() }}

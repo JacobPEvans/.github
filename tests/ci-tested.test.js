@@ -8,89 +8,112 @@ const { join } = require('node:path');
 const test = require('node:test');
 const detect = require('../.github/scripts/ci-tested.js');
 
-const repo = { id: 1, full_name: 'owner/repo' };
-const release = { event: 'pull_request', branch: 'release-please--branches--main', bump: true };
-const cases = [
-  ['merged PR', {}, 'reuse'],
-  ['main push', { ref: 'refs/heads/main' }, 'reuse'],
-  ['metadata release', release, 'reuse'],
-  ['collection version', { ...release, galaxy: true }, 'reuse'],
-  ['promotion', { event: 'pull_request', branch: 'promote/1', suite: 'Nix' }, 'reuse'],
-  ['promotion after release', { event: 'pull_request', branch: 'develop', bump: true, merge: true }, 'reuse'],
-  ['release with code', { ...release, code: true }, 'full'],
-  ['release with extra VERSION content', { ...release, invalid: true }, 'full'],
-  ['release with collection edits', { ...release, galaxy: true, extra: true }, 'full'],
-  ['base changed', { code: true }, 'full'],
-  ['PR tested another merge tree', { differentMerge: true }, 'full'],
-  ['PR tested this merge on an updated base', { olderHead: true }, 'reuse'],
-  ['failed', { conclusion: 'failure' }, 'full'],
-  ['cancelled', { conclusion: 'cancelled' }, 'full'],
-  ['green without tests', { skipped: true }, 'full'],
-  ['cache fill only', { cache: true }, 'full'],
-  ['caller skipped Molecule', { callerMolecule: true }, 'full'],
-  ['caller ran Molecule', { callerMolecule: true, ran: true }, 'reuse'],
-  ['earlier full pass', { skipped: true, earlier: true }, 'reuse'],
-  ['fork history', { source: 2 }, 'full'],
-  ['fork request', { ...release, fork: true }, 'full'],
-  ['manual', { event: 'workflow_dispatch' }, 'full'],
-  ['scheduled', { event: 'schedule' }, 'full'],
-  ['lookup error', { error: true }, 'full'],
-];
+const cwd = process.cwd();
+const dir = mkdtempSync(join(tmpdir(), 'ci-tested-'));
+test.after(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
+process.chdir(dir);
+const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test',
+  '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
+git('init', '-q');
+writeFileSync('VERSION', '0.9.0\n');
+git('add', 'VERSION');
+git('commit', '-qm', 'base');
+const base = git('rev-parse', 'HEAD');
+writeFileSync('VERSION', '1.0.0\n');
+git('add', 'VERSION');
+git('commit', '-qm', 'request');
+const head = git('rev-parse', 'HEAD');
+git('checkout', '-q', '--detach', base);
+git('merge', '-q', '--squash', head);
+git('commit', '-qm', 'squash');
+const tree = git('rev-parse', 'HEAD^{tree}');
+assert.equal(tree, git('rev-parse', head + '^{tree}'));
+Object.assign(process.env, { GITHUB_RUN_ATTEMPT: '1', CHECK_RUN_ID: '42', SCENARIOS: '["a","b"]',
+  GITHUB_WORKFLOW_REF: 'owner/repo/.github/workflows/ci-gate.yml@refs/heads/develop' });
 
-for (const [name, options, expected] of cases) {
-  test(`tested tree: ${name}`, async t => {
-    const cwd = process.cwd();
-    const dir = mkdtempSync(join(tmpdir(), 'ci-tested-'));
-    t.after(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
-    process.chdir(dir);
-    const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test',
-      '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
-    git('init', '-q');
-    function commit(version, galaxy, code) {
-      for (const file of ['VERSION', 'CHANGELOG.md', '.release-please-manifest.json']) writeFileSync(file, `${version}.0.0\n`);
-      if (version === '2' && options.invalid) writeFileSync('VERSION', '2.0.0\nextra\n');
-      writeFileSync('galaxy.yml', `version: ${galaxy}.0.0  # x-release-please-version\n${version === '2' && options.extra ? 'extra: true\n' : ''}`);
-      writeFileSync('code', code);
-      git('add', '.');
-      git('commit', '-q', '--allow-empty', '-m', 'test: fixture');
-      return git('rev-parse', 'HEAD^{tree}');
-    }
-    if (options.merge) commit('1', '1', 'old main');
-    const tree = commit('1', '1', 'original');
-    const head = commit(options.bump ? '2' : '1', options.galaxy ? '2' : '1', options.code ? 'change' : 'original');
-    if (options.merge) {
-      const develop = git('rev-parse', 'HEAD');
-      git('checkout', '-q', '--detach', 'HEAD~2');
-      git('merge', '-q', '--no-ff', '-m', 'test: promote', develop);
-    }
-    const suite = options.suite || 'Ansible';
-    const previous = {
-      id: 9, run_attempt: 2, status: 'completed', conclusion: options.conclusion || 'success',
-      event: 'pull_request', head_repository: { id: options.source || 1 }, head_commit: { tree_id: options.olderHead ? 'other' : tree },
-    };
-    process.env.GITHUB_WORKFLOW_REF = 'owner/repo/.github/workflows/ci-gate.yml@refs/heads/main';
-    const requests = t.mock.method(globalThis, 'fetch', async url => {
-      if (options.error) return { ok: false, status: 403 };
-      if (url.endsWith('/workflows/ci-gate.yml/runs?status=success&per_page=100')) {
-        return Response.json({ workflow_runs: options.earlier ? [previous, { ...previous, id: 8 }] : [previous] });
-      }
-      const step = {
-        name: `Tested ${suite} tree ${options.differentMerge ? 'other' : tree}`,
-        conclusion: options.skipped && url.includes('/9/') ? 'skipped' : 'success',
-      };
-      const check = { name: suite === 'Nix' ? 'Check flake' : 'Run ansible-lint', conclusion: options.cache ? 'skipped' : 'success' };
-      const molecule = { name: 'Run Molecule tests', conclusion: options.ran ? 'success' : 'skipped' };
-      return Response.json({ jobs: [{ conclusion: 'success', steps: [step, check, molecule] }] });
+const repository = { id: 1, full_name: 'owner/repo' };
+const shared = { path: 'owner/shared/.github/workflows/check.yml@v1', sha: base };
+const current = { id: 10, run_attempt: 1, repository, workflow_id: 7, path: '.github/workflows/ci-gate.yml',
+  created_at: new Date().toISOString(), referenced_workflows: [shared] };
+const previous = { ...current, id: 9, run_attempt: 2, status: 'completed', conclusion: 'success',
+  event: 'pull_request', head_repository: repository, head_sha: head, head_commit: { id: head, tree_id: tree },
+  pull_requests: [{ head: { sha: head }, base: { sha: base } }] };
+const job = (name, conclusion = 'success') => ({ name, conclusion, run_id: 9, run_attempt: 2 });
+const lint = { ...job('ci / Ansible Lint'), steps: [job('Run ansible-lint')] };
+const a = job('ci / Molecule (a)');
+const b = job('ci / Molecule (b)');
+const nix = { ...job('gate / Nix Validate / Validate'), steps: [job('Check flake')] };
+const promotion = { event: 'pull_request', branch: 'promote/1' };
+const marker = { ...job('other'), steps: [job('Tested Ansible tree ' + tree)] };
+const all = [lint, a, b];
+
+for (const [name, options, expected = {}] of [
+  ['exact squash', {}, { skip_lint: true, pending: [] }],
+  ['main push', { ref: 'refs/heads/main', run: { event: 'push' } }, { skip_lint: true, pending: [] }],
+  ['promotion', { ...promotion, nix: true, jobs: [nix] }, { skip_nix: true }],
+  ['feature push', { ref: 'refs/heads/topic', offline: true }, 'normal'],
+  ['feature request', { ...promotion, branch: 'feature/x', offline: true }, 'normal'],
+  ['fork request', { ...promotion, fork: true, offline: true }],
+  ['current attempt changed', { current: { run_attempt: 2 } }],
+  ['forged marker', { run: { head_commit: { id: head, tree_id: base } }, jobs: [lint, marker] }],
+  ['shared SHA moved', { jobs: [lint, marker], run: { referenced_workflows: [{ ...shared, sha: head }] } }],
+  ['missing references', { run: { referenced_workflows: [] } }],
+  ['missing current SHA', { current: { referenced_workflows: [{ path: shared.path }] } }],
+  ['lint only', { jobs: [lint, marker] }, { skip_lint: true }],
+  ['one missing scenario', { jobs: [lint, a] }, { skip_lint: true, pending: ['b'] }],
+  ['second page cannot prove b', { jobs: [a, ...Array.from({ length: 99 }, (_, i) => job('test ' + i)), b] },
+    { skip_lint: false, pending: ['b'] }],
+  ['another prefix or case', { jobs: [job('other / Molecule (a)'), job('ci / Molecule (B)')] }, { skip_lint: false }],
+  ['skipped, cancelled, other attempt', { jobs: [{ ...lint, run_attempt: 1 }, job(a.name, 'skipped'), job(b.name, 'cancelled')] }],
+  ['partial reuse does not propagate', { jobs: [job(a.name, 'skipped'), b] }, { skip_lint: false, pending: ['a'] }],
+  ['cache-only lint', { jobs: [{ ...lint, steps: [job('Run ansible-lint', 'skipped')] }] }],
+  ['focused or cache-only validation', { nix: true, jobs: [{ ...nix, steps: [job('Check flake', 'skipped')] }] }],
+  ['release request', { ...promotion, branch: 'release-please--branches--main', offline: true }],
+  ['version bump on push', { run: { head_commit: { id: head, tree_id: git('rev-parse', base + '^{tree}') } },
+    jobs: [lint, { ...marker, steps: [job('Tested Ansible tree ' + git('rev-parse', base + '^{tree}'))] }] }],
+  ['base moved', { run: { pull_requests: [{ head: { sha: head }, base: { sha: head } }] } }],
+  ['base not ancestor', { mergeBase: head }],
+  ['unknown merge', { run: { pull_requests: [] } }],
+  ['other repository', { run: { repository: { id: 2 } } }],
+  ['other path', { run: { path: 'other.yml' } }],
+  ['fork history', { run: { head_repository: { id: 2 } } }],
+  ['failed', { run: { conclusion: 'failure' } }],
+  ['older than 24 hours', { run: { created_at: new Date(Date.now() - 86401000).toISOString() } }],
+  ['schedule history', { run: { event: 'schedule' } }],
+  ['manual', { event: 'workflow_dispatch', offline: true }],
+  ['scheduled', { event: 'schedule', offline: true }],
+  ['empty answer', { empty: true }],
+  ['rate limited', { status: 429 }],
+  ['timeout', { timeout: true }],
+]) {
+  test('job history: ' + name, async t => {
+    const calls = t.mock.method(globalThis, 'fetch', async url => {
+      if (options.timeout) throw new Error('timeout');
+      if (options.status) return { ok: false, status: options.status };
+      if (url.endsWith('/runs/10')) return Response.json({ ...current, ...options.current });
+      if (url.includes('/workflows/')) return Response.json({ workflow_runs: options.empty ? [] : [{ ...previous, ...options.run }] });
+      if (url.includes('/compare/' + base + '...' + head)) return Response.json({ merge_base_commit: { sha: options.mergeBase || base } });
+      if (url.endsWith('/runs/10/attempts/1/jobs?per_page=100')) return Response.json({ jobs: [
+        { id: 88, run_id: 10, run_attempt: 1, check_run_url: 'checks/42',
+          name: options.nix ? 'gate / Detect Changes' : 'ci / Detect Changes / Detect Changes' },
+      ] });
+      const jobs = options.jobs || all;
+      return Response.json({ total_count: jobs.length, jobs: jobs.slice(0, 100) });
     });
-    const context = {
-      eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
-      payload: { repository: repo, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repo }, base: { ref: 'main' } } },
-    };
+    const context = { eventName: options.event || 'push', ref: options.ref || 'refs/heads/develop', runId: 10,
+      payload: { repository, pull_request: { head: { ref: options.branch, repo: options.fork ? { id: 2 } : repository }, base: { ref: 'main' } } } };
     const outputs = {};
     const core = { info() {}, setOutput(key, value) { outputs[key] = value; } };
-    assert.equal(await detect({ context, core, suite, callerMolecule: options.callerMolecule }), expected);
-    if (!options.fork) assert.equal(outputs.tree, head);
-    if (options.fork || ['schedule', 'workflow_dispatch'].includes(options.event)) assert.equal(requests.mock.callCount(), 0);
-    if (expected === 'reuse') assert.match(requests.mock.calls.at(-1).arguments[0], /\/attempts\/2\/jobs\?/);
+    const mode = await detect({ context, core, suite: options.nix ? 'Nix' : 'Ansible' });
+    assert.notEqual(mode, 'reuse');
+    if (options.offline) assert.equal(calls.mock.callCount(), 0);
+    if (expected === 'normal') return assert.equal(mode, 'normal');
+    if (!Object.keys(expected).length) assert.equal(mode, 'full');
+    else {
+      assert.ok(calls.mock.calls.some(call => call.arguments[0].endsWith('/runs/9/attempts/2/jobs?per_page=100')));
+      assert.equal(outputs.passed_jobs.length, options.jobs ? options.jobs.filter(j => j.conclusion === 'success').slice(0, 100).length : all.length);
+      delete outputs.passed_jobs;
+    }
+    assert.deepEqual(outputs, expected);
   });
 }

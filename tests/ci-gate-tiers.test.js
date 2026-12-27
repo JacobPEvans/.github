@@ -53,7 +53,10 @@ function chooseTier(args) {
 
 test('event, base and head choose the CI tiers', () => {
   assert.equal(chooseTier({ event: 'push' }), 'test_tier=full');
-  assert.equal(chooseTier({ event: 'schedule' }), 'test_tier=relevance');
+  for (const event of ['schedule', 'workflow_dispatch']) {
+    assert.equal(chooseTier({ event }), 'test_tier=full');
+  }
+  assert.equal(chooseTier({ event: 'pull_request', head: 'release-please--branches--develop', base: 'develop' }), 'test_tier=full');
   // Feature and develop PRs into develop run the relevance tier.
   assert.equal(chooseTier({ event: 'pull_request', base: 'develop', head: 'feature/x', nonDoc: 'true' }), 'test_tier=relevance');
   assert.equal(chooseTier({ event: 'pull_request', base: 'develop', head: 'develop', nonDoc: 'true' }), 'test_tier=relevance');
@@ -63,7 +66,7 @@ test('event, base and head choose the CI tiers', () => {
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'hotfix/fix-1', nonDoc: 'true' }), 'test_tier=full');
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'promote/1.3.0', nonDoc: 'true' }), 'test_tier=full');
   assert.equal(tierOutputs({ event: 'pull_request', base: 'main', head: 'promote/1.3.0', nonDoc: 'true' }).includes('production_pr=true'), true);
-  assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'develop', nonDoc: 'false' }), 'test_tier=lint-only');
+  assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'develop', nonDoc: 'false' }), 'test_tier=full');
   // A feature branch straight into the production branch does not get the full tier.
   assert.equal(chooseTier({ event: 'pull_request', base: 'main', head: 'feature/x', nonDoc: 'true' }), 'test_tier=relevance');
   // A trunk repository (default branch trunk) gives its promotion-style pull requests the same tier.

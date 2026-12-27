@@ -39,12 +39,18 @@ on:
         type: string
         default: ubuntu-24.04
     outputs:
-      tested:
-        description: Whether a successful run already tested this content.
-        value: ${{ jobs.changes.outputs.tested }}
-      tree:
-        description: Git tree checked out for the tests.
-        value: ${{ jobs.changes.outputs.tree }}
+      passed_jobs:
+        description: JSON list of full job names proven on one matching attempt.
+        value: ${{ jobs.changes.outputs.passed_jobs }}
+      full_run:
+        description: Run all shared checks when history cannot establish a match.
+        value: ${{ jobs.changes.outputs.full_run }}
+      skip_lint:
+        description: Whether the shared Ansible Lint job already passed.
+        value: ${{ jobs.changes.outputs.skip_lint }}
+      pending:
+        description: Remaining shared Molecule scenarios after reuse, empty when unchanged.
+        value: ${{ jobs.changes.outputs.pending }}
       ansible:
         description: >-
           Whether ansible-relevant files changed (the standardized filter).
@@ -89,15 +95,15 @@ jobs:
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
-      tested: ${{ steps.history.outputs.result == 'reuse' }}
-      tree: ${{ steps.history.outputs.tree }}
+      passed_jobs: ${{ steps.history.outputs.passed_jobs || '[]' }}
+      skip_lint: ${{ steps.history.outputs.skip_lint }}
+      full_run: ${{ steps.history.outputs.result == 'full' }}
+      pending: ${{ steps.molecule_scenarios.outputs.present != 'true' && '[]' || steps.history.outputs.pending }}
       ansible: >-
         ${{ inputs.full_suite
             || (steps.filter.outputs.ansible == 'true'
             && steps.nondocs.outputs.match == 'true')
-            && steps.history.outputs.result != 'reuse'
-            || steps.history.outputs.result == 'full'
-            || github.event_name == 'schedule' }}
+            || steps.scenario_scope.outputs.full == 'true' }}
       # False when the selector mapped the change to no scenario ([]), so a
       # caller that runs its own Molecule job on this output never starts an
       # empty matrix.
@@ -106,12 +112,9 @@ jobs:
             && (inputs.full_suite
             || (steps.filter.outputs.molecule == 'true'
             && steps.nondocs.outputs.match == 'true')
-            || steps.history.outputs.result == 'full'
-            || github.event_name == 'schedule'
-            || (github.event_name == 'push'
-            && github.ref == 'refs/heads/main'))
+            || steps.scenario_scope.outputs.full == 'true')
             && steps.scenario_scope.outputs.scenarios != '[]' }}
-      renovate_config: ${{ inputs.full_suite || steps.filter.outputs.renovate_config == 'true' }}
+      renovate_config: ${{ steps.scenario_scope.outputs.full == 'true' || steps.filter.outputs.renovate_config == 'true' }}
       renovate_config_present: ${{ steps.renovate-config-file.outputs.present }}
       # Normalize ONCE for every consumer: an empty string means all scenarios
       # only after a push to main or at night; focused PRs and branch pushes use mapped
@@ -127,7 +130,7 @@ jobs:
         with:
           persist-credentials: false
           # Push needs `before` locally; checkout authenticates the clone, later fetches do not.
-          fetch-depth: ${{ github.event_name == 'push' && '0' || '3' }}
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
       - name: Detect whether a Renovate config exists
         id: renovate-config-file
         if: ${{ hashFiles('renovate.json') != '' }}
@@ -199,6 +202,7 @@ jobs:
           echo "Cannot classify a first push without a previous commit." >&2
           exit 1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        if: &classify github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         id: filter
         with:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
@@ -252,6 +256,7 @@ jobs:
       # A change made only of Markdown (a role README, for example) runs no
       # lint or Molecule; `match` is true when any changed file is not .md/.mdx.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        if: *classify
         id: nondocs
         with:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
@@ -376,12 +381,6 @@ jobs:
           done < <(jq -r '.[]' <<<"${MOLECULE_FILES:-[]}")
           echo "full_profile=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: >-
-          ${{ github.event_name == 'schedule' || !inputs.full_suite || (github.event_name == 'pull_request' ||
-          (github.event_name == 'push' && github.ref != 'refs/heads/main')) &&
-          (inputs.molecule_scenario_filters != '' ||
-          inputs.molecule_contract_filters != '' ||
-          steps.molecule_discovery.outputs.filters != '') }}
         with:
           repository: JacobPEvans/.github
           ref: ${{ job.workflow_sha }}
@@ -391,18 +390,6 @@ jobs:
             .github/scripts/ci-tested.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Check for a tested Ansible tree
-        id: history
-        if: github.event_name == 'schedule' || !inputs.full_suite
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        env:
-          CALLER_MOLECULE: ${{ !inputs.molecule && inputs.molecule_scenario_filters != '' }}
-        with:
-          result-encoding: string
-          script: |
-            return require('./.gh-shared/.github/scripts/ci-tested.js')({
-              context, core, suite: 'Ansible', callerMolecule: process.env.CALLER_MOLECULE === 'true'
-            })
       - name: Set up Node.js for Molecule scenario selection
         if: >-
           ${{ (github.event_name == 'pull_request' ||
@@ -432,16 +419,15 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          FULL_SUITE: ${{ inputs.full_suite || steps.history.outputs.result == 'full' }}
-          TESTED: ${{ steps.history.outputs.result == 'reuse' }}
+          FULL_SUITE: >-
+            ${{ inputs.full_suite || startsWith(github.head_ref, 'release-please--') ||
+            (github.base_ref == 'main' && (github.head_ref == 'develop' || startsWith(github.head_ref, 'promote/'))) }}
           SELECTED_SCENARIOS: ${{ steps.scenario_selection.outputs.scenarios }}
           FULL_PROFILE: ${{ steps.unmapped.outputs.full_profile || steps.scenario_selection.outputs.full_profile }}
         run: |
-          if [[ "${TESTED:-}" == true ]]; then
-            printf 'scenarios=[]\n' >> "$GITHUB_OUTPUT"
-          elif [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule ||
+          if [[ "$FULL_SUITE" == true || "$EVENT_NAME" == schedule || "$EVENT_NAME" == workflow_dispatch ||
                 ( "$EVENT_NAME" == push && "$REF" == refs/heads/main ) ]]; then
-            printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
+            printf 'full=true\nscenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ "$FULL_PROFILE" == true ]]; then
             printf 'scenarios=\n' >> "$GITHUB_OUTPUT"
           elif [[ -n "$SELECTED_SCENARIOS" ]]; then
@@ -449,3 +435,17 @@ jobs:
           else
             printf 'scenarios=[]\n' >> "$GITHUB_OUTPUT"
           fi
+      - name: Find passed jobs on this tree
+        id: history
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          SCENARIOS: >-
+            ${{ steps.scenario_scope.outputs.scenarios ||
+            ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') &&
+            inputs.molecule_discover_scenarios && steps.molecule_discovery.outputs.scenarios) ||
+            inputs.molecule_scenarios || '[]' }}
+        with:
+          result-encoding: string
+          script: |
+            return require('./.gh-shared/.github/scripts/ci-tested.js')({ context, core, suite: 'Ansible' })

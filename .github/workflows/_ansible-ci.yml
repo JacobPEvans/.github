@@ -173,9 +173,9 @@ on:
         description: Doppler service token, only needed when molecule_doppler is true.
         required: false
     outputs:
-      tested:
-        description: Whether a successful run already tested this content.
-        value: ${{ jobs.changes.outputs.tested }}
+      passed_jobs:
+        description: JSON list of full job names proven on one matching attempt.
+        value: ${{ jobs.changes.outputs.passed_jobs }}
       ansible:
         description: >-
           Whether ansible-relevant files changed (the standardized filter).
@@ -232,7 +232,7 @@ jobs:
     name: Ansible Lint
     needs: changes
     # Pushes still populate the dependency caches for subsequent pull requests.
-    if: ${{ inputs.lint && (inputs.full_suite || needs.changes.outputs.ansible == 'true' || (github.event_name == 'push' && needs.changes.outputs.tested == 'true')) }}
+    if: ${{ inputs.lint && (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.ansible == 'true') && (needs.changes.outputs.skip_lint != 'true' || github.event_name == 'push') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 10 # slowest good run 320 s
     steps:
@@ -335,7 +335,7 @@ jobs:
         run: rm -rf .org-ansible-checkout
       # uvx fetches the package from PyPI only. The upstream action downloads a file it does not use.
       - name: Run ansible-lint
-        if: needs.changes.outputs.tested != 'true'
+        if: needs.changes.outputs.skip_lint != 'true' || steps.galaxy-cache.outputs.cache-hit != 'true'
         env:
           LINT_ARGS: ${{ inputs.lint_args }}
         run: |
@@ -349,8 +349,9 @@ jobs:
     needs: changes
     if: >-
       ${{ inputs.lint && inputs.molecule &&
-      needs.changes.outputs.molecule == 'true' &&
-      (inputs.full_suite || needs.changes.outputs.tiny != 'true') }}
+      (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.molecule == 'true') &&
+      (inputs.full_suite || needs.changes.outputs.tiny != 'true') &&
+      needs.changes.outputs.pending != '[]' }}
     # Molecule gets its own label so it can run on the self-hosted fleet while
     # the quick jobs stay hosted. Hosted for a public repo and for fork PRs;
     # self-hosted (molecule_runner_label) only for a private repo's own PRs.
@@ -367,7 +368,7 @@ jobs:
         # widening rule (see its output comment). With discovery on and no
         # explicit scenarios, an empty full-suite selection widens to every
         # discovered scenario instead of the caller's empty list.
-        scenario: ${{ fromJSON(needs.changes.outputs.molecule_scenarios != '' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
+        scenario: ${{ fromJSON(needs.changes.outputs.pending || needs.changes.outputs.full_run != 'true' && needs.changes.outputs.molecule_scenarios || ((inputs.molecule_scenarios == '' || inputs.molecule_scenarios == '[]') && inputs.molecule_discover_scenarios && needs.changes.outputs.molecule_discovered_scenarios) || inputs.molecule_scenarios) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -458,7 +459,7 @@ jobs:
   renovate-annotations:
     name: Renovate Annotations
     needs: changes
-    if: ${{ inputs.lint && inputs.renovate_annotations && (inputs.full_suite || needs.changes.outputs.ansible == 'true') }}
+    if: ${{ inputs.lint && inputs.renovate_annotations && (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.ansible == 'true') }}
     permissions:
       contents: read
     uses: ./.github/workflows/_renovate-annotations.yml
@@ -469,7 +470,7 @@ jobs:
   renovate_config:
     name: Renovate Config Validate
     needs: changes
-    if: ${{ inputs.lint && needs.changes.outputs.renovate_config_present == 'true' && (inputs.full_suite || needs.changes.outputs.renovate_config == 'true') }}
+    if: ${{ inputs.lint && needs.changes.outputs.renovate_config_present == 'true' && (needs.changes.outputs.full_run == 'true' || needs.changes.outputs.renovate_config == 'true') }}
     uses: ./.github/workflows/renovate-config-validate.yml
     with:
       config_file: renovate.json
@@ -478,7 +479,7 @@ jobs:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ !inputs.emit_gate && 'Result Validation' || github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
     needs: [changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config]
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
@@ -496,12 +497,14 @@ jobs:
       - name: Aggregate results
         env:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
-          CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config
+          CI_GATE_ALLOWED_SKIPS: >-
+            ${{ (!inputs.lint || (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.ansible != 'true') ||
+            (github.event_name != 'push' && needs.changes.outputs.skip_lint == 'true')) && 'ansible-lint,' || '' }}
+            ${{ (!inputs.lint || !inputs.molecule || (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.molecule != 'true') ||
+            (!inputs.full_suite && needs.changes.outputs.tiny == 'true') || needs.changes.outputs.pending == '[]') && 'molecule,' || '' }}
+            ${{ !inputs.lint && 'shared-checks,' || '' }}
+            ${{ (!inputs.lint || !inputs.renovate_annotations || (needs.changes.outputs.full_run != 'true' &&
+            needs.changes.outputs.ansible != 'true')) && 'renovate-annotations,' || '' }}
+            ${{ (!inputs.lint || needs.changes.outputs.renovate_config_present != 'true' ||
+            (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.renovate_config != 'true')) && 'renovate_config' || '' }}
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
-      - name: Tested Ansible tree ${{ needs.changes.outputs.tree }}
-        if: >-
-          needs.changes.outputs.tree != '' && needs.changes.outputs.tested != 'true' &&
-          needs.changes.outputs.tiny != 'true' && needs.ansible-lint.result == 'success' &&
-          (!inputs.molecule || needs.molecule.result == 'success') &&
-          ((!inputs.molecule && inputs.molecule_scenario_filters == '') || needs.changes.outputs.molecule_scenarios == '')
-        run: echo "Ansible checks passed."

@@ -59,6 +59,7 @@ function jobRuns(jobName, lint) {
     .replace(/\binputs\.lint\b/g, 'lint')
     .replace(/\binputs\.[a-zA-Z_][\w]*\b/g, 'true')
     .replace(/needs\.changes\.outputs\.[a-zA-Z_][\w]*\s*(?:==|!=)\s*'true'/g, 'true')
+    .replace("needs.changes.outputs.pending != '[]'", 'true')
     .replace(/always\(\)/g, 'true')
     .replace(/!cancelled\(\)/g, 'true');
   return new Function('lint', `return (${expression});`)(lint);
@@ -147,7 +148,7 @@ test('lint false skips validation jobs; the gate runs and default lint keeps exi
   assert.equal(jobRuns('gate', lintDefault[1] === 'true'), true, 'the aggregate gate runs with default lint');
   assert.match(
     ansibleCi,
-    /CI_GATE_ALLOWED_SKIPS: ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config/,
+    /CI_GATE_ALLOWED_SKIPS:[^]*?skip_lint == 'true'[^]*?'ansible-lint,'[^]*?pending == '\[\]'[^]*?'molecule,'[^]*?!inputs\.lint && 'shared-checks,'/,
   );
 });
 
@@ -182,7 +183,7 @@ test('tiny output is wired from Detect Changes and narrows Molecule only outside
   assert.match(ansibleCi, /full_suite:\n\s+description:.*\n\s+type: boolean\n\s+default: false/);
   assert.match(
     ansibleCi,
-    /needs\.changes\.outputs\.molecule == 'true' &&\n\s+\(inputs\.full_suite \|\| needs\.changes\.outputs\.tiny != 'true'\)/,
+    /needs\.changes\.outputs\.molecule == 'true'\) &&\n\s+\(inputs\.full_suite \|\| needs\.changes\.outputs\.tiny != 'true'\)/,
   );
 });
 
@@ -244,11 +245,11 @@ test('shared Ansible CI runs strict Renovate validation for renovate.json change
   assert.match(ansibleChanges, /renovate_config_present: \$\{\{ steps\.renovate-config-file\.outputs\.present \}\}/);
   assert.match(
     ansibleCi,
-    /if: \$\{\{ inputs\.lint && needs\.changes\.outputs\.renovate_config_present == 'true' && \(inputs\.full_suite \|\| needs\.changes\.outputs\.renovate_config == 'true'\) \}\}/,
+    /if: \$\{\{ inputs\.lint && needs\.changes\.outputs\.renovate_config_present == 'true' && \(needs\.changes\.outputs\.full_run == 'true' \|\| needs\.changes\.outputs\.renovate_config == 'true'\) \}\}/,
   );
   assert.match(ansibleCi, /uses: \.\/\.github\/workflows\/renovate-config-validate\.yml/);
   assert.match(ansibleCi, /needs: \[changes, ansible-lint, molecule, shared-checks, renovate-annotations, renovate_config\]/);
-  assert.match(ansibleCi, /CI_GATE_ALLOWED_SKIPS: .*renovate_config/);
+  assert.match(ansibleCi, /CI_GATE_ALLOWED_SKIPS:[^]*?renovate_config_present != 'true'[^]*?&& 'renovate_config'/);
   assert.match(renovateValidator, /workflow_call:/);
   assert.match(renovateValidator, /config_file:/);
   assert.match(renovateValidator, /RENOVATE_CONFIG_FILE/);
@@ -403,7 +404,7 @@ test('the molecule output is false when the caller repo has no Molecule scenario
 test('the molecule output is false when the selector maps the change to no scenario', () => {
   assert.match(
     ansibleChanges,
-    /&& github\.ref == 'refs\/heads\/main'\)\)\n\s+&& steps\.scenario_scope\.outputs\.scenarios != '\[\]' \}\}/,
+    /steps\.scenario_scope\.outputs\.full == 'true'\)\n\s+&& steps\.scenario_scope\.outputs\.scenarios != '\[\]' \}\}/,
   );
 });
 
@@ -417,10 +418,10 @@ test('a nightly run selects the full suite like a push to main', () => {
     });
     return readFileSync(output, 'utf8').trim();
   };
-  assert.equal(select('schedule', 'refs/heads/develop'), 'scenarios=');
-  assert.equal(select('push', 'refs/heads/main'), 'scenarios=');
+  for (const event of ['schedule', 'workflow_dispatch']) assert.equal(select(event, 'refs/heads/develop'), 'full=true\nscenarios=');
+  assert.equal(select('push', 'refs/heads/main'), 'full=true\nscenarios=');
   assert.equal(select('pull_request', 'refs/pull/1/merge'), 'scenarios=[]');
-  assert.equal(ansibleChanges.match(/\|\| github\.event_name == 'schedule'/g).length, 2);
+  assert.equal(ansibleChanges.match(/steps\.scenario_scope\.outputs\.full == 'true'/g).length, 3);
 });
 
 test('a Markdown-only change selects no lint or Molecule outside the push to main', () => {
@@ -478,10 +479,12 @@ function scenarioDirs(directory, ...names) {
 }
 
 // Evaluates the molecule job's matrix expression for one selection state.
-function moleculeMatrix({ scope = '', discovered = '[]', discover = false, scenarios = '["default"]' }) {
+function moleculeMatrix({ fullRun = false, pending = '', scope = '', discovered = '[]', discover = false, scenarios = '["default"]' }) {
   const match = ansibleCi.match(/^ {8}scenario: \$\{\{ (fromJSON\(.*\)) \}\}$/m);
   assert.ok(match, 'the molecule job has a scenario matrix expression');
   const expression = match[1]
+    .replaceAll('needs.changes.outputs.full_run', JSON.stringify(String(fullRun)))
+    .replaceAll('needs.changes.outputs.pending', JSON.stringify(pending))
     .replaceAll('needs.changes.outputs.molecule_discovered_scenarios', JSON.stringify(discovered))
     .replaceAll('needs.changes.outputs.molecule_scenarios', JSON.stringify(scope))
     .replaceAll('inputs.molecule_discover_scenarios', String(discover))
@@ -541,7 +544,8 @@ test('discovered filters feed the same classify filter and selector steps as exp
       /\(inputs\.molecule_scenario_filters != '' \|\|\n {10}inputs\.molecule_contract_filters != '' \|\|\n {10}steps\.molecule_discovery\.outputs\.filters != ''\) \}\}/g,
     ),
   ];
-  assert.equal(selectorGates.length, 3, 'the selector checkout, Node.js setup and selection all run with discovered filters');
+  assert.equal(selectorGates.length, 2, 'Node.js setup and selection both run with discovered filters');
+  assert.match(ansibleChanges, /path: \.gh-shared\n +sparse-checkout: \|\n +\.github\/scripts\/select-molecule-scenarios.js/);
   assert.match(
     ansibleChanges,
     /inputs\.molecule_contract_filters == '' &&\n {10}steps\.molecule_discovery\.outputs\.filters == '' \}\}/,
@@ -567,6 +571,13 @@ test('the full discovered set is published so the caller can widen the full-suit
   );
   assert.match(ansibleChanges, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
   assert.match(ansibleCi, /value: \$\{\{ jobs\.changes\.outputs\.molecule_discovered_scenarios \}\}/);
+});
+
+test('reuse leaves caller selections intact and filters only the shared matrix', () => {
+  const flags = ansibleChanges.slice(ansibleChanges.indexOf('      ansible: >-'), ansibleChanges.indexOf('    steps:'));
+  assert.doesNotMatch(flags, /steps\.history/);
+  assert.deepEqual(moleculeMatrix({ scope: '["a"]', fullRun: true, scenarios: '["a","b"]' }), ['a', 'b']);
+  assert.deepEqual(moleculeMatrix({ scope: '["a","b"]', pending: '["b"]' }), ['b']);
 });
 
 test('the molecule matrix keeps explicit selection and widens to discovery only for the full suite', () => {

@@ -14,6 +14,21 @@ const workflowPath = path.join(__dirname, '..', '.github', 'workflows', '_nix-va
 const workflow = fs.readFileSync(workflowPath, 'utf8');
 const stepName = 'Keep built outputs in the Nix cache';
 
+test('a push with proof skips builds only on an exact cache hit', () => {
+  for (const focused of [false, true]) {
+    const step = focused ? 'Check focused flake checks' : 'Check flake';
+    const condition = workflow.split('- name: ' + step + '\n')[1].split('\n')[0].split('if: ')[1];
+    const expression = condition.replace(/\$\{\{|\}\}/g, '').replace('inputs.focused_checks', String(focused))
+      .replace('inputs.cache_only', 'proof').replace('github.event_name', "'push'")
+      .replace('steps.nix-cache.outputs.hit-primary-key', 'hit');
+    const builds = new Function('hit', 'proof', 'return ' + expression);
+    for (const hit of ['true', 'false', '']) {
+      assert.equal(builds(hit, true), hit !== 'true');
+      assert.equal(builds(hit, false), true);
+    }
+  }
+});
+
 function readStepScript() {
   const lines = workflow.split('\n');
   const nameIndex = lines.findIndex((line) => line === `      - name: ${stepName}`);
