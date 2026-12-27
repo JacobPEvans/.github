@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.2](https://github.com/JacobPEvans/.github/compare/v1.116.1...v1.116.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **renovate:** track collections pinned to a GitHub commit ([#570](https://github.com/JacobPEvans/.github/issues/570)) ([93cc91f](https://github.com/JacobPEvans/.github/commit/93cc91f417861795dea83fa7497dc877adf1cb72))
+
 ## [1.116.1](https://github.com/JacobPEvans/.github/compare/v1.116.0...v1.116.1) (2026-12-27)
 
 
