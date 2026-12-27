@@ -73,9 +73,14 @@ PATH_ARGS=(
 # A pin line's shape — must match the scalar/list-item/git-SHA forms the
 # annotated-pin customManagers extract. A generic `foo_image:` never matches
 # `_version:`, so it needs no special-case exemption here.
-version_re="^[[:space:]]*[A-Za-z0-9_]+_version:[[:space:]]*[\"']?[0-9vV]"
+version_re="^[[:space:]]*[A-Za-z0-9_]+_version:[[:space:]]*[\"']?[vV]?[0-9]"
+# The version of an API, not of a dependency.
+api_version_re="^[[:space:]]*([A-Za-z0-9_]*_)?api_version:"
 list_pin_re="^[[:space:]]*-[[:space:]]*[\"']?[^\"'[:space:]]+==[0-9]"
 git_sha_re="^[[:space:]]*version:[[:space:]]*[\"']?[0-9a-fA-F]{40}"
+# The preset tracks a GitHub collection by this shape, without an annotation.
+github_name_re="^[[:space:]]*-[[:space:]]+name:[[:space:]]*https://github\.com/[^/[:space:]]+/[^/#[:space:]]+\$"
+released_sha_re="^[[:space:]]+version:[[:space:]]*[0-9a-f]{40}[[:space:]]+#[[:space:]]*v?[0-9]+\.[0-9]+\.[0-9]+"
 # The FULL line shape, not just the `# renovate:` prefix — a typo
 # (`datasorce=`) or a double space after the colon used to still satisfy a
 # prefix-only check, passing this gate while matching no real
@@ -113,6 +118,7 @@ while IFS= read -r -d '' f; do
   # lines of a git-type entry don't clear the state before `version:` is
   # reached.
   annotated=0
+  github_name=0
   lineno=0
   while IFS= read -r line || [[ -n "$line" ]]; do
     lineno=$((lineno + 1))
@@ -134,8 +140,15 @@ while IFS= read -r -d '' f; do
       continue
     fi
 
+    if [[ "$line" =~ $github_name_re ]]; then github_name=1
+    elif [[ "$line" =~ ^[[:space:]]*- ]]; then github_name=0; fi
+
     is_pin=0
-    if [[ "$line" =~ $version_re || "$line" =~ $list_pin_re || "$line" =~ $git_sha_re ]]; then
+    if [[ "$line" =~ $api_version_re ]]; then
+      :
+    elif [[ "$req_file" -eq 1 && "$github_name" -eq 1 && "$line" =~ $released_sha_re ]]; then
+      :
+    elif [[ "$line" =~ $version_re || "$line" =~ $list_pin_re || "$line" =~ $git_sha_re ]]; then
       is_pin=1
     fi
 

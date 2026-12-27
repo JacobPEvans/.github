@@ -162,6 +162,12 @@ UPSTREAM_WATCH_SAMPLE = """
     version: 5ba27669fa069899306077f9d108a0b737a57bb3
 """
 
+RELEASED_COMMIT_SAMPLE = """
+  - name: https://github.com/acme/community.example.git
+    type: git
+    version: 5ba27669fa069899306077f9d108a0b737a57bb3 # 2.0.0
+"""
+
 # A Galaxy-versioned entry must NOT be picked up by the git-digest manager --
 # the built-in ansible-galaxy manager already owns those.
 PLAIN_GALAXY_SAMPLE = """
@@ -206,11 +212,11 @@ def check_requirements_managers(preset: dict) -> list[str]:
         hit_any = any(
             m.search(sample)
             for m in matchers
-            for sample in (GIT_PIN_SAMPLE, UPSTREAM_WATCH_SAMPLE)
+            for sample in (GIT_PIN_SAMPLE, UPSTREAM_WATCH_SAMPLE, RELEASED_COMMIT_SAMPLE)
         )
         if not hit_any:
             problems.append(
-                f"{name!r}: matchStrings match NEITHER real sample "
+                f"{name!r}: matchStrings match NO real sample "
                 "— the manager is inert"
             )
         for m in matchers:
@@ -220,13 +226,14 @@ def check_requirements_managers(preset: dict) -> list[str]:
                     "ansible-galaxy manager owns those)"
                 )
 
-    # Between them the managers must cover BOTH shapes, not the same one twice.
+    # Between them the managers must cover EVERY shape, not the same one twice.
     all_matchers = [
         _py_regex(s) for m in managers for s in m.get("matchStrings", [])
     ]
     for label, sample in (
         ("git digest pin", GIT_PIN_SAMPLE),
         ("upstream-release watch", UPSTREAM_WATCH_SAMPLE),
+        ("commit with its release", RELEASED_COMMIT_SAMPLE),
     ):
         if not any(m.search(sample) for m in all_matchers):
             problems.append(f"no manager matches the {label} shape")

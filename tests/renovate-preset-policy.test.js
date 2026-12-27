@@ -517,6 +517,19 @@ test('Molecule scenario image annotations track the annotated tag and digest', (
   assert.equal(matchRegex.exec(portRegistry).groups.currentValue, '1.2.5');
 });
 
+test('a collection pinned to a GitHub commit is tracked by the release in its comment', () => {
+  const manager = preset.customManagers.find((m) => m.description.startsWith('Track Ansible collections pinned'));
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  const pin = (name, comment) => `  - name: ${name}\n    type: git\n    version: ${sha}${comment}\n`;
+  const match = (text) => new RegExp(manager.matchStrings[0]).exec(text)?.groups;
+
+  assert.equal(manager.datasourceTemplate, 'github-tags');
+  assert.deepEqual({ ...match(pin('https://github.com/ansible-collections/amazon.aws.git', ' # 12.0.0')) },
+    { depName: 'ansible-collections/amazon.aws', currentDigest: sha, currentValue: '12.0.0' });
+  assert.equal(match(pin('https://github.com/ansible-collections/amazon.aws.git', '')), undefined);
+  assert.equal(match(pin('https://git.example.com/team/collection.git', ' # 12.0.0')), undefined);
+});
+
 test('major version tags are tracked in checkout refs, flake inputs and Markdown references', () => {
   const managers = preset.customManagers.filter((m) => m.versioningTemplate === 'regex:^v(?<major>\\d+)$');
   assert.equal(managers.length, 3);
