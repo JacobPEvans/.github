@@ -102,3 +102,10 @@ test('collection action uses Galaxy, cached offline copies, and pinned Git sourc
     assert.match(version[1], /^[0-9a-f]{40}(?: # .+)?$/);
   }
 });
+
+test('offline lint finds the roles of the repository\'s own collection', () => {
+  const lint = workflow.slice(workflow.indexOf('- name: Run ansible-lint'));
+  const install = lint.indexOf('ansible-galaxy collection install . --no-deps --force --offline -p .ansible/collections');
+  assert.ok(lint.indexOf('export ANSIBLE_COLLECTIONS_PATH="$PWD/.ansible/collections:') < install);
+  assert.ok(install > 0 && install < lint.indexOf('--offline "${args[@]}"'));
+});

@@ -252,7 +252,12 @@ jobs:
           # renovate: datasource=pypi depName=ansible-lint
           ANSIBLE_LINT_VERSION="26.11.0"
           read -ra args <<< "$LINT_ARGS"
-          # The steps above installed the collections and roles already.
+          # The steps above installed the dependencies already. Offline mode also leaves out the
+          # repository's own collection. It stays outside the cached folder.
+          if [[ -f galaxy.yml ]]; then
+            export ANSIBLE_COLLECTIONS_PATH="$PWD/.ansible/collections:${ANSIBLE_COLLECTIONS_PATH:-$HOME/.ansible/collections}"
+            ansible-galaxy collection install . --no-deps --force --offline -p .ansible/collections
+          fi
           uvx --python 3.14 "ansible-lint@$ANSIBLE_LINT_VERSION" --offline "${args[@]}"
 
   molecule:
