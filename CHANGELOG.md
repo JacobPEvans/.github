@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.115.0](https://github.com/JacobPEvans/.github/compare/v1.114.0...v1.115.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** choose the runner by job class ([#564](https://github.com/JacobPEvans/.github/issues/564)) ([7af0a20](https://github.com/JacobPEvans/.github/commit/7af0a2030a0d6e10e0c266d254b008f4b278f21d))
+
 ## [1.114.0](https://github.com/JacobPEvans/.github/compare/v1.113.0...v1.114.0) (2026-12-27)
 
 
