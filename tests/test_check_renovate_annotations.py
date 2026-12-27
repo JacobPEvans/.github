@@ -94,12 +94,13 @@ class CheckRenovateAnnotationsTest(unittest.TestCase):
                 )
                 self.assertEqual(self._run().returncode, expected)
 
-    def test_references_and_kubernetes_api_versions_are_not_pins(self):
+    def test_references_and_api_versions_are_not_pins(self):
         self._write_defaults(
             'app_catalog_version: "v{{ app_version }}"\n'
             "app_tls_min_version: VersionTLS12\n"
             "app_query:\n"
             "  api_version: v1\n"
+            "app_api_version: v3\n"
         )
         result = self._run()
         self.assertEqual(result.returncode, 0, result.stderr)

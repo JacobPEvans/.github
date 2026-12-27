@@ -74,8 +74,8 @@ PATH_ARGS=(
 # annotated-pin customManagers extract. A generic `foo_image:` never matches
 # `_version:`, so it needs no special-case exemption here.
 version_re="^[[:space:]]*[A-Za-z0-9_]+_version:[[:space:]]*[\"']?[vV]?[0-9]"
-# A Kubernetes module parameter, not a dependency.
-api_version_re="^[[:space:]]*api_version:"
+# The version of an API, not of a dependency.
+api_version_re="^[[:space:]]*([A-Za-z0-9_]*_)?api_version:"
 list_pin_re="^[[:space:]]*-[[:space:]]*[\"']?[^\"'[:space:]]+==[0-9]"
 git_sha_re="^[[:space:]]*version:[[:space:]]*[\"']?[0-9a-fA-F]{40}"
 # The preset tracks a GitHub collection by this shape, without an annotation.
