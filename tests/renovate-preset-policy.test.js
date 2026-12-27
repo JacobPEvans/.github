@@ -475,6 +475,16 @@ test('Determinate Nix stays below 3.25.0, digests included', () => {
     && rule.matchPackageNames?.includes('DeterminateSystems/determinate-nix-action'), 'Determinate Nix digest hold');
 });
 
+test('PostgreSQL majors are never proposed as an image update', () => {
+  const rule = findRule(preset, (rule) => rule.enabled === false && rule.matchPackageNames?.some((name) => name.includes('postgres')), 'PostgreSQL majors');
+  const matches = (name, type) => matchesPackageRule(rule, name, type, 'docker-compose', { datasource: 'docker' });
+  for (const name of ['postgres', 'mirror.gcr.io/library/postgres']) {
+    assert.ok(matches(name, 'major'), name);
+    assert.ok(!matches(name, 'minor'), name);
+  }
+  assert.ok(!matches('quay.io/prometheuscommunity/postgres-exporter', 'major'));
+});
+
 test('Molecule scenario image annotations track the annotated tag and digest', () => {
   const manager = preset.customManagers.find((m) => m.managerFilePatterns?.some((p) => p.includes('molecule')));
   assert.ok(manager, 'missing Molecule image customManager');
