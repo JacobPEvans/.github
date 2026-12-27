@@ -194,7 +194,8 @@ test('majors never ride in the grouped PR', () => {
 test('first-party updates on any base branch auto-merge at any time, one PR per dependency', () => {
   const owners = [
     'JacobPEvans', 'JacobPEvans-ai', 'dryvist', 'jpe-ai-agents', 'jpe-ansible', 'jpe-claude',
-    'jpe-cribl', 'jpe-nix', 'jpe-openbao-plugin-secrets', 'jpe-opentofu', 'jpe-private', 'jpe-splunk',
+    'jpe-cribl', 'jpe-nix', 'jpe-openbao-plugin-secrets', 'jpe-opentofu', 'jpe-private', 'jpe-siem-observability',
+    'jpe-splunk',
   ];
   const cases = [
     ['github-tags', 'major'], ['github-releases', 'minor'], ['github-tags', 'patch'],

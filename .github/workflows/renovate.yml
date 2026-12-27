@@ -58,6 +58,7 @@ jobs:
           - JacobPEvans
           - jpe-cribl
           - jpe-opentofu
+          - jpe-siem-observability
           - jpe-splunk
           - jpe-openbao-plugin-secrets
     steps:

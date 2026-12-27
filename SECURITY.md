@@ -33,7 +33,7 @@ take these security updates only; `renovate-presets.json` lists them.
 
 First-party packages are the repositories of the owners `JacobPEvans`, `JacobPEvans-ai`,
 `dryvist`, `jpe-ai-agents`, `jpe-ansible`, `jpe-claude`, `jpe-cribl`, `jpe-nix`,
-`jpe-openbao-plugin-secrets`, `jpe-private` and `jpe-splunk`. Internal GitHub Actions refs
+`jpe-openbao-plugin-secrets`, `jpe-private`, `jpe-siem-observability` and `jpe-splunk`. Internal GitHub Actions refs
 (owners `JacobPEvans`, `JacobPEvans-*`, `dryvist` and `jpe-*`) ride their floating `@vN`
 major tag and are not digest-pinned. A new major such as `v1` to `v2` opens at any time
 and auto-merges after passing checks. Third-party actions remain SHA-pinned with a
