@@ -252,7 +252,8 @@ jobs:
           # renovate: datasource=pypi depName=ansible-lint
           ANSIBLE_LINT_VERSION="26.11.0"
           read -ra args <<< "$LINT_ARGS"
-          uvx --python 3.14 "ansible-lint@$ANSIBLE_LINT_VERSION" "${args[@]}"
+          # The steps above installed the collections and roles already.
+          uvx --python 3.14 "ansible-lint@$ANSIBLE_LINT_VERSION" --offline "${args[@]}"
 
   molecule:
     name: Molecule (${{ matrix.scenario }})
