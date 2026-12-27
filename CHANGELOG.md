@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.6](https://github.com/JacobPEvans/.github/compare/v1.112.5...v1.112.6) (2026-12-27)
+
+
+### Performance
+
+* **ci:** lint with the collections that are already installed ([#556](https://github.com/JacobPEvans/.github/issues/556)) ([54135a8](https://github.com/JacobPEvans/.github/commit/54135a8018a4c2f45a676fe87dd910d8b5201676))
+
 ## [1.112.5](https://github.com/JacobPEvans/.github/compare/v1.112.4...v1.112.5) (2026-12-27)
 
 
