@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.112.3](https://github.com/JacobPEvans/.github/compare/v1.112.2...v1.112.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci:** accept a release request as evidence for its promotion ([#550](https://github.com/JacobPEvans/.github/issues/550)) ([562f8e0](https://github.com/JacobPEvans/.github/commit/562f8e063e3d129859af629e8b4373cb38b65f48))
+
 ## [1.112.2](https://github.com/JacobPEvans/.github/compare/v1.112.1...v1.112.2) (2026-12-27)
 
 
