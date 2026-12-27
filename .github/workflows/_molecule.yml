@@ -861,6 +861,10 @@ jobs:
       - name: Run Molecule tests
         working-directory: ${{ inputs.molecule_workdir_mode == 'scenario_directory' && format('molecule/{0}', matrix.scenario) || '.' }}
         env:
+          # Ends each play with its slowest tasks; without ansible.posix Ansible only warns.
+          ANSIBLE_CALLBACKS_ENABLED: ansible.posix.profile_tasks
+          PROFILE_TASKS_SUMMARY_ONLY: "true"
+          PROFILE_TASKS_TASK_OUTPUT_LIMIT: "20"
           PY_COLORS: "1"
           ANSIBLE_FORCE_COLOR: "1"
           MOLECULE_SCENARIO: ${{ inputs.molecule_scenario_arg == 'matrix' && matrix.scenario || inputs.molecule_scenario_arg }}
