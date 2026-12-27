@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.113.0](https://github.com/JacobPEvans/.github/compare/v1.112.7...v1.113.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** let a caller turn off the Ansible lint job ([#560](https://github.com/JacobPEvans/.github/issues/560)) ([706f6d2](https://github.com/JacobPEvans/.github/commit/706f6d200e010427c74cc889a9a2b75d63e0c449))
+
 ## [1.112.7](https://github.com/JacobPEvans/.github/compare/v1.112.6...v1.112.7) (2026-12-27)
 
 
