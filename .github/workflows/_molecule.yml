@@ -279,7 +279,11 @@ permissions: {}
 jobs:
   discover:
     name: Select Molecule scenarios
-    runs-on: ${{ inputs.discover_runner }}
+    runs-on: >-
+      ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+          vars.CI_ROUTES && github.event.repository.private &&
+          format(fromJSON(vars.CI_ROUTES).short || inputs.discover_runner, github.run_id) ||
+          inputs.discover_runner }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_discover_timeout_minutes > 360 && 360 || inputs.pull_request_discover_timeout_minutes > 0 && inputs.pull_request_discover_timeout_minutes || 15) || inputs.discover_timeout_minutes }} # pr-policy: bounded-timeout-input caller PR timeout capped at 360 minutes
     permissions:
       contents: read
@@ -568,7 +572,11 @@ jobs:
     name: Molecule (${{ matrix.scenario }})
     needs: discover
     if: ${{ needs.discover.outputs.has_scenarios == 'true' }}
-    runs-on: ${{ inputs.public_and_fork_hosted && (github.event.repository.private == false || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || inputs.runner_label }}
+    runs-on: >-
+      ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+          vars.CI_ROUTES && github.event.repository.private &&
+          format(fromJSON(vars.CI_ROUTES).medium || inputs.runner_label, github.run_id) ||
+          inputs.public_and_fork_hosted && (github.event.repository.private == false || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || inputs.runner_label }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && (inputs.pull_request_timeout_minutes > 360 && 360 || inputs.pull_request_timeout_minutes > 0 && inputs.pull_request_timeout_minutes || 25) || (inputs.timeout_minutes < fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] && fromJSON(inputs.scenario_timeout_floors)[matrix.scenario] || inputs.timeout_minutes) }} # pr-policy: bounded-timeout-input caller PR timeout capped at 360 minutes
     permissions:
       contents: read
