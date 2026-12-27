@@ -41,4 +41,7 @@ runs:
           }
       env:
         GALAXY_SOURCES: ${{ github.action_path }}/galaxy-sources.yml
+        # A clone without data for 30 seconds fails, so the next attempt starts.
+        GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+        GIT_HTTP_LOW_SPEED_TIME: "30"
         GALAXY_SERVER_TIMEOUT_SECONDS: ${{ inputs.server_timeout_seconds }}
