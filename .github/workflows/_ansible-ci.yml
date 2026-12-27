@@ -21,6 +21,10 @@ on:
         description: Run Ansible lint, Molecule, the shared checks and the Renovate validation jobs.
         type: boolean
         default: true
+      ansible_lint:
+        description: Run the Ansible lint job. Turn it off when another workflow of the caller lints the same files.
+        type: boolean
+        default: true
       molecule:
         description: Enable the molecule job (gated on the `molecule` filter).
         type: boolean
@@ -145,7 +149,7 @@ jobs:
     name: Ansible Lint
     needs: changes
     # Pushes still populate the dependency caches for subsequent pull requests.
-    if: ${{ inputs.lint && needs.changes.outputs.ansible == 'true' && (needs.changes.outputs.skip_lint != 'true' || github.event_name == 'push') }}
+    if: ${{ inputs.lint && inputs.ansible_lint && needs.changes.outputs.ansible == 'true' && (needs.changes.outputs.skip_lint != 'true' || github.event_name == 'push') }}
     runs-on: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.runner_label || 'ubuntu-24.04' }}
     timeout-minutes: 10 # slowest good run 320 s
     steps:
@@ -411,7 +415,7 @@ jobs:
           CI_GATE_ALLOWED_SKIPS: >-
             ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'develop' &&
             'ansible-lint,molecule,shared-checks,renovate-annotations,renovate_config,' || '' }}
-            ${{ (!inputs.lint || needs.changes.outputs.ansible == 'false' ||
+            ${{ (!inputs.lint || !inputs.ansible_lint || needs.changes.outputs.ansible == 'false' ||
             (github.event_name != 'push' && needs.changes.outputs.skip_lint == 'true')) && 'ansible-lint,' || '' }}
             ${{ (!inputs.lint || !inputs.molecule || needs.changes.outputs.molecule == 'false' ||
             (needs.changes.outputs.full_run != 'true' && needs.changes.outputs.tiny == 'true') || needs.changes.outputs.pending == '[]') && 'molecule,' || '' }}

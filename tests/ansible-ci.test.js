@@ -428,12 +428,14 @@ test('a nightly run selects the full suite like a push to main', () => {
 test('a docs-only develop push starts from all checks despite an empty selection', () => {
   assert.equal(select('push', 'refs/heads/develop', '[]'), 'full=true\nscenarios=');
   const skips = ansibleCi.split('CI_GATE_ALLOWED_SKIPS: >-')[1].split('        run:')[0];
-  const allowed = (outputs) => skips.replace(/\$\{\{([^}]+)\}\}/g, (_, expr) =>
+  const allowed = (outputs, ansibleLint = true) => skips.replace(/\$\{\{([^}]+)\}\}/g, (_, expr) =>
     new Function('inputs', 'needs', 'github', 'return (' + expr + ')')(
-      { lint: true, molecule: true }, { changes: { outputs } }, { event_name: 'push' }));
+      { lint: true, ansible_lint: ansibleLint, molecule: true }, { changes: { outputs } }, { event_name: 'push' }));
   const full = { full_run: 'true', ansible: 'true', molecule: 'true' };
   assert.doesNotMatch(allowed(full), /ansible-lint|molecule/);
   assert.match(allowed({ ...full, pending: '[]' }), /molecule/);
+  assert.match(allowed(full, false), /ansible-lint/);
+  assert.doesNotMatch(allowed(full, false), /molecule/);
 });
 
 test('tags and releases always select all checks', () => {
