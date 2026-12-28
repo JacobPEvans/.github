@@ -586,6 +586,19 @@ test('third-party agent skills are read before they merge, first-party packages 
   }
 });
 
+test('Molecule images update once a month in their own group and are read before they merge', () => {
+  for (const name of ['geerlingguy/docker-debian12-ansible', 'mirror.gcr.io/geerlingguy/docker-debian12-ansible', 'trfore/docker-debian12-systemd']) {
+    for (const updateType of ['major', 'minor', 'patch', 'digest', 'pinDigest']) {
+      const policy = resolvePackagePolicy(name, updateType, 'custom.regex', { datasource: 'docker' });
+      assert.equal(policy.automerge, false, `${name} ${updateType}`);
+      assert.equal(policy.groupName, 'Molecule images', `${name} ${updateType}`);
+      assert.deepEqual(policy.schedule, ['* * 1 * *'], `${name} ${updateType}`);
+      assert.ok(policy.labels.includes('human:review'), `${name} ${updateType}`);
+    }
+  }
+  assert.equal(resolvePackagePolicy('library/debian', 'digest', 'custom.regex', { datasource: 'docker' }).automerge, true);
+});
+
 test('every first-party rule names the same owners', () => {
   const lists = preset.packageRules
     .flatMap((rule) => rule.matchPackageNames ?? [])
