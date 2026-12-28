@@ -573,6 +573,7 @@ test('third-party agent skills are read before they merge, first-party packages 
       const policy = resolvePackagePolicy(name, updateType, 'apm');
       assert.equal(policy.automerge, false, `${name} ${updateType}`);
       assert.equal(policy.groupName, 'third-party agent skills', `${name} ${updateType}`);
+      assert.ok(policy.labels.includes('human:review'), `${name} ${updateType}`);
     }
   }
 
