@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.3](https://github.com/JacobPEvans/.github/compare/v1.116.2...v1.116.3) (2026-12-28)
+
+
+### Performance
+
+* **ci:** fetch only the pinned version of each collection source ([#573](https://github.com/JacobPEvans/.github/issues/573)) ([73d64ee](https://github.com/JacobPEvans/.github/commit/73d64ee27c61a584226de6f0ef2975d95d2c485c))
+
 ## [1.116.2](https://github.com/JacobPEvans/.github/compare/v1.116.1...v1.116.2) (2026-12-27)
 
 
