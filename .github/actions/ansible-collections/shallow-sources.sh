@@ -11,7 +11,7 @@ fetch() {
   local url=$1 version=$2 copy=$3
   git init -q --bare "$copy" &&
     GIT_CONFIG_COUNT=0 git -C "$copy" fetch -q --depth 1 "$url" "$version" &&
-    git -C "$copy" update-ref refs/heads/main FETCH_HEAD &&
+    git -C "$copy" update-ref refs/heads/main 'FETCH_HEAD^{commit}' &&
     { [[ "$version" =~ ^[0-9a-f]{40}$ ]] || git -C "$copy" update-ref "refs/tags/$version" FETCH_HEAD; }
 }
 
