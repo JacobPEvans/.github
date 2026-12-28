@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.4](https://github.com/JacobPEvans/.github/compare/v1.116.3...v1.116.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ci:** read collections pinned by an annotated tag ([#575](https://github.com/JacobPEvans/.github/issues/575)) ([60289d6](https://github.com/JacobPEvans/.github/commit/60289d6651b6e0b45cad1fbedb7e43c03ea867a1))
+
 ## [1.116.3](https://github.com/JacobPEvans/.github/compare/v1.116.2...v1.116.3) (2026-12-28)
 
 
