@@ -126,10 +126,11 @@ test('git reads a shallow copy of each pinned source', () => {
     git(['-C', 'source', 'commit-tree', tree, '-m', 'c', ...parents.flatMap((p) => ['-p', p])], author);
   const pinned = commit(commit());
   git(['-C', 'source', 'update-ref', 'refs/tags/1.2.3', pinned]);
+  git(['-C', 'source', '-c', 'tag.gpgSign=false', 'tag', '-a', '1.2.4', '-m', 'annotated', pinned], author);
   git(['-C', 'source', 'update-ref', 'refs/heads/main', commit(pinned)]);
   git(['config', '--file', 'global', `url.file://${dir}/source.insteadOf`, url]);
 
-  for (const version of [`${pinned} # 1.2.3`, '"1.2.3"']) {
+  for (const version of [`${pinned} # 1.2.3`, '"1.2.3"', '1.2.4']) {
     const copies = join(dir, `copies-${version.length}`);
     writeFileSync(join(dir, 'requirements.yml'),
       `collections:\n  - name: community.other\n    version: 1.0.0\n  - name: ${url}\n    type: git\n    version: ${version}\n`);
