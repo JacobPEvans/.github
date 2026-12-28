@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.117.0](https://github.com/JacobPEvans/.github/compare/v1.116.4...v1.117.0) (2026-12-28)
+
+
+### Features
+
+* **renovate:** ask for a second reader of third-party agent skills ([#579](https://github.com/JacobPEvans/.github/issues/579)) ([c64f189](https://github.com/JacobPEvans/.github/commit/c64f189a638c3355127efe152a94e8e1fc05c753))
+* **renovate:** give Molecule images a monthly update that is read first ([#577](https://github.com/JacobPEvans/.github/issues/577)) ([44c60de](https://github.com/JacobPEvans/.github/commit/44c60de251d3b41ff6be49e061c9d06e92cd17e1))
+
 ## [1.116.4](https://github.com/JacobPEvans/.github/compare/v1.116.3...v1.116.4) (2026-12-28)
 
 
