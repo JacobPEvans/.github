@@ -34,12 +34,19 @@ runs:
           collections_root="${ANSIBLE_COLLECTIONS_PATH:-$HOME/.ansible/collections}"
           collections_root="${collections_root%%:*}"
           rm -rf "$collections_root/ansible_collections/dryvist/homelab"
+          copies="$RUNNER_TEMP/collection-sources"
+          shallow() { bash "$ACTION_PATH/shallow-sources.sh" "$1" "$copies"; }
+          shallow requirements.yml
+          # Every later clone in this job reads the copies too.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=include.path GIT_CONFIG_VALUE_0="$copies/gitconfig"
+          printf '%s\n' GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=include.path "GIT_CONFIG_VALUE_0=$copies/gitconfig" >> "$GITHUB_ENV"
           offline() { ansible-galaxy collection install -r requirements.yml --offline; }
           # When Galaxy does not answer: the cached copies, else the source repositories.
           ansible-galaxy collection install -r requirements.yml || offline || {
-            ansible-galaxy collection install -r "$GALAXY_SOURCES" && offline
+            shallow "$GALAXY_SOURCES" && ansible-galaxy collection install -r "$GALAXY_SOURCES" && offline
           }
       env:
+        ACTION_PATH: ${{ github.action_path }}
         GALAXY_SOURCES: ${{ github.action_path }}/galaxy-sources.yml
         # A clone without data for 30 seconds fails, so the next attempt starts.
         GIT_HTTP_LOW_SPEED_LIMIT: "1000"
