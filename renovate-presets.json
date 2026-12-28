@@ -809,6 +809,23 @@
       ],
       "groupName": "third-party agent skills",
       "automerge": false
+    },
+    {
+      "description": "Images that Molecule scenarios run get one grouped pull request a month and are read before it merges.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/(^|/)(geerlingguy|trfore)/docker-/"
+      ],
+      "groupName": "Molecule images",
+      "schedule": [
+        "* * 1 * *"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "human:review"
+      ]
     }
   ],
   "updateNotScheduled": false

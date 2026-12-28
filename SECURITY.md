@@ -30,6 +30,7 @@ take these security updates only; `renovate-presets.json` lists them.
 | Claude Code | 0 days (owner-approved exception) | Auto-merge after required checks pass |
 | Trusted-org majors | 3 days | Auto-merge after required checks pass, including dependency review |
 | Other majors | 3 days, with the 7-day hold for npm | Manual merge after required checks pass, including dependency review |
+| Images that Molecule scenarios run | One grouped PR on the first day of each month | A second reader reads it, then it merges after required checks pass |
 
 First-party packages are the repositories of the owners `JacobPEvans`, `JacobPEvans-ai`,
 `dryvist`, `jpe-ai-agents`, `jpe-ansible`, `jpe-claude`, `jpe-cribl`, `jpe-nix`,
