@@ -1,7 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const test = require('node:test');
 
@@ -96,7 +98,7 @@ test('refreshes Molecule collections and roles on every run', () => {
 
 test('collection action uses Galaxy, cached offline copies, and pinned Git sources in order', () => {
   assert.match(action, /ansible-galaxy collection install -r requirements\.yml \|\| offline \|\| \{/);
-  assert.match(action, /ansible-galaxy collection install -r "\$GALAXY_SOURCES" && offline/);
+  assert.match(action, /shallow "\$GALAXY_SOURCES" && ansible-galaxy collection install -r "\$GALAXY_SOURCES" && offline/);
   assert.match(action, /GALAXY_SOURCES: \$\{\{ github\.action_path \}\}\/galaxy-sources\.yml/);
   for (const version of galaxySources.matchAll(/^\s+version: (.*)$/gm)) {
     assert.match(version[1], /^[0-9a-f]{40}(?: # .+)?$/);
@@ -108,4 +110,41 @@ test('offline lint finds the roles of the repository\'s own collection', () => {
   const install = lint.indexOf('ansible-galaxy collection install . --no-deps --force --offline -p .ansible/collections');
   assert.ok(lint.indexOf('export ANSIBLE_COLLECTIONS_PATH="$PWD/.ansible/collections:') < install);
   assert.ok(install > 0 && install < lint.indexOf('--offline "${args[@]}"'));
+});
+
+test('git reads a shallow copy of each pinned source', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'shallow-'));
+  const url = 'https://github.com/ansible-collections/a.b.git';
+  const git = (args, env = {}) =>
+    execFileSync('git', args, { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' }).trim();
+  const author = {
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.test',
+  };
+  git(['init', '-q', '--bare', 'source']);
+  const tree = git(['-C', 'source', 'hash-object', '-w', '-t', 'tree', '/dev/null']);
+  const commit = (...parents) =>
+    git(['-C', 'source', 'commit-tree', tree, '-m', 'c', ...parents.flatMap((p) => ['-p', p])], author);
+  const pinned = commit(commit());
+  git(['-C', 'source', 'update-ref', 'refs/tags/1.2.3', pinned]);
+  git(['-C', 'source', 'update-ref', 'refs/heads/main', commit(pinned)]);
+  git(['config', '--file', 'global', `url.file://${dir}/source.insteadOf`, url]);
+
+  for (const version of [`${pinned} # 1.2.3`, '"1.2.3"']) {
+    const copies = join(dir, `copies-${version.length}`);
+    writeFileSync(join(dir, 'requirements.yml'),
+      `collections:\n  - name: community.other\n    version: 1.0.0\n  - name: ${url}\n    type: git\n    version: ${version}\n`);
+    execFileSync('bash', [join(__dirname, '../.github/actions/ansible-collections/shallow-sources.sh'),
+      join(dir, 'requirements.yml'), copies], { env: { ...process.env, GIT_CONFIG_GLOBAL: join(dir, 'global') } });
+
+    const clone = `clone-${version.length}`;
+    git(['clone', '-q', url, clone], {
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'include.path',
+      GIT_CONFIG_VALUE_0: join(copies, 'gitconfig'),
+    });
+    git(['-C', clone, 'checkout', '-q', version.replace(/["]| #.*/g, '')]);
+    assert.equal(git(['-C', clone, 'rev-parse', 'HEAD']), pinned);
+    assert.equal(git(['-C', clone, 'rev-list', '--count', 'HEAD']), '1');
+  }
 });
