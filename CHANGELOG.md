@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.118.0](https://github.com/JacobPEvans/.github/compare/v1.117.2...v1.118.0) (2026-12-29)
+
+
+### Features
+
+* **renovate:** pin outside Ansible collections and roles to commits ([#585](https://github.com/JacobPEvans/.github/issues/585)) ([46526da](https://github.com/JacobPEvans/.github/commit/46526dae323ce291a2c16adbb52d5f9f61bdfeb0))
+
 ## [1.117.2](https://github.com/JacobPEvans/.github/compare/v1.117.1...v1.117.2) (2026-12-29)
 
 
