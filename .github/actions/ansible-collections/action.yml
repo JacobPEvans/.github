@@ -33,7 +33,8 @@ runs:
           fi
           collections_root="${ANSIBLE_COLLECTIONS_PATH:-$HOME/.ansible/collections}"
           collections_root="${collections_root%%:*}"
-          rm -rf "$collections_root/ansible_collections/dryvist/homelab"
+          # Moving tags pin our own collections. A cached copy would hide the new one from ansible-lint.
+          rm -rf "$collections_root/ansible_collections/dryvist/homelab" "$collections_root/ansible_collections/jacobpevans"
           copies="$RUNNER_TEMP/collection-sources"
           shallow() { bash "$ACTION_PATH/shallow-sources.sh" "$1" "$copies"; }
           shallow requirements.yml
