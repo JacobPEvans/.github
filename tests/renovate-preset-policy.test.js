@@ -568,13 +568,15 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   const tracked = (file, text) => managers
     .filter((m) => m.managerFilePatterns.some((p) => new RegExp(p.slice(1, -1)).test(file)))
     .flatMap((m) => m.matchStrings.flatMap((s) => [...text.matchAll(new RegExp(s, 'g'))]))
-    .map((match) => `${match.groups.depName}@${match.groups.currentValue}`);
+    .map(({ groups }) => [`${groups.depName}@${groups.currentValue}`, groups.currentDigest].filter(Boolean).join(' '));
   const repo = 'jpe-ai-agents/ai-llm-prompts';
 
   assert.deepEqual(tracked('.github/actions/a/action.yml', `  repository: ${repo}\n  ref: v1\n`), [`${repo}@v1`]);
-  for (const url of [`github:${repo}?ref=v1`, `git+https://github.com/${repo}?ref=v1&rev=${'a'.repeat(40)}&shallow=1`]) {
-    assert.deepEqual(tracked('flake.nix', `url = "${url}";`), [`${repo}@v1`]);
-  }
+  assert.deepEqual(tracked('flake.nix', `url = "github:${repo}?ref=v1";`), [`${repo}@v1`]);
+  // Tag and commit are read together, so a new major cannot leave the old commit behind.
+  const commit = 'a'.repeat(40);
+  assert.deepEqual(tracked('flake.nix', `url = "git+https://github.com/${repo}?ref=v1&rev=${commit}&shallow=1";`),
+    [`${repo}@v1 ${commit}`]);
   assert.deepEqual(tracked('docs/a.md', `[a](https://github.com/${repo}/blob/v1/a.md) \`${repo}@v1/a\``),
     [`${repo}@v1`, `${repo}@v1`]);
 
@@ -587,6 +589,9 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   const manualMajor = findRule(preset, (rule) => rule.matchFileNames?.includes('flake.nix')
     && rule.automerge === false, 'manual flake input majors');
   assert.deepEqual(manualMajor.matchUpdateTypes, ['major']);
+  // The nix manager moves the commit, together with flake.lock.
+  const watched = (updateType) => resolvePackagePolicy(repo, updateType, 'custom.regex', { fileName: 'flake.nix' }).enabled;
+  assert.deepEqual([watched('major'), watched('digest')], [true, false]);
   findRule(preset, (rule) => rule.allowedVersions && rule.matchManagers?.includes('custom.regex')
     && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow v2 hold for tracked tags');
 });
