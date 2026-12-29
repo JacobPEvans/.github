@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.120.1](https://github.com/JacobPEvans/.github/compare/v1.120.0...v1.120.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **renovate:** raise exact versions of first-party Ansible collections ([#591](https://github.com/JacobPEvans/.github/issues/591)) ([53f429e](https://github.com/JacobPEvans/.github/commit/53f429e138dfeaf93dd61f125f6a696894a397b2))
+
 ## [1.120.0](https://github.com/JacobPEvans/.github/compare/v1.119.0...v1.120.0) (2026-12-29)
 
 
