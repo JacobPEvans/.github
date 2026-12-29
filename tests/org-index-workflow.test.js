@@ -31,7 +31,7 @@ test('repositories stand under the title of their group, in the order of the gro
     writeFileSync(join(folder, name), JSON.stringify(value));
     return join(folder, name);
   };
-  const repo = (name, group) => ({ name, group, description: 'text', url: `https://example.com/${name}`, isArchived: false, topics: [] });
+  const repo = (name, group) => ({ name, group, description: 'text', url: `https://example.com/${name}`, isArchived: false, topics: ['extra'] });
   const groups = file('groups.json', {
     oneOf: [
       { const: 'media', title: 'Media', description: 'Films' },
@@ -45,6 +45,7 @@ test('repositories stand under the title of their group, in the order of the gro
 
   assert.deepEqual(markdown.match(/^### .*/gm), ['### Media', '### CI/CD', '### Other']);
   assert.match(markdown, /^\| \[CI\/CD\]\(https:\/\/github\.com\/topics\/group-cicd\) \| Checks \| 2 \|$/m);
+  assert.match(markdown, /^- \[c\]\(https:\/\/example\.com\/c\): text$/m, 'an entry is its link and description only, to stay under the file size limit');
 });
 
 test('the generated block is separated from its markers by blank lines', () => {
