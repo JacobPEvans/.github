@@ -303,7 +303,7 @@
         "/(^|/)flake\\.nix$/"
       ],
       "matchStrings": [
-        "\"github:(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)\\?ref=(?<currentValue>v\\d+)[\"&]"
+        "\"(?:github:|git\\+https://github\\.com/)(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)\\?ref=(?<currentValue>v\\d+)[\"&]"
       ],
       "datasourceTemplate": "github-tags",
       "versioningTemplate": "regex:^v(?<major>\\d+)$"

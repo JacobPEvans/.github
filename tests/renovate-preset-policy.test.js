@@ -389,6 +389,13 @@ test('native Nix inputs require three days of verified age and allow first-party
   }
 });
 
+test('a new commit of a first-party flake input is a fix, so a release follows', () => {
+  const commitType = (packageName) =>
+    resolvePackagePolicy(packageName, 'digest', 'nix', { datasource: 'git-refs', nix: true }).semanticCommitType;
+  assert.equal(commitType('https://github.com/jpe-ai-agents/ai-llm-prompts'), 'fix');
+  assert.equal(commitType('https://github.com/hercules-ci/flake-parts'), undefined);
+});
+
 test('untimestamped Nix lock refreshes still open and require a manual merge', () => {
   const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true });
   assert.equal(nixLock.enabled, true);
@@ -565,7 +572,9 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   const repo = 'jpe-ai-agents/ai-llm-prompts';
 
   assert.deepEqual(tracked('.github/actions/a/action.yml', `  repository: ${repo}\n  ref: v1\n`), [`${repo}@v1`]);
-  assert.deepEqual(tracked('flake.nix', `url = "github:${repo}?ref=v1";`), [`${repo}@v1`]);
+  for (const url of [`github:${repo}?ref=v1`, `git+https://github.com/${repo}?ref=v1&rev=${'a'.repeat(40)}&shallow=1`]) {
+    assert.deepEqual(tracked('flake.nix', `url = "${url}";`), [`${repo}@v1`]);
+  }
   assert.deepEqual(tracked('docs/a.md', `[a](https://github.com/${repo}/blob/v1/a.md) \`${repo}@v1/a\``),
     [`${repo}@v1`, `${repo}@v1`]);
 

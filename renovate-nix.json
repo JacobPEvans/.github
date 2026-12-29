@@ -59,6 +59,20 @@
         "lockFileMaintenance"
       ],
       "automerge": false
+    },
+    {
+      "description": "First-party flake inputs ship inside the build, so their updates are fixes and release-please opens a release. Renovate updates an input on its own only when flake.nix names tag and commit: git+https://github.com/<owner>/<repo>?ref=v1&rev=<commit>&shallow=1.",
+      "matchManagers": [
+        "nix"
+      ],
+      "matchPackageNames": [
+        "/^(https://github\\.com/)?(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-siem-observability|jpe-splunk)/[a-z0-9_.-]+$/i"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
     }
   ]
 }
