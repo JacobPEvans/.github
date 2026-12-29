@@ -357,6 +357,7 @@ jobs:
           ANSIBLE_FORCE_COLOR: "1"
           ANSIBLE_ALLOW_BROKEN_CONDITIONALS: "1"
           MOLECULE_SCENARIO: ${{ matrix.scenario }}
+          GITHUB_TOKEN: ${{ github.token }} # read-only: release lookups of a role
         run: molecule test -s "$MOLECULE_SCENARIO"
 
   # The checks every repository shares, for a repository that calls this
