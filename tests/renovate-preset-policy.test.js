@@ -517,17 +517,41 @@ test('Molecule scenario image annotations track the annotated tag and digest', (
   assert.equal(matchRegex.exec(portRegistry).groups.currentValue, '1.2.5');
 });
 
-test('a collection pinned to a GitHub commit is tracked by the release in its comment', () => {
-  const manager = preset.customManagers.find((m) => m.description.startsWith('Track Ansible collections pinned'));
+test('outside Ansible collections and roles are written as a commit with the release as a comment', () => {
+  const manager = (depType) => preset.customManagers.find((m) => m.depTypeTemplate === depType);
   const sha = '0123456789abcdef0123456789abcdef01234567';
-  const pin = (name, comment) => `  - name: ${name}\n    type: git\n    version: ${sha}${comment}\n`;
-  const match = (text) => new RegExp(manager.matchStrings[0]).exec(text)?.groups;
+  const collection = (version, name = 'https://github.com/ansible-collections/amazon.aws.git') =>
+    `name: ${name}\n    type: git\n    version: ${version}`;
+  const role = (version, lines = '.git\n    scm: git') => `src: https://github.com/acme/ansible-role-app${lines}\n    version: ${version}`;
+  const match = (depType, text) => new RegExp(manager(depType).matchStrings[0]).exec(`  - ${text}\n`);
+  const rewrite = (depType, text) => {
+    const { depName, indentation, currentValue } = match(depType, text).groups;
+    const values = { depName, indentation, newDigest: sha, newValue: currentValue };
+    return manager(depType).autoReplaceStringTemplate
+      .replace(/{{#if newDigest}}(.*?){{\/if}}/, '$1')
+      .replace(/{{{(\w+)}}}/g, (_, key) => values[key]);
+  };
 
-  assert.equal(manager.datasourceTemplate, 'github-tags');
-  assert.deepEqual({ ...match(pin('https://github.com/ansible-collections/amazon.aws.git', ' # 12.0.0')) },
-    { depName: 'ansible-collections/amazon.aws', currentDigest: sha, currentValue: '12.0.0' });
-  assert.equal(match(pin('https://github.com/ansible-collections/amazon.aws.git', '')), undefined);
-  assert.equal(match(pin('https://git.example.com/team/collection.git', ' # 12.0.0')), undefined);
+  for (const [depType, entry, tag] of [
+    ['ansible-collection', collection, '12.0.0'], ['ansible-role', role, 'v3.8.2-1'],
+  ]) {
+    const pinned = entry(`${sha} # ${tag}`);
+    assert.equal(manager(depType).datasourceTemplate, 'github-tags');
+    assert.equal(match(depType, pinned).groups.currentDigest, sha);
+    for (const text of [pinned, entry(tag), entry(`"${tag}"`)]) {
+      assert.equal(match(depType, text)[0], text);
+      assert.equal(rewrite(depType, text), pinned);
+    }
+    assert.equal(match(depType, entry(sha)), null);
+  }
+  assert.equal(rewrite('ansible-role', role('"v2.1.6"', '')), role(`${sha} # v2.1.6`));
+  assert.equal(match('ansible-collection', collection('v1', 'https://github.com/jpe-ansible/app.git')), null);
+  assert.equal(match('ansible-collection', collection('12.0.0', 'https://git.example.com/team/collection.git')), null);
+
+  const ruleFor = (depType, key) => findRule(preset, (r) => r.matchDepTypes?.includes(depType) && key in r, `${depType} ${key}`);
+  assert.equal(ruleFor('ansible-collection', 'pinDigests'), ruleFor('ansible-role', 'pinDigests'));
+  assert.equal(ruleFor('ansible-collection', 'enabled').enabled, false);
+  assert.equal(ruleFor('ansible-role', 'automerge').automerge, false);
 });
 
 test('major version tags are tracked in checkout refs, flake inputs and Markdown references', () => {
