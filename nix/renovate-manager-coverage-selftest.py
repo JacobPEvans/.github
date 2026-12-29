@@ -168,6 +168,13 @@ RELEASED_COMMIT_SAMPLE = """
     version: 5ba27669fa069899306077f9d108a0b737a57bb3 # 2.0.0
 """
 
+ROLE_SAMPLE = """
+  - name: acme.app
+    src: https://github.com/acme/ansible-role-app.git
+    scm: git
+    version: v1.2.3-4
+"""
+
 # A Galaxy-versioned entry must NOT be picked up by the git-digest manager --
 # the built-in ansible-galaxy manager already owns those.
 PLAIN_GALAXY_SAMPLE = """
@@ -212,7 +219,7 @@ def check_requirements_managers(preset: dict) -> list[str]:
         hit_any = any(
             m.search(sample)
             for m in matchers
-            for sample in (GIT_PIN_SAMPLE, UPSTREAM_WATCH_SAMPLE, RELEASED_COMMIT_SAMPLE)
+            for sample in (GIT_PIN_SAMPLE, UPSTREAM_WATCH_SAMPLE, RELEASED_COMMIT_SAMPLE, ROLE_SAMPLE)
         )
         if not hit_any:
             problems.append(
@@ -234,6 +241,7 @@ def check_requirements_managers(preset: dict) -> list[str]:
         ("git digest pin", GIT_PIN_SAMPLE),
         ("upstream-release watch", UPSTREAM_WATCH_SAMPLE),
         ("commit with its release", RELEASED_COMMIT_SAMPLE),
+        ("role from GitHub", ROLE_SAMPLE),
     ):
         if not any(m.search(sample) for m in all_matchers):
             problems.append(f"no manager matches the {label} shape")

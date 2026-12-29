@@ -221,15 +221,31 @@
       "datasourceTemplate": "pypi"
     },
     {
-      "description": "Track Ansible collections pinned to a GitHub commit with the release as a comment; no annotation needed.",
+      "description": "Track Ansible collections from GitHub by release, and write the commit with the release as a comment; no annotation needed.",
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)requirements\\.ya?ml$/"
       ],
       "matchStrings": [
-        "name:\\s*https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\n\\s+type:\\s*git\\n\\s+version:\\s*(?<currentDigest>[0-9a-f]{40})\\s+#\\s*(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+        "name:\\s*https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\n(?<indentation> +)type:\\s*git\\n +version:\\s*[\"']?(?:(?<currentDigest>[0-9a-f]{40})[\"']?\\s+#\\s*)?(?<currentValue>v?\\d+\\.\\d+\\.\\d+[^\\s\"'#]*)[\"']?"
       ],
-      "datasourceTemplate": "github-tags"
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "ansible-collection",
+      "autoReplaceStringTemplate": "name: https://github.com/{{{depName}}}.git\n{{{indentation}}}type: git\n{{{indentation}}}version: {{#if newDigest}}{{{newDigest}}} # {{/if}}{{{newValue}}}"
+    },
+    {
+      "description": "Track Ansible roles from GitHub by release, and write the commit with the release as a comment; no annotation needed. A tag may end in a build number, such as v1.2.3-4.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)requirements\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "src:\\s*https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\n(?<indentation> +)(?:scm:\\s*git\\n +)?version:\\s*[\"']?(?:(?<currentDigest>[0-9a-f]{40})[\"']?\\s+#\\s*)?(?<currentValue>v?\\d+\\.\\d+\\.\\d+[^\\s\"'#]*)[\"']?"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "ansible-role",
+      "versioningTemplate": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<build>\\d+))?$",
+      "autoReplaceStringTemplate": "src: https://github.com/{{{depName}}}.git\n{{{indentation}}}scm: git\n{{{indentation}}}version: {{#if newDigest}}{{{newDigest}}} # {{/if}}{{{newValue}}}"
     },
     {
       "description": "Track annotated Git-pinned Ansible collections and roles.",
@@ -546,6 +562,16 @@
       "extractVersion": "^(?<version>.*)$"
     },
     {
+      "description": "Release tags of n8n have the form n8n@1.2.3.",
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "matchPackageNames": [
+        "n8n-io/n8n"
+      ],
+      "extractVersion": "^n8n@(?<version>.+)$"
+    },
+    {
       "description": "Disable GitHub tag lookups for Ansible Galaxy collections.",
       "matchManagers": [
         "ansible-galaxy"
@@ -798,6 +824,44 @@
         "/^(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-siem-observability|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
       "versioning": "regex:^v(?<major>\\d+)$"
+    },
+    {
+      "description": "Pin outside Ansible collections and roles to a commit.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDepTypes": [
+        "ansible-collection",
+        "ansible-role"
+      ],
+      "pinDigests": true
+    },
+    {
+      "description": "First-party Ansible collections follow their major version tag. An exact version stays as written.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDepTypes": [
+        "ansible-collection"
+      ],
+      "matchPackageNames": [
+        "/^(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-siem-observability|jpe-splunk)/[a-z0-9_.-]+$/i"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Outside Ansible roles run as root on our hosts, so each update gets its own pull request and is read before it merges.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDepTypes": [
+        "ansible-role"
+      ],
+      "groupName": "outside Ansible roles",
+      "automerge": false,
+      "addLabels": [
+        "human:review"
+      ]
     },
     {
       "description": "Third-party agent skills are instructions that agents follow, so each update gets its own pull request and is read before it merges.",
