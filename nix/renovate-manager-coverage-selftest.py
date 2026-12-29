@@ -39,10 +39,8 @@ MUST_NOT_MATCH = [
 # WIDENED_ANNOTATION_MARKER) was deliberately widened to also cover them
 # (plus templates/inventory/group_vars/host_vars/playbooks/scripts) — an
 # explicit `# renovate:` annotation is just as untracked there as under
-# `defaults/`. The unannotated `_image:` manager was NOT widened: an
-# unannotated regex loose enough to scan task/var files risks matching
-# unrelated `foo_image: "..."` strings that were never meant as a pin, so it
-# stays confined to `defaults/`.
+# `defaults/`. The unannotated `_image:` manager also covers inventory image
+# pins, but stays out of role vars and tasks to avoid unrelated image strings.
 UNWIDENED_MUST_NOT_MATCH = [
     "roles/hermes_agent/vars/main.yml",
     "roles/hermes_agent/tasks/main.yml",
@@ -60,6 +58,9 @@ WIDENED_MUST_MATCH = [
 # managers in the preset must not silently skip the assertion.
 DEFAULTS_MANAGER_MARKER = "/defaults/main"
 WIDENED_ANNOTATION_MARKER = "/roles/.+/vars/"
+IMAGE_MANAGER_MARKER = "Track Docker image tags"
+IMAGE_MANAGER_PATH = "group_vars/example.yml"
+IMAGE_PIN_SAMPLE = 'example_docker_image: "vendor/app:1.2.3"'
 
 
 def patterns_of(manager: dict) -> list[re.Pattern[str]]:
@@ -113,6 +114,29 @@ def main() -> int:
             for path in UNWIDENED_MUST_NOT_MATCH:
                 if any(p.search(path) for p in pats):
                     failures.append(f"{name!r}: matches {path} (it must not)")
+
+    image_manager = next(
+        (
+            m
+            for m in preset.get("customManagers", [])
+            if m.get("description", "").startswith(IMAGE_MANAGER_MARKER)
+        ),
+        None,
+    )
+    if image_manager is None:
+        failures.append("no unannotated Docker image customManager found")
+    else:
+        if not any(p.search(IMAGE_MANAGER_PATH) for p in patterns_of(image_manager)):
+            failures.append(
+                f"Docker image customManager does NOT match {IMAGE_MANAGER_PATH}"
+            )
+        if not any(
+            _py_regex(pattern).search(IMAGE_PIN_SAMPLE)
+            for pattern in image_manager.get("matchStrings", [])
+        ):
+            failures.append(
+                "Docker image customManager does NOT match the group_vars image pin"
+            )
 
     failures.extend(check_requirements_managers(preset))
 
