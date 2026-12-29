@@ -389,6 +389,13 @@ test('native Nix inputs require three days of verified age and allow first-party
   }
 });
 
+test('a new commit of a first-party flake input is a fix, so a release follows', () => {
+  const commitType = (packageName) =>
+    resolvePackagePolicy(packageName, 'digest', 'nix', { datasource: 'git-refs', nix: true }).semanticCommitType;
+  assert.equal(commitType('https://github.com/jpe-ai-agents/ai-llm-prompts'), 'fix');
+  assert.equal(commitType('https://github.com/hercules-ci/flake-parts'), undefined);
+});
+
 test('untimestamped Nix lock refreshes still open and require a manual merge', () => {
   const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true });
   assert.equal(nixLock.enabled, true);
@@ -561,11 +568,15 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   const tracked = (file, text) => managers
     .filter((m) => m.managerFilePatterns.some((p) => new RegExp(p.slice(1, -1)).test(file)))
     .flatMap((m) => m.matchStrings.flatMap((s) => [...text.matchAll(new RegExp(s, 'g'))]))
-    .map((match) => `${match.groups.depName}@${match.groups.currentValue}`);
+    .map(({ groups }) => [`${groups.depName}@${groups.currentValue}`, groups.currentDigest].filter(Boolean).join(' '));
   const repo = 'jpe-ai-agents/ai-llm-prompts';
 
   assert.deepEqual(tracked('.github/actions/a/action.yml', `  repository: ${repo}\n  ref: v1\n`), [`${repo}@v1`]);
   assert.deepEqual(tracked('flake.nix', `url = "github:${repo}?ref=v1";`), [`${repo}@v1`]);
+  // Tag and commit are read together, so a new major cannot leave the old commit behind.
+  const commit = 'a'.repeat(40);
+  assert.deepEqual(tracked('flake.nix', `url = "git+https://github.com/${repo}?ref=v1&rev=${commit}&shallow=1";`),
+    [`${repo}@v1 ${commit}`]);
   assert.deepEqual(tracked('docs/a.md', `[a](https://github.com/${repo}/blob/v1/a.md) \`${repo}@v1/a\``),
     [`${repo}@v1`, `${repo}@v1`]);
 
@@ -578,6 +589,9 @@ test('major version tags are tracked in checkout refs, flake inputs and Markdown
   const manualMajor = findRule(preset, (rule) => rule.matchFileNames?.includes('flake.nix')
     && rule.automerge === false, 'manual flake input majors');
   assert.deepEqual(manualMajor.matchUpdateTypes, ['major']);
+  // The nix manager moves the commit, together with flake.lock.
+  const watched = (updateType) => resolvePackagePolicy(repo, updateType, 'custom.regex', { fileName: 'flake.nix' }).enabled;
+  assert.deepEqual([watched('major'), watched('digest')], [true, false]);
   findRule(preset, (rule) => rule.allowedVersions && rule.matchManagers?.includes('custom.regex')
     && rule.matchPackageNames?.includes('JacobPEvans/.github-ai'), 'shared AI workflow v2 hold for tracked tags');
 });
@@ -625,7 +639,7 @@ test('Molecule images update once a month in their own group and are read before
 });
 
 test('every first-party rule names the same owners', () => {
-  const lists = preset.packageRules
+  const lists = [...preset.packageRules, ...nixPreset.packageRules]
     .flatMap((rule) => rule.matchPackageNames ?? [])
     .map((pattern) => pattern.match(/\(JacobPEvans\|[^)]*\)/)?.[0])
     .filter(Boolean);

@@ -297,13 +297,13 @@
       "versioningTemplate": "regex:^v(?<major>\\d+)$"
     },
     {
-      "description": "Track first-party major version tags on flake inputs. The nix manager follows only the commit on the tag.",
+      "description": "Track first-party major version tags on flake inputs. The nix manager follows only the commit on the tag. A commit beside the tag is read too, so a new major moves both.",
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)flake\\.nix$/"
       ],
       "matchStrings": [
-        "\"github:(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)\\?ref=(?<currentValue>v\\d+)[\"&]"
+        "\"(?:github:|git\\+https://github\\.com/)(?<depName>(?:JacobPEvans(?:-[a-z]+)?|dryvist|jpe-[a-z\\-]+)/[\\w.\\-]+)\\?ref=(?<currentValue>v\\d+)(?:&rev=(?<currentDigest>[0-9a-f]{40}))?[\"&]"
       ],
       "datasourceTemplate": "github-tags",
       "versioningTemplate": "regex:^v(?<major>\\d+)$"
@@ -719,6 +719,20 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "The nix manager moves the commit of a flake input together with flake.lock, so the tag watcher proposes majors only.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "flake.nix",
+        "**/flake.nix"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
     },
     {
       "description": "Cribl packs get no dependency updates.",
