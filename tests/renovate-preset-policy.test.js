@@ -557,7 +557,15 @@ test('outside Ansible collections and roles are written as a commit with the rel
 
   const ruleFor = (depType, key) => findRule(preset, (r) => r.matchDepTypes?.includes(depType) && key in r, `${depType} ${key}`);
   assert.equal(ruleFor('ansible-collection', 'pinDigests'), ruleFor('ansible-role', 'pinDigests'));
-  assert.equal(ruleFor('ansible-collection', 'enabled').enabled, false);
+  const firstParty = ruleFor('ansible-collection', 'automerge');
+  assert.ok(new RegExp(firstParty.matchPackageNames[0].slice(1, -2), 'i').test('jpe-ansible/app'));
+  assert.deepEqual([firstParty.enabled, firstParty.pinDigests, firstParty.automerge], [undefined, false, false]);
+  assert.ok(preset.packageRules.indexOf(firstParty) > preset.packageRules.indexOf(ruleFor('ansible-collection', 'pinDigests')));
+
+  const inFolder = preset.customManagers.find((m) => m.description.includes('in a folder'));
+  const { depName, currentValue } = new RegExp(inFolder.matchStrings[0])
+    .exec(collection('v5.1.0', 'https://github.com/jpe-ansible/app.git#/ansible/')).groups;
+  assert.deepEqual([depName, currentValue], ['jpe-ansible/app', 'v5.1.0']);
   assert.equal(ruleFor('ansible-role', 'automerge').automerge, false);
 });
 
