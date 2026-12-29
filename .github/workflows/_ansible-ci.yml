@@ -194,8 +194,8 @@ jobs:
           path: .org-ansible-checkout
           persist-credentials: false
       # The collection install runs on every run and keeps cached Galaxy
-      # collections that match. The contracts tag moves without a new version, so
-      # its cached copy is dropped first. A cache miss reinstalls every role; an exact
+      # collections that match. Moving tags pin our own collections, so their
+      # cached copies are dropped first. A cache miss reinstalls every role; an exact
       # hit adds only the missing ones, because a Molecule job can save the cache without roles.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache
@@ -309,7 +309,7 @@ jobs:
           REQ: ${{ inputs.molecule_requirements }}
         run: uv pip install --system -r "$REQ"
       # Cache Galaxy content keyed on requirements.yml. The collection install
-      # keeps cached versions that match, except the contracts collection;
+      # keeps cached versions that match, except our own collections;
       # an exact hit installs only the roles that are missing.
       - name: Cache Ansible Galaxy content
         id: galaxy-cache

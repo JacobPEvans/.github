@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const test = require('node:test');
@@ -103,6 +103,16 @@ test('collection action uses Galaxy, cached offline copies, and pinned Git sourc
   for (const version of galaxySources.matchAll(/^\s+version: (.*)$/gm)) {
     assert.match(version[1], /^[0-9a-f]{40}(?: # .+)?$/);
   }
+});
+
+test('collection action drops the cached copies of our own collections only', () => {
+  const root = mkdtempSync(join(tmpdir(), 'collections-'));
+  for (const name of ['dryvist/homelab', 'jacobpevans/platform', 'community/general']) {
+    mkdirSync(join(root, 'ansible_collections', name), { recursive: true });
+  }
+  execFileSync('bash', ['-c', action.match(/^\s*rm -rf .*$/m)[0]], { env: { ...process.env, collections_root: root } });
+  assert.deepEqual(readdirSync(join(root, 'ansible_collections'), { recursive: true }).sort(),
+    ['community', 'community/general', 'dryvist']);
 });
 
 test('offline lint finds the roles of the repository\'s own collection', () => {
