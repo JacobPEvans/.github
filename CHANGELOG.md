@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.120.0](https://github.com/JacobPEvans/.github/compare/v1.119.0...v1.120.0) (2026-12-29)
+
+
+### Features
+
+* **ansible-ci:** give Molecule the read-only run token ([#589](https://github.com/JacobPEvans/.github/issues/589)) ([db5ae13](https://github.com/JacobPEvans/.github/commit/db5ae13b363569cc6ad826a29439f162e955f8ab))
+
 ## [1.119.0](https://github.com/JacobPEvans/.github/compare/v1.118.0...v1.119.0) (2026-12-29)
 
 
