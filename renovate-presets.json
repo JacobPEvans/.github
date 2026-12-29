@@ -234,6 +234,18 @@
       "autoReplaceStringTemplate": "name: https://github.com/{{{depName}}}.git\n{{{indentation}}}type: git\n{{{indentation}}}version: {{#if newDigest}}{{{newDigest}}} # {{/if}}{{{newValue}}}"
     },
     {
+      "description": "Track Ansible collections that sit in a folder of their GitHub repository.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)requirements\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "name:\\s*https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)\\.git#[^\\n]+\\n +type:\\s*git\\n +version:\\s*[\"']?(?<currentValue>v?\\d+\\.\\d+\\.\\d+[^\\s\"'#]*)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "ansible-collection"
+    },
+    {
       "description": "Track Ansible roles from GitHub by release, and write the commit with the release as a comment; no annotation needed. A tag may end in a build number, such as v1.2.3-4.",
       "customType": "regex",
       "managerFilePatterns": [
@@ -851,7 +863,7 @@
       "pinDigests": true
     },
     {
-      "description": "First-party Ansible collections follow their major version tag. An exact version stays as written.",
+      "description": "First-party Ansible collections written as an exact version keep that form, and each update is read before it merges.",
       "matchManagers": [
         "custom.regex"
       ],
@@ -861,7 +873,8 @@
       "matchPackageNames": [
         "/^(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-siem-observability|jpe-splunk)/[a-z0-9_.-]+$/i"
       ],
-      "enabled": false
+      "pinDigests": false,
+      "automerge": false
     },
     {
       "description": "Outside Ansible roles run as root on our hosts, so each update gets its own pull request and is read before it merges.",
