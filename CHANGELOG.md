@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.117.1](https://github.com/JacobPEvans/.github/compare/v1.117.0...v1.117.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **org-index:** list each repository by link and description ([#581](https://github.com/JacobPEvans/.github/issues/581)) ([c105882](https://github.com/JacobPEvans/.github/commit/c1058821eb243db60b60fa09b505f55963b9384b))
+
 ## [1.117.0](https://github.com/JacobPEvans/.github/compare/v1.116.4...v1.117.0) (2026-12-28)
 
 
