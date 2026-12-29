@@ -562,6 +562,16 @@
       "extractVersion": "^(?<version>.*)$"
     },
     {
+      "description": "Release tags of n8n have the form n8n@1.2.3.",
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "matchPackageNames": [
+        "n8n-io/n8n"
+      ],
+      "extractVersion": "^n8n@(?<version>.+)$"
+    },
+    {
       "description": "Disable GitHub tag lookups for Ansible Galaxy collections.",
       "matchManagers": [
         "ansible-galaxy"
