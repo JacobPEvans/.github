@@ -80,7 +80,6 @@ jobs:
 
           gh api --paginate "orgs/$ORG/repos?type=$SCOPE&per_page=100" --jq '.[] | {
               name, description, url: .html_url, isArchived: .archived,
-              topics: [.topics[]? | select(startswith("group-") | not)],
               group: ([.topics[]? | select(startswith("group-"))][0] // "")
             }' | jq -s '.' > "$RUNNER_TEMP/repos.json"
           gh api -H 'Accept: application/vnd.github.raw+json' \
@@ -100,11 +99,7 @@ jobs:
                   else . + [$word] end)
               | join("\n  ");
             def item:
-              "- " + (
-                "[\(.name)](\(.url)): \((.description // "—") | cell)" +
-                (.topics | if length > 0 then " (topics: \(join(", ") | cell))" else "" end)
-                | wrap(156)
-              );
+              "- " + ("[\(.name)](\(.url)): \((.description // "—") | cell)" | wrap(156));
             def table($items): $items | map(item) | join("\n");
             def sections($items; $suffix):
               $items | group_by(.position) | map(
