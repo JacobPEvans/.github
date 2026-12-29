@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.117.2](https://github.com/JacobPEvans/.github/compare/v1.117.1...v1.117.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ci:** lint reads the released version of our own collections ([#583](https://github.com/JacobPEvans/.github/issues/583)) ([636899f](https://github.com/JacobPEvans/.github/commit/636899f5f18618c8ff06540dc5a2a66deafdda20))
+
 ## [1.117.1](https://github.com/JacobPEvans/.github/compare/v1.117.0...v1.117.1) (2026-12-29)
 
 
