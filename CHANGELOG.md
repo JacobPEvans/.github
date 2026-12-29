@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.119.0](https://github.com/JacobPEvans/.github/compare/v1.118.0...v1.119.0) (2026-12-29)
+
+
+### Features
+
+* **renovate:** release new commits of first-party flake inputs ([#587](https://github.com/JacobPEvans/.github/issues/587)) ([76ef08e](https://github.com/JacobPEvans/.github/commit/76ef08ec733e850a86905dcd189e5865f5b9ce1a))
+
 ## [1.118.0](https://github.com/JacobPEvans/.github/compare/v1.117.2...v1.118.0) (2026-12-29)
 
 
