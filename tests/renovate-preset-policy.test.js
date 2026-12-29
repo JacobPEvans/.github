@@ -634,7 +634,7 @@ test('Molecule images update once a month in their own group and are read before
 });
 
 test('every first-party rule names the same owners', () => {
-  const lists = preset.packageRules
+  const lists = [...preset.packageRules, ...nixPreset.packageRules]
     .flatMap((rule) => rule.matchPackageNames ?? [])
     .map((pattern) => pattern.match(/\(JacobPEvans\|[^)]*\)/)?.[0])
     .filter(Boolean);
