@@ -8,10 +8,12 @@
 # the matched term, never the line content. Printing either would re-leak
 # the very thing the scan exists to catch.
 #
-# Usage: disclosure-denylist-scan.sh <denylist-file> <base-ref> [allowlist-file]
+# Usage: disclosure-denylist-scan.sh <denylist-file> <base-ref|from..to> [allowlist-file]
 #   <denylist-file> — one fixed string per line (blank lines / #-comments skipped)
 #                     a line starting with `cs:` is matched case-sensitively (prefix dropped)
 #   <base-ref>      — git ref to diff against; only lines added since it are scanned
+#   <from..to>      — pushed range; every commit's added lines are scanned, even when
+#                     a later commit removes them
 #   [allowlist-file] — optional; one exact public identifier per line (same comment
 #                     rules). Each is removed, case-insensitively, from the added diff
 #                     lines before the denylist is matched, but only where it stands
@@ -57,12 +59,12 @@
 
 set -euo pipefail
 
-DENYLIST_FILE="${1:?usage: disclosure-denylist-scan.sh <denylist-file> <base-ref> [allowlist-file]}"
-BASE_REF="${2:?usage: disclosure-denylist-scan.sh <denylist-file> <base-ref> [allowlist-file]}"
+DENYLIST_FILE="${1:?usage: disclosure-denylist-scan.sh <denylist-file> <base-ref|from..to> [allowlist-file]}"
+RANGE_ARG="${2:?usage: disclosure-denylist-scan.sh <denylist-file> <base-ref|from..to> [allowlist-file]}"
 ALLOWLIST_FILE="${3:-}"
 
-if [[ ! -s "$DENYLIST_FILE" ]]; then
-  echo "::error::denylist file missing or empty: $DENYLIST_FILE" >&2
+if [[ ! -r "$DENYLIST_FILE" || ! -s "$DENYLIST_FILE" ]]; then
+  echo "Identifier list missing, unreadable or empty: $DENYLIST_FILE" >&2
   exit 2
 fi
 if [[ -n "$ALLOWLIST_FILE" && ! -f "$ALLOWLIST_FILE" ]]; then
@@ -192,13 +194,13 @@ under_prefix() {
   return 1
 }
 
-# Lines the PR adds (base ref...HEAD). Unchanged lines in a touched file were
-# already scanned when they were added, so a regenerated file (CHANGELOG) does
-# not re-flag its history. Each hit reports the line's number in the new file.
+# Lines the diff adds. Unchanged lines in a touched file were already scanned
+# when they were added, so a regenerated file (CHANGELOG) does not re-flag its
+# history. Each hit reports the line's number in the new file.
 scan_added() {
   local f="$1" content numbers n
   content="$(mktemp)"; numbers="$(mktemp)"
-  git diff -U0 --no-color --no-ext-diff "$BASE_REF"...HEAD -- "$f" | awk -v c="$content" -v l="$numbers" '
+  git diff -U0 --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | awk -v c="$content" -v l="$numbers" '
     /^@@/ { inhunk = 1; split($3, a, ","); line = substr(a[1], 2) + 0; next }
     !inhunk { next }
     /^\+/ { print substr($0, 2) > c; print line > l; line++ }
@@ -236,7 +238,7 @@ scan_added() {
 ALLOWLIST_HOME_REPO="JacobPEvans/.github"
 ALLOWLIST_HOME_PATH="scripts/disclosure-denylist-allowlist.txt"
 
-if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
+scan_diff() {
   vendored=()
   reviewed=()
   reviewed_paths=()
@@ -251,13 +253,13 @@ if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
       continue
     fi
     scan_added "$f"
-  done < <(git diff -z --name-only --diff-filter=d "$BASE_REF"...HEAD -- . 2>/dev/null || true)
+  done < <(git diff -z --name-only --diff-filter=d "$DIFF_RANGE" -- . 2>/dev/null || true)
   if [[ -n "$REVIEW_OUT" ]]; then
     if [[ "${#reviewed_paths[@]}" -gt 0 ]]; then
       printf '%s\n' "${reviewed_paths[@]}" | LC_ALL=C sort > "$REVIEW_OUT"
     fi
     if [[ -n "$EXEMPTIONS_OUT" ]]; then
-      changed_lists="$(git diff --name-only "$BASE_REF"...HEAD -- .disclosure-reviewed .disclosure-vendored)" || {
+      changed_lists="$(git diff --name-only "$DIFF_RANGE" -- .disclosure-reviewed .disclosure-vendored)" || {
         echo "::error::could not diff the exemption lists" >&2
         exit 2
       }
@@ -266,9 +268,37 @@ if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
       fi
     fi
   fi
+}
+
+if [[ "$RANGE_ARG" == *..* ]]; then
+  RANGE_FROM="${RANGE_ARG%%..*}"
+  RANGE_TO="${RANGE_ARG#*..}"
+  if ! git rev-parse -q --verify "${RANGE_FROM}^{commit}" >/dev/null || ! git rev-parse -q --verify "${RANGE_TO}^{commit}" >/dev/null; then
+    echo "Push range cannot be read: $RANGE_ARG" >&2
+    exit 2
+  fi
+  commits="$(git rev-list --reverse "$RANGE_FROM..$RANGE_TO")" || {
+    echo "Push range cannot be read: $RANGE_ARG" >&2
+    exit 2
+  }
+  empty_tree="$(git hash-object -t tree --stdin </dev/null)"
+  while IFS= read -r commit; do
+    [[ -n "$commit" ]] || continue
+    parent="$(git rev-list --parents -n 1 "$commit")"
+    parent="${parent#* }"
+    [[ "$parent" != "$commit" ]] || parent="$empty_tree"
+    BASE_REF="$parent"
+    DIFF_RANGE="$BASE_REF..$commit"
+    scan_diff
+  done <<< "$commits"
 else
-  echo "::error::base ref not found: $BASE_REF" >&2
-  exit 2
+  BASE_REF="$RANGE_ARG"
+  DIFF_RANGE="$BASE_REF...HEAD"
+  if ! git rev-parse -q --verify "${BASE_REF}^{commit}" >/dev/null; then
+    echo "::error::base ref not found: $BASE_REF" >&2
+    exit 2
+  fi
+  scan_diff
 fi
 
 # PR title / body, scanned the same way via pseudo-files so no title/body

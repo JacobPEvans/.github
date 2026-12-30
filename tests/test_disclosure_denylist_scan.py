@@ -23,7 +23,7 @@ SCRIPT = (
 
 def run_git(repo, *args):
     subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
@@ -50,11 +50,11 @@ class DisclosureDenylistScanTest(unittest.TestCase):
         self.denylist = self.tmp / "denylist.txt"
         self.denylist.write_text("SECRET-TERM\n# a comment\n\nANOTHER-TERM\n")
 
-    def _run(self, env_extra=None, allowlist=None):
+    def _run(self, env_extra=None, allowlist=None, range_arg=None):
         env = {**os.environ}
         if env_extra:
             env.update(env_extra)
-        args = ["bash", str(SCRIPT), str(self.denylist), self.base_sha]
+        args = ["bash", str(SCRIPT), str(self.denylist), range_arg or self.base_sha]
         if allowlist is not None:
             args.append(str(allowlist))
         return subprocess.run(args, cwd=self.repo, capture_output=True, text=True, env=env)
@@ -72,6 +72,23 @@ class DisclosureDenylistScanTest(unittest.TestCase):
         result = self._run()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("SECRET-TERM", result.stdout)
+
+    def test_pushed_range_catches_a_term_removed_by_a_later_commit(self):
+        (self.repo / "notes.txt").write_text("SECRET-TERM\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "add term")
+        (self.repo / "notes.txt").write_text("clean\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "remove term")
+        pushed = subprocess.run(
+            ["git", "-C", str(self.repo), "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+        result = self._run(range_arg=f"{self.base_sha}..{pushed}")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("notes.txt:1", result.stdout)
+        self.assertNotIn("SECRET-TERM", result.stdout + result.stderr)
 
     def test_denylisted_term_in_diff_fails_without_leaking_it(self):
         (self.repo / "notes.txt").write_text("contains SECRET-TERM right here\n")
