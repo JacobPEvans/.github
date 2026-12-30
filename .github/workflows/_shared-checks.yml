@@ -53,12 +53,9 @@ jobs:
             .github/actionlint.yaml
             .markdownlint-cli2.yaml
             configs/file-size-defaults.yml
-            configs/gitleaks-push.toml
             precommit/shared.yaml
             scripts/check-file-sizes.sh
             scripts/check-token-limits.py
-            scripts/disclosure-denylist-allowlist.txt
-            scripts/disclosure-denylist-scan.sh
             scripts/disclosure-push-scan.sh
             zizmor.yml
           sparse-checkout-cone-mode: false

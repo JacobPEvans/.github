@@ -20,6 +20,13 @@ SHARED_CHECKS=<checkout> pre-commit run \
   --config <checkout>/precommit/shared.yaml --all-files
 ```
 
+One of its checks runs only on a push to a public repository. It reads every new
+commit and refuses a name on the workstation's own list that the repository does not
+hold yet, a private IPv4 address, a MAC address, and what gitleaks finds by default.
+It prints the file, line and rule, never the text. The rules and their exceptions are
+in `configs/gitleaks-push.toml`; a public name goes into
+`scripts/disclosure-denylist-allowlist.txt`.
+
 `opentofu.yaml` holds the checks of every OpenTofu repository in the same way. A
 push runs the changed `*.tftest.hcl` files and the tests of a module with a changed
 `.tf` file (up to 80 run blocks), and `_tofu-ci.yml` runs all of them

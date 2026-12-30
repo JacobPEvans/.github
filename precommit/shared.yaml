@@ -12,7 +12,8 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
-        name: Public repository disclosure scan
+        alias: push-disclosure
+        name: Names and addresses in a push to a public repository
         entry: bash -c 'exec bash "$SHARED_CHECKS/scripts/disclosure-push-scan.sh"'
         args: []
         stages: [pre-push]
