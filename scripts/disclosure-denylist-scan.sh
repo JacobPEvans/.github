@@ -11,7 +11,8 @@
 # Usage: disclosure-denylist-scan.sh <denylist-file> <base-ref> [allowlist-file]
 #   <denylist-file> — one fixed string per line (blank lines / #-comments skipped)
 #                     a line starting with `cs:` is matched case-sensitively (prefix dropped)
-#   <base-ref>      — git ref to diff against; only lines added since it are scanned
+#   <base-ref>      — git ref to diff against; only lines added since it, the names of
+#                     new files and the messages of the commits since it are scanned
 #   [allowlist-file] — optional; one exact public identifier per line (same comment
 #                     rules). Each is removed, case-insensitively, from the added diff
 #                     lines before the denylist is matched, but only where it stands
@@ -292,6 +293,16 @@ if [[ -n "${PR_BODY:-}" ]]; then
   scan_file "PR body" "$body_file"
   rm -f "$body_file"
 fi
+
+text_file="$(mktemp)"
+for commit in $(git rev-list "$BASE_REF..HEAD"); do
+  # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
+  git log -1 --format=%B "$commit" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
+  scan_file "message of ${commit:0:12}" "$text_file"
+done
+git diff --name-only --diff-filter=ACR "$BASE_REF"...HEAD > "$text_file"
+scan_file "new file names" "$text_file"
+rm -f "$text_file"
 
 if [[ "$hits" -gt 0 ]]; then
   echo "::error::disclosure denylist: ${hits} hit(s) — see path:line above" >&2
