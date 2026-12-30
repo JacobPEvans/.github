@@ -19,11 +19,10 @@
 #
 # The opened event's labels are a snapshot that can miss a label added just
 # after creation. Before arming, the workflow reads the live labels with gh.
-# Adding human:review later triggers a hold run that disables auto-merge. Runs
-# for arming and human:review share a PR-scoped concurrency group. If a later
-# PR transition replaces a pending hold run, its live-state check also disables
-# auto-merge on a held PR. Unrelated label events and pushes to other heads use
-# unique groups.
+# Adding human:review later triggers a hold run that disables auto-merge.
+# Release App arming events and human:review labels share a PR-scoped concurrency
+# group. Non-label events filtered out by the arming job, unrelated labels, and
+# pushes to other heads use unique groups.
 #
 # Auto-merge waits only for checks an active rule requires, so it is armed only
 # when the base branch's active rules require a "Merge Gate" status check.
@@ -48,7 +47,13 @@ permissions: {}
 concurrency:
   group: >-
     ${{ (github.event.action == 'labeled' && github.event.label.name != 'human:review'
-    || github.event.action == 'synchronize' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+    || github.event.action != 'labeled'
+    && (github.event.pull_request.head.repo.full_name != github.repository
+    || github.event.pull_request.user.login != 'jacobpevans-release-please[bot]'
+    || startsWith(github.event.pull_request.head.ref, 'agent/zcode/')
+    || startsWith(github.event.pull_request.head.ref, 'renovate/')
+    || github.event.action == 'synchronize'
+    && !startsWith(github.event.pull_request.head.ref, 'release-please--')))
     && format('pr-automerge-{0}-event-{1}', github.event.pull_request.number, github.run_id)
     || format('pr-automerge-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
