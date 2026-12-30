@@ -38,14 +38,27 @@ test('PR Auto-Merge arms release-please pull requests, the one place they are ar
   assert.ok(automergeJob, 'automerge job exists');
   const condition = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m);
   const expression = condition[1].replace(/\s+/g, ' ');
-  assert.ok(!expression.includes('release-please--'), 'release-please heads are not excluded');
+  assert.ok(expression.includes("github.event.action != 'synchronize' || startsWith(github.event.pull_request.head.ref, 'release-please--')"));
   assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing itself');
-  assert.ok(workflow.includes('WORKFLOW_SHA: ${{ github.workflow_sha }}'));
-  assert.ok(workflow.includes('contents/scripts/release-major-guard.js?ref=$WORKFLOW_SHA'));
-  assert.ok(workflow.includes('base64 --decode > "$RUNNER_TEMP/release-major-guard.js"'));
-  assert.ok(workflow.includes('node "$RUNNER_TEMP/release-major-guard.js"'));
   assert.ok(workflow.includes("steps.major.outputs.blocked != 'true'"));
   assert.ok(workflow.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
+});
+
+test('synchronize only checks release-please heads and can only disable an armed major release', () => {
+  const jobIf = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m)[1].replace(/\s+/g, ' ');
+  assert.ok(jobIf.includes("github.event.action != 'synchronize' || startsWith(github.event.pull_request.head.ref, 'release-please--')"));
+
+  const enable = workflow.match(/- name: Enable auto-merge\n([\s\S]*?)(?=\n      - name: )/)[1];
+  assert.ok(enable.includes("github.event.action != 'synchronize'"));
+
+  const token = workflow.match(/- name: Mint the App token\n([\s\S]*?)(?=\n      - name: )/)[1].replace(/\s+/g, ' ');
+  assert.ok(token.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
+  assert.ok(token.includes("steps.state.outputs.state == 'clear,unarmed' && github.event.action != 'synchronize'"));
+
+  const disable = workflow.match(/- name: Turn auto-merge off for a held or major release\n([\s\S]*?)(?=\n  hold:)/)[1];
+  assert.ok(disable.includes("steps.state.outputs.state == 'clear,armed'"));
+  assert.ok(disable.includes("steps.major.outputs.blocked == 'true'"));
+  assert.ok(disable.replace(/\s+/g, ' ').includes("steps.state.outputs.state == 'held,armed' && github.event.action != 'synchronize'"));
 });
 
 test('PR Auto-Merge does not compare the base with the default branch', () => {

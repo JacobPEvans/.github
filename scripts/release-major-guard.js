@@ -15,7 +15,7 @@ function classify(base, head, title, latestTag) {
     if (base === null || head === null) throw new Error();
     const before = JSON.parse(base), after = JSON.parse(head);
     if (!before || !after || Array.isArray(before) || Array.isArray(after) || typeof before !== 'object' || typeof after !== 'object') throw new Error();
-    return { blocked: Object.entries(after).some(([name, version]) => major(version) > (Object.hasOwn(before, name) ? major(before[name]) : 0)) };
+    return { blocked: Object.entries(after).some(([name, version]) => Object.hasOwn(before, name) && major(version) > major(before[name])) };
   } catch {
     return { blocked: true, warning: true };
   }

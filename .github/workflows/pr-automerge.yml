@@ -2,7 +2,8 @@
 #
 # Injected into every repository as an organization required workflow. It turns
 # on native auto-merge for pull requests opened by the release App
-# (jacobpevans-release-please[bot]) when they open, reopen or leave draft.
+# (jacobpevans-release-please[bot]) when they open, reopen or leave draft. A
+# human:review label disables it, and a release-please update disables it for a new major.
 # Pull requests from any other author, including agent Apps, are never armed.
 # Renovate runs as the release App too: its pull requests (head branches under
 # renovate/) are never armed here and follow the Renovate preset's own
@@ -38,7 +39,7 @@ name: PR Auto-Merge
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, labeled]
+    types: [opened, reopened, ready_for_review, labeled, synchronize]
 
 permissions: {}
 
@@ -58,7 +59,9 @@ jobs:
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
       && !startsWith(github.event.pull_request.head.ref, 'agent/zcode/')
-      && !startsWith(github.event.pull_request.head.ref, 'renovate/') }}
+      && !startsWith(github.event.pull_request.head.ref, 'renovate/')
+      && (github.event.action != 'synchronize'
+      || startsWith(github.event.pull_request.head.ref, 'release-please--')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     permissions:
@@ -88,6 +91,7 @@ jobs:
         id: gate
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && !github.event.pull_request.draft }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,6 +104,7 @@ jobs:
       - name: Warn when no required Merge Gate is active
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && !github.event.pull_request.draft
           && steps.gate.outputs.ready != 'true'
           && steps.gate.outputs.adopted != 'true' }}
@@ -108,9 +113,11 @@ jobs:
         run: echo "::warning::No active rule on $BASE requires a Merge Gate check; auto-merge not enabled."
       - name: Warn when the release App is not configured
         if: >-
-          ${{ (steps.state.outputs.state == 'held,armed'
+          ${{ ((steps.state.outputs.state == 'held,armed'
+          && github.event.action != 'synchronize')
           || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
           && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
@@ -119,9 +126,11 @@ jobs:
       - name: Mint the App token
         id: app-token
         if: >-
-          ${{ (steps.state.outputs.state == 'held,armed'
+          ${{ ((steps.state.outputs.state == 'held,armed'
+          && github.event.action != 'synchronize')
           || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
           && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
@@ -135,6 +144,7 @@ jobs:
       - name: Enable auto-merge
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
           && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft
@@ -149,7 +159,12 @@ jobs:
             && '--merge' || '--squash' }}
         run: gh pr merge "$PR" --auto "$METHOD"
       - name: Turn auto-merge off for a held or major release
-        if: ${{ (steps.state.outputs.state == 'held,armed' || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')) && steps.app-token.outputs.token != '' }}
+        if: >-
+          ${{ ((steps.state.outputs.state == 'held,armed'
+          && github.event.action != 'synchronize')
+          || (steps.state.outputs.state == 'clear,armed'
+          && steps.major.outputs.blocked == 'true'))
+          && steps.app-token.outputs.token != '' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
