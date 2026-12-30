@@ -2,7 +2,9 @@
 #
 # Injected into every repository as an organization required workflow. It turns
 # on native auto-merge for pull requests opened by the release App
-# (jacobpevans-release-please[bot]) when they open, reopen or leave draft.
+# (jacobpevans-release-please[bot]) when they open, reopen or leave draft. A
+# human:review label disables it. A release-please PR with a new major version is
+# never armed, and a push that turns one into a new major disables it.
 # Pull requests from any other author, including agent Apps, are never armed.
 # Renovate runs as the release App too: its pull requests (head branches under
 # renovate/) are never armed here and follow the Renovate preset's own
@@ -20,7 +22,8 @@
 # Adding human:review later triggers a hold run that disables auto-merge. Runs
 # for arming and human:review share a PR-scoped concurrency group. If a later
 # PR transition replaces a pending hold run, its live-state check also disables
-# auto-merge on a held PR. Unrelated label events use unique groups.
+# auto-merge on a held PR. Unrelated label events and pushes to other heads use
+# unique groups.
 #
 # Auto-merge waits only for checks an active rule requires, so it is armed only
 # when the base branch's active rules require a "Merge Gate" status check.
@@ -38,14 +41,14 @@ name: PR Auto-Merge
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, labeled]
+    types: [opened, reopened, ready_for_review, labeled, synchronize]
 
 permissions: {}
 
 concurrency:
   group: >-
-    ${{ github.event.action == 'labeled'
-    && github.event.label.name != 'human:review'
+    ${{ (github.event.action == 'labeled' && github.event.label.name != 'human:review'
+    || github.event.action == 'synchronize' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
     && format('pr-automerge-{0}-event-{1}', github.event.pull_request.number, github.run_id)
     || format('pr-automerge-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
@@ -58,7 +61,9 @@ jobs:
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login == 'jacobpevans-release-please[bot]'
       && !startsWith(github.event.pull_request.head.ref, 'agent/zcode/')
-      && !startsWith(github.event.pull_request.head.ref, 'renovate/') }}
+      && !startsWith(github.event.pull_request.head.ref, 'renovate/')
+      && (github.event.action != 'synchronize'
+      || startsWith(github.event.pull_request.head.ref, 'release-please--')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     permissions:
@@ -67,6 +72,7 @@ jobs:
     env:
       # Secrets are not allowed in if: expressions; expose only whether the App is configured.
       HAS_APP: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID != '' && secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY != '' }}
+      IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') }}
     steps:
       - name: Check live labels and auto-merge state
         id: state
@@ -75,10 +81,28 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: gh pr view "$PR" --json labels,autoMergeRequest --jq '"state=" + (if (.labels | map(.name) | contains(["human:review"])) then "held" else "clear" end) + "," + (if .autoMergeRequest == null then "unarmed" else "armed" end)' >> "$GITHUB_OUTPUT"
+      # As a required workflow this runs in the consumer repo, which has no
+      # copy of the script; fetch it from this workflow's own commit.
+      - name: Check out the major version check
+        if: ${{ env.IS_RELEASE == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: JacobPEvans/.github
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/release-major-guard.js
+          sparse-checkout-cone-mode: false
+      - name: Check release major version
+        id: major
+        if: ${{ env.IS_RELEASE == 'true' && startsWith(steps.state.outputs.state, 'clear,') && !github.event.pull_request.draft }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-major-guard.js
       - name: Check for a required Merge Gate
         id: gate
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && !github.event.pull_request.draft }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,6 +115,7 @@ jobs:
       - name: Warn when no required Merge Gate is active
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && !github.event.pull_request.draft
           && steps.gate.outputs.ready != 'true'
           && steps.gate.outputs.adopted != 'true' }}
@@ -100,8 +125,11 @@ jobs:
       - name: Warn when the release App is not configured
         if: >-
           ${{ (steps.state.outputs.state == 'held,armed'
+          || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
           && (env.HAS_APP != 'true') }}
         run: echo "::warning::GH_ACTION_RELEASE_PLEASE_APP_ID or GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY is not set; auto-merge not enabled."
@@ -109,8 +137,11 @@ jobs:
         id: app-token
         if: >-
           ${{ (steps.state.outputs.state == 'held,armed'
+          || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
           && env.HAS_APP == 'true' }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -122,7 +153,9 @@ jobs:
       - name: Enable auto-merge
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
+          && github.event.action != 'synchronize'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft
           && steps.app-token.outputs.token != '' }}
         env:
@@ -134,8 +167,12 @@ jobs:
             ${{ (github.event.pull_request.base.ref == 'main' && github.event.repository.default_branch != 'main')
             && '--merge' || '--squash' }}
         run: gh pr merge "$PR" --auto "$METHOD"
-      - name: Turn auto-merge off for a held PR
-        if: ${{ steps.state.outputs.state == 'held,armed' && steps.app-token.outputs.token != '' }}
+      - name: Turn auto-merge off for a held or major release
+        if: >-
+          ${{ (steps.state.outputs.state == 'held,armed'
+          || (steps.state.outputs.state == 'clear,armed'
+          && steps.major.outputs.blocked == 'true'))
+          && steps.app-token.outputs.token != '' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
