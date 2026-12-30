@@ -80,7 +80,10 @@ jobs:
         if: ${{ startsWith(steps.state.outputs.state, 'clear,') && !github.event.pull_request.draft }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-major-guard.js
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          gh api "repos/JacobPEvans/.github/contents/scripts/release-major-guard.js?ref=$WORKFLOW_SHA" --jq .content | base64 --decode > "$RUNNER_TEMP/release-major-guard.js"
+          node "$RUNNER_TEMP/release-major-guard.js"
       - name: Check for a required Merge Gate
         id: gate
         if: >-

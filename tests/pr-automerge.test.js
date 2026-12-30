@@ -40,7 +40,10 @@ test('PR Auto-Merge arms release-please pull requests, the one place they are ar
   const expression = condition[1].replace(/\s+/g, ' ');
   assert.ok(!expression.includes('release-please--'), 'release-please heads are not excluded');
   assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing itself');
-  assert.ok(workflow.includes('run: node scripts/release-major-guard.js'));
+  assert.ok(workflow.includes('WORKFLOW_SHA: ${{ github.workflow_sha }}'));
+  assert.ok(workflow.includes('contents/scripts/release-major-guard.js?ref=$WORKFLOW_SHA'));
+  assert.ok(workflow.includes('base64 --decode > "$RUNNER_TEMP/release-major-guard.js"'));
+  assert.ok(workflow.includes('node "$RUNNER_TEMP/release-major-guard.js"'));
   assert.ok(workflow.includes("steps.major.outputs.blocked != 'true'"));
   assert.ok(workflow.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
 });
