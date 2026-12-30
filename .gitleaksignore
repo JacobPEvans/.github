@@ -1,0 +1,5 @@
+# Invented and documentation addresses in the first version of the push check and its test.
+7a5e0a5570ca61e296e8486268508eae7c197fc3:configs/gitleaks-push.toml:dryvist-mac-address:21
+7a5e0a5570ca61e296e8486268508eae7c197fc3:tests/disclosure-push-scan.test.js:dryvist-mac-address:134
+7a5e0a5570ca61e296e8486268508eae7c197fc3:tests/disclosure-push-scan.test.js:dryvist-rfc1918-nondoc:124
+7a5e0a5570ca61e296e8486268508eae7c197fc3:tests/disclosure-push-scan.test.js:dryvist-rfc1918-nondoc:134
