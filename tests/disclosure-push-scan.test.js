@@ -43,7 +43,7 @@ test('ranges, documentation values and longer numbers are no finding', () => {
 
 // Pushes the given commits, each the content of notes.txt, with stand-ins for curl and gitleaks.
 // The repository already has the first `there` commits; `remote` is the only remote of the clone.
-function push(t, { commits, there = 0, message = 'test: change', remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '' }) {
+function push(t, { commits, there = 0, message = 'test: change', file = 'notes.txt', shared = root, remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '' }) {
   const dir = mkdtempSync(join(tmpdir(), 'push-scan-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['bin', 'repo', 'home/.config/gh-guard']) mkdirSync(join(dir, sub), { recursive: true });
@@ -51,7 +51,7 @@ function push(t, { commits, there = 0, message = 'test: change', remote = 'git@g
   writeFileSync(join(dir, 'bin/gitleaks'), `#!/bin/sh\n${gitleaks}\n`, { mode: 0o755 });
   if (list !== null) writeFileSync(join(dir, 'home/.config/gh-guard/identifiers.txt'), list);
   const env = {
-    ...process.env, HOME: join(dir, 'home'), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, SHARED_CHECKS: root,
+    ...process.env, HOME: join(dir, 'home'), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, SHARED_CHECKS: shared,
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
     PRE_COMMIT_REMOTE_URL: 'https://github.com/example/public.git', PRE_COMMIT_TO_REF: 'work',
   };
@@ -60,7 +60,7 @@ function push(t, { commits, there = 0, message = 'test: change', remote = 'git@g
   git('init', '-q', '-b', 'work');
   git('remote', 'add', 'upstream', remote);
   for (const [i, content] of commits.entries()) {
-    writeFileSync(join(dir, 'repo/notes.txt'), content);
+    writeFileSync(join(dir, 'repo', file), content);
     git('add', '-A');
     git('commit', '-q', '-m', message);
     if (i + 1 === there) git('update-ref', 'refs/remotes/upstream/main', 'HEAD');
@@ -88,6 +88,18 @@ test('a listed name in a commit message refuses the push', (t) => {
   assert.match(output, /message of [0-9a-f]{12}:3/);
   assert.ok(!output.includes(NAME), output);
   assert.equal(push(t, { commits: ['one\n'], message: `test: change\n\nCo-authored-by: ${NAME} <t@example.invalid>` }).code, 0);
+});
+
+test('a listed name in the name of a new file refuses the push', (t) => {
+  assert.match(push(t, { commits: ['one\n'], file: `${NAME} notes.txt` }).output, /new file names of [0-9a-f]{12}:1\n/);
+});
+
+test('a names check that breaks off and ends with 0 refuses the push', (t) => {
+  const shared = mkdtempSync(join(tmpdir(), 'push-shared-'));
+  t.after(() => rmSync(shared, { recursive: true, force: true }));
+  mkdirSync(join(shared, 'scripts'));
+  writeFileSync(join(shared, 'scripts/disclosure-denylist-scan.sh'), 'exit 0\n');
+  assert.equal(push(t, { commits: ['one\n'], shared }).code, 1);
 });
 
 test('a name that the repository already holds passes, another one or one from another repository does not', (t) => {

@@ -25,8 +25,8 @@
 # the self-hosted run in renovate.yml), the body's `### Release Notes` section (up
 # to `### Configuration`) is skipped: it is upstream changelog text copied verbatim.
 #
-# DISCLOSURE_COMMIT names one commit to scan instead of HEAD, with its message; <base-ref>
-# is then the tree or commit that it is compared with.
+# DISCLOSURE_COMMIT names one commit to scan instead of HEAD, with its message and the
+# names of its new files; <base-ref> is then the tree or commit that it is compared with.
 #
 # Vendored paths: a repository may commit `.disclosure-vendored` at its root, one
 # directory prefix per line (same comment rules), naming trees copied verbatim from a
@@ -299,11 +299,13 @@ if [[ -n "${PR_BODY:-}" ]]; then
 fi
 
 if [[ -n "${DISCLOSURE_COMMIT:-}" ]]; then
-  message_file="$(mktemp)"
+  text_file="$(mktemp)"
   # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
-  git log -1 --format=%B "$DISCLOSURE_COMMIT" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$message_file"
-  scan_file "message of ${DISCLOSURE_COMMIT:0:12}" "$message_file"
-  rm -f "$message_file"
+  git log -1 --format=%B "$DISCLOSURE_COMMIT" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
+  scan_file "message of ${DISCLOSURE_COMMIT:0:12}" "$text_file"
+  git diff --name-only --diff-filter=ACR "$DIFF_RANGE" > "$text_file"
+  scan_file "new file names of ${DISCLOSURE_COMMIT:0:12}" "$text_file"
+  rm -f "$text_file"
 fi
 
 if [[ "$hits" -gt 0 ]]; then

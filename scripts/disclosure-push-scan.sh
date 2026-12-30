@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the new commits of a push to a public repository on github.com, and their messages: first for
+# Checks the new commits of a push to a public repository on github.com, with their messages and file names: first for
 # the names on the workstation's list, then with gitleaks and configs/gitleaks-push.toml.
 # A finding prints its file, line and rule, never the text.
 set -euo pipefail
@@ -35,8 +35,10 @@ trap 'rm -rf "$messages" "$names"' EXIT
 # A name that the repository already holds is public there, so only the other names count.
 entries() { grep -vE '^[[:space:]]*(#|$)' "$list"; }
 public=$(git rev-list --boundary "${new[@]}" | sed -n 's/^-//p')
-# shellcheck disable=SC2086
-known=$([ -z "$public" ] || git grep -hoIiwFf <(entries) $public || [ $? = 1 ])
+known=$(for commit in $public; do
+  git grep -hoIiwFf <(entries) "$commit" || [ $? = 1 ]
+  git ls-tree -r --name-only --full-tree "$commit" | grep -oiwFf <(entries) || [ $? = 1 ]
+done)
 entries | grep -vixFf <(sort -u <<<"$known") >"$names" || true
 
 # What a commit's own change is compared with: nothing, its parent, or git's own merge of its parents.
@@ -54,8 +56,10 @@ failed=0
 for commit in $commits; do
   git log -1 --format=%B "$commit" >"$messages/message-of-${commit:0:12}"
   [ -s "$names" ] || continue
-  GITHUB_REPOSITORY=$repo DISCLOSURE_COMMIT=$commit bash "$SHARED_CHECKS/scripts/disclosure-denylist-scan.sh" \
-    "$names" "$(base "$commit" || true)" "$SHARED_CHECKS/scripts/disclosure-denylist-allowlist.txt" || failed=1
+  result=$(GITHUB_REPOSITORY=$repo DISCLOSURE_COMMIT=$commit bash "$SHARED_CHECKS/scripts/disclosure-denylist-scan.sh" \
+    "$names" "$(base "$commit" || true)" "$SHARED_CHECKS/scripts/disclosure-denylist-allowlist.txt") || true
+  # Only the last line of a finished scan means clean: bash 3.2 can end a broken one with 0.
+  [[ "$result" == "Disclosure denylist: 0 hits." ]] || { echo "$result"; failed=1; }
 done
 
 leaks() {
