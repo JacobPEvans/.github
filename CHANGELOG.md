@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.122.0](https://github.com/JacobPEvans/.github/compare/v1.121.1...v1.122.0) (2026-12-30)
+
+
+### Features
+
+* **disclosure-gate:** scan commit messages and names of new files ([#598](https://github.com/JacobPEvans/.github/issues/598)) ([0203f8d](https://github.com/JacobPEvans/.github/commit/0203f8d630af7815285d5aef3a17b1ced3f42431))
+
 ## [1.121.1](https://github.com/JacobPEvans/.github/compare/v1.121.0...v1.121.1) (2026-12-30)
 
 
