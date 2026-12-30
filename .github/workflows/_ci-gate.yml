@@ -5,10 +5,6 @@
 #
 # What this workflow does:
 #
-#   scope    -> content-aware classifier (JacobPEvans/.github-ai'
-#               scope-classify.yml, "Jev"); a SECOND, additional layer on
-#               top of `changes` below, narrowing further, never replacing
-#               it - see "Content-aware scope classifier" below
 #   changes  -> dorny/paths-filter on caller-supplied filters
 #   <check jobs> -> per-check reusable workflows, gated on (input toggle && filter)
 #   gate     -> name MUST stay "Merge Gate" (matches branch protection rulesets);
@@ -16,14 +12,9 @@
 #   major_tag_follows_main -> optional; after a successful gate on a push to the
 #                             default branch, moves the highest existing vN tag forward
 #
-# Content-aware scope classifier (`scope` job):
-#
-# On focused runs, scope may narrow path-based selection. A missing or failed
-# classification leaves the path filters in charge. Full runs ignore scope.
 # A pull request labeled `fast-path` skips only `nix-build` and Molecule when
 # its current GitHub API diff is under 15 added-plus-deleted lines and under
 # 5 changed files; the label never overrides either size limit.
-# https://github.com/JacobPEvans/.github-ai/blob/main/.github/scope-rubric.md
 #
 # Caller requirements (thin consumer shape):
 #
@@ -520,24 +511,9 @@ on:
       is-flake-lock-change:
         description: Whether the change touched flake.lock
         value: ${{ jobs.changes.outputs.is-flake-lock-change }}
-      scope_ci:
-        description: >-
-          Effective CI tier for a caller-owned job: event-selected full or
-          lint-only first, otherwise the content-aware scope classifier's
-          ci output (full | lint-only | none). Empty when `scope` failed in
-          the relevance tier; treat empty as "full", never as "none".
-        value: ${{ jobs.changes.outputs.test_tier == 'full' && 'full' || jobs.changes.outputs.test_tier == 'lint-only' && 'lint-only' || jobs.scope.outputs.ci }}
-      scope_molecule:
-        description: >-
-          Effective Molecule tier: full for the full event tier, none for
-          docs-only default-branch PRs, otherwise the scope classifier output.
-        value: ${{ jobs.changes.outputs.test_tier == 'full' && 'full' || jobs.changes.outputs.test_tier == 'lint-only' && 'none' || jobs.scope.outputs.molecule }}
       test_tier:
         description: Event-selected test tier (full | lint-only | relevance)
         value: ${{ jobs.changes.outputs.test_tier }}
-      scope_source:
-        description: jev | fallback - whether the scope outputs came from the classifier or a fail-safe default
-        value: ${{ jobs.scope.outputs.source }}
       fast_path:
         description: >-
           Callers gate repo-local heavy jobs, such as contract shards or a
@@ -547,11 +523,7 @@ on:
     secrets:
       TYPESAFE_API_KEY:
         description: >-
-          Bearer token for the scope classifier's typesafe.ai API call.
-          Not required: a caller that hasn't plumbed this secret through
-          yet gets an empty key, which the classifier's own fail-safe
-          already turns into source=fallback, full/yes - never a startup
-          error.
+          Not used. Declared so that callers that pass it keep working.
         required: false
       GH_APP_PRIVATE_KEY:
         description: >-
@@ -569,17 +541,6 @@ permissions:
   pull-requests: read
 
 jobs:
-  # ============================================================================
-  # CONTENT-AWARE SCOPE CLASSIFIER
-  scope:
-    name: Classify CI scope (Jev)
-    if: &classify >-
-      github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
-      github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/')
-    uses: JacobPEvans/.github-ai/.github/workflows/scope-classify.yml@v4
-    secrets:
-      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-
   # ============================================================================
   # CHANGE DETECTION
   # ============================================================================
@@ -616,7 +577,9 @@ jobs:
       # block, else the markdown default (the behaviour with no profile set).
       - name: Resolve filter body
         id: resolve
-        if: *classify
+        if: &classify >-
+          github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' &&
+          github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/')
         env:
           PROFILE: ${{ inputs.profile }}
           CALLER_FILTERS: ${{ inputs.filters }}
@@ -878,10 +841,10 @@ jobs:
 
   nix-validate:
     name: Nix Validate
-    needs: [changes, scope]
-    # Relevance-tier PRs keep path, dependency-only and scope gating. Full-tier
-    # events run the enabled suite regardless of those classifiers.
-    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    needs: [changes]
+    # Relevance-tier PRs keep path and dependency-only gating. Full-tier events
+    # run the enabled suite regardless of the selected paths.
+    if: ${{ !cancelled() && (inputs.nix_validate || inputs.profile == 'nix') && needs.changes.outputs.nix == 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') }}
     # Keep nested workflow calls on the same immutable source revision while
     # validating changes to this reusable workflow repository.
     uses: ./.github/workflows/_nix-validate.yml
@@ -910,16 +873,16 @@ jobs:
   # dispatch) keep building.
   nix-build:
     name: Nix Build
-    needs: [changes, scope]
-    # Full-tier events bypass dependency-only and scope narrowing; other PRs
+    needs: [changes]
+    # Full-tier events bypass dependency-only gating; other PRs
     # retain the existing relevance and default-branch gates.
-    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--'))) && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
+    if: ${{ !cancelled() && inputs.nix_build && ((github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.production_pr == 'true' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--'))) && needs.changes.outputs.nix == 'true' && needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || inputs.nix_skip_deps_only == false || needs.changes.outputs.is-deps-only != 'true' || needs.changes.outputs.is-flake-lock-change == 'true' || needs.changes.outputs.is-nix-source-change == 'true') }}
     uses: ./.github/workflows/_nix-build.yml
     with:
       build-command: ${{ inputs.nix_build_command }}
 
   # The checks every repository shares, from the file the Git hooks run too.
-  # NOT filter-gated and not gated on `scope`: pre-commit picks the files per
+  # NOT filter-gated: pre-commit picks the files per
   # check, and a security scan must run whatever paths a diff touches.
   shared-checks:
     name: Shared Checks
@@ -946,8 +909,8 @@ jobs:
 
   python-security:
     name: Python Security
-    needs: [changes, scope]
-    if: ${{ !cancelled() && (inputs.python_security || inputs.profile == 'python') && needs.changes.outputs.python == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    needs: [changes]
+    if: ${{ !cancelled() && (inputs.python_security || inputs.profile == 'python') && needs.changes.outputs.python == 'true' }}
     uses: ./.github/workflows/_python-security.yml
     with:
       python-dirs: ${{ inputs.python_security_dirs }}
@@ -963,11 +926,10 @@ jobs:
 
   python-ci:
     name: Python CI
-    needs: [changes, scope]
+    needs: [changes]
     # Full-tier: this runs the full lint/format/type/test matrix, not just
-    # a fast validate - only narrows when scope succeeded and said
-    # something other than full.
-    if: ${{ !cancelled() && (inputs.python_ci || inputs.profile == 'python') && needs.changes.outputs.python == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || (needs.scope.outputs.ci != 'lint-only' && needs.scope.outputs.ci != 'none')) }}
+    # a fast validate.
+    if: ${{ !cancelled() && (inputs.python_ci || inputs.profile == 'python') && needs.changes.outputs.python == 'true' }}
     uses: ./.github/workflows/_python-ci.yml
     with:
       python_versions: ${{ inputs.python_ci_versions }}
@@ -1025,16 +987,13 @@ jobs:
   # this wiring is inert today, kept correct for whenever one does.
   ansible-ci:
     name: Ansible CI
-    needs: [changes, scope]
-    if: ${{ !cancelled() && (inputs.ansible_ci || inputs.profile == 'ansible') && needs.changes.outputs.ansible == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    needs: [changes]
+    if: ${{ !cancelled() && (inputs.ansible_ci || inputs.profile == 'ansible') && needs.changes.outputs.ansible == 'true' }}
     uses: ./.github/workflows/_ansible-ci.yml
     with:
       emit_gate: false
       lint_args: ${{ inputs.ansible_lint_args }}
-      # scope's `molecule` output is a second layer on `_ansible-ci.yml`'s
-      # own molecule toggle - only turns it off when scope definitively
-      # said "none"; any other answer, or a scope failure, leaves it on.
-      molecule: ${{ needs.changes.outputs.fast_path != 'true' && (needs.changes.outputs.test_tier == 'full' || needs.scope.result != 'success' || needs.scope.outputs.molecule != 'none') }}
+      molecule: ${{ needs.changes.outputs.fast_path != 'true' }}
       full_suite: ${{ needs.changes.outputs.test_tier == 'full' }}
       runner_label: *check-runner
 
@@ -1055,8 +1014,8 @@ jobs:
 
   tofu-ci:
     name: OpenTofu CI
-    needs: [changes, scope]
-    if: ${{ !cancelled() && (inputs.tofu_ci || inputs.profile == 'tofu') && needs.changes.outputs.terraform == 'true' && (needs.changes.outputs.test_tier == 'full' || needs.changes.outputs.profile-unmapped == 'true' || needs.scope.result != 'success' || needs.scope.outputs.ci != 'none') }}
+    needs: [changes]
+    if: ${{ !cancelled() && (inputs.tofu_ci || inputs.profile == 'tofu') && needs.changes.outputs.terraform == 'true' }}
     uses: ./.github/workflows/_tofu-ci.yml
     with:
       working_directories: ${{ inputs.tofu_working_directories }}
@@ -1140,7 +1099,7 @@ jobs:
   gate:
     # A push run and a pull request can share a commit. Its own name keeps the required check to the pull request's run.
     name: ${{ github.event_name == 'push' && 'Merge Gate (push)' || 'Merge Gate' }}
-    needs: &gate-needs [changes, scope, flake-lock-fresh, nix-validate, nix-build, shared-checks, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, agent-patch-guard, repo-tests, release-settle]
+    needs: &gate-needs [changes, flake-lock-fresh, nix-validate, nix-build, shared-checks, agent-packages, python-security, python-ci, ansible-ci, renovate-annotations, tofu-ci, osv-scan, dependency-review, agent-patch-guard, repo-tests, release-settle]
     # Run after workflow cancellation too, so cancelled sibling checks aggregate
     # to a failing required status instead of a skipped (successful) job.
     if: ${{ always() }}
@@ -1179,8 +1138,6 @@ jobs:
           CI_GATE_JOBS: ${{ toJSON(needs) }}
           CI_GATE_ALLOWED_SKIPS: >-
             ${{ needs.changes.outputs.feature_push == 'true' && 'flake-lock-fresh,nix-validate,nix-build,agent-packages,python-security,python-ci,ansible-ci,renovate-annotations,tofu-ci,repo-tests,' || '' }}
-            ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-            github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && 'scope,' || '' }}
             ${{ inputs.flake_lock_max_age_days <= 0 && 'flake-lock-fresh,' || '' }}
             ${{ (!(inputs.nix_validate || inputs.profile == 'nix') || needs.changes.outputs.test_tier != 'full') && 'nix-validate,' || '' }}
             ${{ (!(inputs.ansible_ci || inputs.profile == 'ansible') || needs.changes.outputs.test_tier != 'full') && 'ansible-ci,' || '' }}
@@ -1195,7 +1152,6 @@ jobs:
             ${{ (!inputs.agent_patch_guard || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) && 'agent-patch-guard,' || '' }}
             ${{ (inputs.test_command == '' || needs.changes.outputs.test_tier == 'lint-only') && 'repo-tests,' || '' }}
             ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login != 'jacobpevans-release-please[bot]' || !startsWith(github.head_ref, 'release-please--')) && 'release-settle' || '' }}
-          CI_GATE_ALLOWED_FAILURES: scope
         run: node .gh-shared/scripts/ci-gate-aggregate.mts
       - &gate-caller-results
         name: Aggregate caller results
