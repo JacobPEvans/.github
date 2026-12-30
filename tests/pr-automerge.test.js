@@ -61,8 +61,8 @@ test('synchronize only checks release-please heads and can only disable an armed
   assert.ok(disable.replace(/\s+/g, ' ').includes("(steps.state.outputs.state == 'held,armed' ||"), 'a held PR is switched off on every transition');
 });
 
-test('only releases and promotions are checked for a new major, and other pushes never replace a pending hold run', () => {
-  assert.ok(workflow.includes("IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') || startsWith(github.event.pull_request.head.ref, 'promote/') }}"));
+test('only release-please heads are checked for a new major, and other pushes never replace a pending hold run', () => {
+  assert.ok(workflow.includes("IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') }}"));
   assert.ok(workflow.match(/id: major\n        if: (.*)/)[1].includes("env.IS_RELEASE == 'true'"));
   const group = workflow.match(/  group: >-\n([\s\S]*?)  cancel-in-progress/)[1].replace(/\s+/g, ' ');
   assert.ok(group.includes("|| github.event.action == 'synchronize' && !startsWith(github.event.pull_request.head.ref, 'release-please--')) && format('pr-automerge-{0}-event-{1}'"));

@@ -3,8 +3,8 @@
 # Injected into every repository as an organization required workflow. It turns
 # on native auto-merge for pull requests opened by the release App
 # (jacobpevans-release-please[bot]) when they open, reopen or leave draft. A
-# human:review label disables it. A new major version of a release or promotion is
-# never armed, and a push that turns a release into a new major disables it.
+# human:review label disables it. A release-please PR with a new major version is
+# never armed, and a push that turns one into a new major disables it.
 # Pull requests from any other author, including agent Apps, are never armed.
 # Renovate runs as the release App too: its pull requests (head branches under
 # renovate/) are never armed here and follow the Renovate preset's own
@@ -72,7 +72,7 @@ jobs:
     env:
       # Secrets are not allowed in if: expressions; expose only whether the App is configured.
       HAS_APP: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID != '' && secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY != '' }}
-      IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') || startsWith(github.event.pull_request.head.ref, 'promote/') }}
+      IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') }}
     steps:
       - name: Check live labels and auto-merge state
         id: state
