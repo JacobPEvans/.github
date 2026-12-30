@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.122.1](https://github.com/JacobPEvans/.github/compare/v1.122.0...v1.122.1) (2026-12-30)
+
+
+### CI
+
+* **ci-gate:** let the path filters alone decide what runs ([#603](https://github.com/JacobPEvans/.github/issues/603)) ([53ecacd](https://github.com/JacobPEvans/.github/commit/53ecacda5c5755bc9fa0799c23b2c16145103860))
+
 ## [1.122.0](https://github.com/JacobPEvans/.github/compare/v1.121.1...v1.122.0) (2026-12-30)
 
 
