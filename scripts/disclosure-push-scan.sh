@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Checks the new commits of a push to a public repository on github.com: first for the names on the
-# workstation's list, then with gitleaks and configs/gitleaks-push.toml.
+# Checks the new commits of a push to a public repository on github.com, and their messages: first for
+# the names on the workstation's list, then with gitleaks and configs/gitleaks-push.toml.
 # A finding prints its file, line and rule, never the text.
 set -euo pipefail
 
 list="$HOME/.config/gh-guard/identifiers.txt"
-repo=$(sed -nE 's#^(https://([^@/]*@)?|ssh://git@|git@)github\.com[:/]([^/]+/[^/]+)$#\3#p' <<<"${PRE_COMMIT_REMOTE_URL%/}")
-repo=${repo%.git}
+repository() {
+  sed -nE 's#^(https://([^@/]*@)?|ssh://git@|git@)github\.com[:/]([^/]+/[^/]+)$#\3#p' <<<"${1%/}" | sed 's/\.git$//'
+}
+repo=$(repository "$PRE_COMMIT_REMOTE_URL")
 [ -n "$repo" ] || exit 0
 # Only a repository that the public cannot see is left out.
 [ "$(curl -sLo /dev/null -w '%{http_code}' --max-time 3 "https://github.com/$repo")" != 404 ] || exit 0
@@ -15,15 +17,22 @@ if [ ! -r "$list" ] || [ ! -s "$list" ]; then
   echo "Refused: the list of names cannot be read: $list" >&2
   exit 1
 fi
+command -v gitleaks >/dev/null || { echo "Refused: gitleaks is not installed." >&2; exit 1; }
 
-# Commits that the remote does not have yet.
-new=("${PRE_COMMIT_TO_REF:-$PRE_COMMIT_LOCAL_BRANCH}" --not "--remotes=$PRE_COMMIT_REMOTE_NAME")
+# Commits that the repository does not have yet, going by every remote that is this repository.
+new=("${PRE_COMMIT_TO_REF:-$PRE_COMMIT_LOCAL_BRANCH}" --not)
+shopt -s nocasematch
+for remote in $(git remote); do
+  [[ "$(repository "$(git remote get-url "$remote")")" != "$repo" ]] || new+=("--remotes=$remote")
+done
 commits=$(git rev-list "${new[@]}")
 [ -n "$commits" ] || exit 0
 
-# A name that the remote already holds is public there, so only the other names count.
+messages=$(mktemp -d)
 names=$(mktemp)
-trap 'rm -f "$names"' EXIT
+trap 'rm -rf "$messages" "$names"' EXIT
+
+# A name that the repository already holds is public there, so only the other names count.
 entries() { grep -vE '^[[:space:]]*(#|$)' "$list"; }
 public=$(git rev-list --boundary "${new[@]}" | sed -n 's/^-//p')
 # shellcheck disable=SC2086
@@ -43,16 +52,20 @@ base() {
 
 failed=0
 for commit in $commits; do
-  [ -s "$names" ] || break
+  git log -1 --format=%B "$commit" >"$messages/message-of-${commit:0:12}"
+  [ -s "$names" ] || continue
   GITHUB_REPOSITORY=$repo DISCLOSURE_COMMIT=$commit bash "$SHARED_CHECKS/scripts/disclosure-denylist-scan.sh" \
     "$names" "$(base "$commit" || true)" "$SHARED_CHECKS/scripts/disclosure-denylist-allowlist.txt" || failed=1
 done
 
+leaks() {
+  gitleaks "$@" --config "$SHARED_CHECKS/configs/gitleaks-push.toml" --redact --no-banner --log-level error \
+    --report-format template --report-template "$SHARED_CHECKS/configs/gitleaks-push.tmpl" --report-path - 2>&1 >&3
+}
 # gitleaks ends with 0 when git cannot read the commits, so its error text counts too.
 exec 3>&1
-errors=$(gitleaks git --config "$SHARED_CHECKS/configs/gitleaks-push.toml" --redact --no-banner --log-level error \
-  --report-format template --report-template "$SHARED_CHECKS/configs/gitleaks-push.tmpl" --report-path - \
-  --log-opts="--remerge-diff ${new[*]}" 2>&1 >&3) || failed=1
+errors=$(leaks git --log-opts="--remerge-diff ${new[*]}") || failed=1
+errors+=$(cd "$messages" && leaks dir .) || failed=1
 if [ -n "$errors" ]; then
   echo "$errors" >&2
   failed=1

@@ -42,8 +42,8 @@ test('ranges, documentation values and longer numbers are no finding', () => {
 });
 
 // Pushes the given commits, each the content of notes.txt, with stand-ins for curl and gitleaks.
-// The remote already has the first `there` commits.
-function push(t, { commits, there = 0, status = '200', list = `${NAME}\n`, gitleaks = '' }) {
+// The repository already has the first `there` commits; `remote` is the only remote of the clone.
+function push(t, { commits, there = 0, message = 'test: change', remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '' }) {
   const dir = mkdtempSync(join(tmpdir(), 'push-scan-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['bin', 'repo', 'home/.config/gh-guard']) mkdirSync(join(dir, sub), { recursive: true });
@@ -53,16 +53,17 @@ function push(t, { commits, there = 0, status = '200', list = `${NAME}\n`, gitle
   const env = {
     ...process.env, HOME: join(dir, 'home'), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, SHARED_CHECKS: root,
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
-    PRE_COMMIT_REMOTE_NAME: 'origin', PRE_COMMIT_REMOTE_URL: 'https://github.com/example/public.git', PRE_COMMIT_TO_REF: 'work',
+    PRE_COMMIT_REMOTE_URL: 'https://github.com/example/public.git', PRE_COMMIT_TO_REF: 'work',
   };
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args],
     { cwd: join(dir, 'repo'), env, stdio: 'pipe' });
   git('init', '-q', '-b', 'work');
+  git('remote', 'add', 'upstream', remote);
   for (const [i, content] of commits.entries()) {
     writeFileSync(join(dir, 'repo/notes.txt'), content);
     git('add', '-A');
-    git('commit', '-q', '-m', 'test: change');
-    if (i + 1 === there) git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('commit', '-q', '-m', message);
+    if (i + 1 === there) git('update-ref', 'refs/remotes/upstream/main', 'HEAD');
   }
   git('checkout', '-q', '--orphan', 'elsewhere');
   const { status: code, stdout, stderr } = spawnSync('bash', [join(root, 'scripts/disclosure-push-scan.sh')],
@@ -81,10 +82,19 @@ test('the first commit of a repository is checked', (t) => {
   assert.equal(push(t, { commits: [`${NAME}\n`] }).code, 1);
 });
 
-test('a name that the remote already holds passes, another one does not', (t) => {
+test('a listed name in a commit message refuses the push', (t) => {
+  const { code, output } = push(t, { commits: ['one\n'], message: `test: change\n\nseen on ${NAME}` });
+  assert.equal(code, 1, output);
+  assert.match(output, /message of [0-9a-f]{12}:3/);
+  assert.ok(!output.includes(NAME), output);
+  assert.equal(push(t, { commits: ['one\n'], message: `test: change\n\nCo-authored-by: ${NAME} <t@example.invalid>` }).code, 0);
+});
+
+test('a name that the repository already holds passes, another one or one from another repository does not', (t) => {
   const list = `${NAME}\nother-name-8\n`;
   assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\n${NAME} again\n`], there: 1, list }).code, 0);
   assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\nother-name-8\n`], there: 1, list }).code, 1);
+  assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\n${NAME} again\n`], there: 1, list, remote: 'https://github.com/example/other' }).code, 1);
 });
 
 test('a clean push passes', (t) => {
