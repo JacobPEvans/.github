@@ -103,7 +103,6 @@ Add this alongside the caller's existing events. The reusable workflow cannot ad
 
 | Job | Default | Runs when |
 | --- | --- | --- |
-| Classify CI scope (Jev) | always | every event; narrows other checks, never widens them |
 | Detect Changes | always | every event; computes the caller's path filters |
 | Nix Validate / Nix Build | off | the `nix` filter matches (Nix Build also needs its toggle) |
 | Shared Checks | on | every event (not filter-gated); runs `precommit/shared.yaml`, the file the Git hooks run too |

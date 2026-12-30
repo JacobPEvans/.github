@@ -43,10 +43,10 @@ test('successes and explicitly allowed skips and failures pass', () => {
     {
       changes: { result: 'success' },
       lint: { result: 'skipped' },
-      scope: { result: 'failure' },
+      optional_check: { result: 'failure' },
     },
     'lint',
-    'scope',
+    'optional_check',
   );
 
   assert.equal(run.status, 0);
