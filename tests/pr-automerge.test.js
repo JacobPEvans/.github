@@ -40,6 +40,9 @@ test('PR Auto-Merge arms release-please pull requests, the one place they are ar
   const expression = condition[1].replace(/\s+/g, ' ');
   assert.ok(!expression.includes('release-please--'), 'release-please heads are not excluded');
   assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing itself');
+  assert.ok(workflow.includes('run: node scripts/release-major-guard.js'));
+  assert.ok(workflow.includes("steps.major.outputs.blocked != 'true'"));
+  assert.ok(workflow.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
 });
 
 test('PR Auto-Merge does not compare the base with the default branch', () => {
@@ -127,7 +130,7 @@ test('PR Auto-Merge retains late human-review holds independently of the gate', 
   assert.ok(hold.includes("github.event.label.name == 'human:review'"));
   assert.ok(hold.includes('gh pr merge "$PR" --disable-auto'));
   assert.ok(!hold.includes('steps.gate.outputs'));
-  const heldTransition = workflow.match(/- name: Turn auto-merge off for a held PR\n([\s\S]*?)(?=\n  hold:)/)[1];
+  const heldTransition = workflow.match(/- name: Turn auto-merge off for a held or major release\n([\s\S]*?)(?=\n  hold:)/)[1];
   assert.ok(heldTransition.includes("steps.state.outputs.state == 'held,armed'"));
   assert.ok(heldTransition.includes('gh pr merge "$PR" --disable-auto'));
   assert.ok(!heldTransition.includes('steps.gate.outputs'));

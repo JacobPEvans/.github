@@ -75,6 +75,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: gh pr view "$PR" --json labels,autoMergeRequest --jq '"state=" + (if (.labels | map(.name) | contains(["human:review"])) then "held" else "clear" end) + "," + (if .autoMergeRequest == null then "unarmed" else "armed" end)' >> "$GITHUB_OUTPUT"
+      - name: Check release major version
+        id: major
+        if: ${{ startsWith(steps.state.outputs.state, 'clear,') && !github.event.pull_request.draft }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-major-guard.js
       - name: Check for a required Merge Gate
         id: gate
         if: >-
@@ -100,8 +106,10 @@ jobs:
       - name: Warn when the release App is not configured
         if: >-
           ${{ (steps.state.outputs.state == 'held,armed'
+          || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
           && (env.HAS_APP != 'true') }}
         run: echo "::warning::GH_ACTION_RELEASE_PLEASE_APP_ID or GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY is not set; auto-merge not enabled."
@@ -109,8 +117,10 @@ jobs:
         id: app-token
         if: >-
           ${{ (steps.state.outputs.state == 'held,armed'
+          || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')
           || (steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft))
           && env.HAS_APP == 'true' }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -123,6 +133,7 @@ jobs:
         if: >-
           ${{ steps.state.outputs.state == 'clear,unarmed'
           && steps.gate.outputs.ready == 'true'
+          && steps.major.outputs.blocked != 'true'
           && !github.event.pull_request.draft
           && steps.app-token.outputs.token != '' }}
         env:
@@ -134,8 +145,8 @@ jobs:
             ${{ (github.event.pull_request.base.ref == 'main' && github.event.repository.default_branch != 'main')
             && '--merge' || '--squash' }}
         run: gh pr merge "$PR" --auto "$METHOD"
-      - name: Turn auto-merge off for a held PR
-        if: ${{ steps.state.outputs.state == 'held,armed' && steps.app-token.outputs.token != '' }}
+      - name: Turn auto-merge off for a held or major release
+        if: ${{ (steps.state.outputs.state == 'held,armed' || (steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true')) && steps.app-token.outputs.token != '' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
