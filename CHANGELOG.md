@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.120.2](https://github.com/JacobPEvans/.github/compare/v1.120.1...v1.120.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **renovate:** track image pins in inventories ([#593](https://github.com/JacobPEvans/.github/issues/593)) ([4290a07](https://github.com/JacobPEvans/.github/commit/4290a074bf3bae45087f86c9e865b667077eefc7))
+
 ## [1.120.1](https://github.com/JacobPEvans/.github/compare/v1.120.0...v1.120.1) (2026-12-29)
 
 
