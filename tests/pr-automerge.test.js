@@ -34,12 +34,58 @@ test('PR Auto-Merge leaves Renovate pull requests to the Renovate preset', () =>
   assert.ok(expression.includes("!startsWith(github.event.pull_request.head.ref, 'renovate/')"));
 });
 
+test('PR Auto-Merge gives filtered events unique concurrency groups', () => {
+  const group = workflow.match(/^concurrency:\n  group: >-\n((?:    .*\n)+)/m);
+  assert.ok(group, 'concurrency group exists');
+  const expression = group[1].replace(/\s+/g, ' ');
+  assert.ok(workflow.includes('types: [opened, reopened, ready_for_review, labeled, synchronize]'));
+  const uniqueGroupIndex = expression.indexOf("&& format('pr-automerge-{0}-event-{1}'");
+  assert.notEqual(uniqueGroupIndex, -1, 'unique group is selected from the concurrency predicate');
+  const uniqueBranch = expression.slice(0, uniqueGroupIndex);
+
+  assert.ok(uniqueBranch.includes("github.event.action == 'labeled'"));
+  assert.ok(uniqueBranch.includes("github.event.label.name != 'human:review'"));
+  assert.ok(uniqueBranch.includes("github.event.action != 'labeled' && ("));
+  assert.ok(uniqueBranch.includes('github.event.pull_request.head.repo.full_name != github.repository'));
+  assert.ok(uniqueBranch.includes("github.event.pull_request.user.login != 'jacobpevans-release-please[bot]'"));
+  assert.ok(uniqueBranch.includes("startsWith(github.event.pull_request.head.ref, 'agent/zcode/')"));
+  assert.ok(uniqueBranch.includes("startsWith(github.event.pull_request.head.ref, 'renovate/')"));
+  assert.ok(uniqueBranch.includes("github.event.action == 'synchronize' && !startsWith(github.event.pull_request.head.ref, 'release-please--')"));
+  assert.ok(expression.includes("format('pr-automerge-{0}', github.event.pull_request.number)"));
+});
+
 test('PR Auto-Merge arms release-please pull requests, the one place they are armed', () => {
   assert.ok(automergeJob, 'automerge job exists');
   const condition = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m);
   const expression = condition[1].replace(/\s+/g, ' ');
-  assert.ok(!expression.includes('release-please--'), 'release-please heads are not excluded');
+  assert.ok(expression.includes("github.event.action != 'synchronize' || startsWith(github.event.pull_request.head.ref, 'release-please--')"));
   assert.ok(!readFileSync('.github/workflows/_release-please.yml', 'utf8').includes('--auto'), 'release-please arms nothing itself');
+  assert.ok(workflow.includes("steps.major.outputs.blocked != 'true'"));
+  assert.ok(workflow.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
+});
+
+test('synchronize only checks release-please heads and can only disable an armed major release', () => {
+  const jobIf = automergeJob[1].match(/^    if: >-\n((?:      .*\n)+)/m)[1].replace(/\s+/g, ' ');
+  assert.ok(jobIf.includes("github.event.action != 'synchronize' || startsWith(github.event.pull_request.head.ref, 'release-please--')"));
+
+  const enable = workflow.match(/- name: Enable auto-merge\n([\s\S]*?)(?=\n      - name: )/)[1];
+  assert.ok(enable.includes("github.event.action != 'synchronize'"));
+
+  const token = workflow.match(/- name: Mint the App token\n([\s\S]*?)(?=\n      - name: )/)[1].replace(/\s+/g, ' ');
+  assert.ok(token.includes("steps.state.outputs.state == 'clear,armed' && steps.major.outputs.blocked == 'true'"));
+  assert.ok(token.includes("steps.state.outputs.state == 'clear,unarmed' && github.event.action != 'synchronize'"));
+
+  const disable = workflow.match(/- name: Turn auto-merge off for a held or major release\n([\s\S]*?)(?=\n  hold:)/)[1];
+  assert.ok(disable.includes("steps.state.outputs.state == 'clear,armed'"));
+  assert.ok(disable.includes("steps.major.outputs.blocked == 'true'"));
+  assert.ok(disable.replace(/\s+/g, ' ').includes("(steps.state.outputs.state == 'held,armed' ||"), 'a held PR is switched off on every transition');
+});
+
+test('only release-please heads are checked for a new major, and other pushes never replace a pending hold run', () => {
+  assert.ok(workflow.includes("IS_RELEASE: ${{ startsWith(github.event.pull_request.head.ref, 'release-please--') }}"));
+  assert.ok(workflow.match(/id: major\n        if: (.*)/)[1].includes("env.IS_RELEASE == 'true'"));
+  const group = workflow.match(/  group: >-\n([\s\S]*?)  cancel-in-progress/)[1].replace(/\s+/g, ' ');
+  assert.ok(group.includes("github.event.action == 'synchronize' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))) && format('pr-automerge-{0}-event-{1}'"));
 });
 
 test('PR Auto-Merge does not compare the base with the default branch', () => {
@@ -127,7 +173,7 @@ test('PR Auto-Merge retains late human-review holds independently of the gate', 
   assert.ok(hold.includes("github.event.label.name == 'human:review'"));
   assert.ok(hold.includes('gh pr merge "$PR" --disable-auto'));
   assert.ok(!hold.includes('steps.gate.outputs'));
-  const heldTransition = workflow.match(/- name: Turn auto-merge off for a held PR\n([\s\S]*?)(?=\n  hold:)/)[1];
+  const heldTransition = workflow.match(/- name: Turn auto-merge off for a held or major release\n([\s\S]*?)(?=\n  hold:)/)[1];
   assert.ok(heldTransition.includes("steps.state.outputs.state == 'held,armed'"));
   assert.ok(heldTransition.includes('gh pr merge "$PR" --disable-auto'));
   assert.ok(!heldTransition.includes('steps.gate.outputs'));

@@ -11,9 +11,9 @@
 #     gitleaks runs with --redact — a catch never echoes the matched secret.
 #   - disclosure denylist — a fixed-string scan against the org
 #     DISCLOSURE_DENYLIST secret (one term per line), run by
-#     scripts/disclosure-denylist-scan.sh over the PR diff plus the PR title
-#     and body. Identifiers listed in scripts/disclosure-denylist-allowlist.txt
-#     are removed from the diff text before matching, as whole tokens only; the
+#     scripts/disclosure-denylist-scan.sh over the PR diff, the names of new files,
+#     the commit messages and the PR title and body. Identifiers listed in scripts/disclosure-denylist-allowlist.txt
+#     are removed from the diff, the file names and the messages before matching, as whole tokens only; the
 #     title and body are always scanned in full. A hit prints only `path:line`, never the matched
 #     term or line content — the denylist itself is sensitive, so a verbose
 #     catch would re-leak exactly what it caught.
@@ -132,7 +132,7 @@ jobs:
           DISCLOSURE_DENYLIST: ${{ secrets.DISCLOSURE_DENYLIST }}
         run: printf '%s' "$DISCLOSURE_DENYLIST" > "$RUNNER_TEMP/denylist.txt"
 
-      - name: Scan diff, title and body
+      - name: Scan diff, file names, messages, title and body
         if: ${{ !cancelled() }}
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

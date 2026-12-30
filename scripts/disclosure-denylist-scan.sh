@@ -11,10 +11,14 @@
 # Usage: disclosure-denylist-scan.sh <denylist-file> <base-ref> [allowlist-file]
 #   <denylist-file> — one fixed string per line (blank lines / #-comments skipped)
 #                     a line starting with `cs:` is matched case-sensitively (prefix dropped)
-#   <base-ref>      — git ref to diff against; only lines added since it are scanned
+#   <base-ref>      — git ref to diff against; only lines added since it, the names of
+#                     new files and the messages of the commits since it are scanned.
+#                     Messages that main or develop holds already are public and not
+#                     scanned, nor are those in a request of the release App
 #   [allowlist-file] — optional; one exact public identifier per line (same comment
 #                     rules). Each is removed, case-insensitively, from the added diff
-#                     lines before the denylist is matched, but only where it stands
+#                     lines, the commit messages and the names of new files before the
+#                     denylist is matched, but only where it stands
 #                     alone as a whole token: a letter, digit or `_` touching it, or a
 #                     `-` before it or followed by a letter or `_`, keeps it in place.
 #                     A `-` followed by a digit (a version suffix) does not. Title and
@@ -195,6 +199,18 @@ under_prefix() {
   return 1
 }
 
+# Each whole-token occurrence of an allowlisted identifier in <file> becomes a space, so
+# its neighbours keep their token boundaries and no line is dropped. An occurrence that is
+# not a whole token stays, so a term joined to an identifier still hits. A `-` then a digit
+# is a version suffix and does not join the identifier to a word.
+blank_allowlisted() {
+  local id
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    ALLOW_ID="$id" perl -pi -e 's/(?<![A-Za-z0-9_-])\Q$ENV{ALLOW_ID}\E(?![A-Za-z0-9_]|-[A-Za-z_])/ /gi' "$1"
+  done < "$ALLOW_IDS"
+}
+
 # Lines the PR adds (base ref...HEAD). Unchanged lines in a touched file were
 # already scanned when they were added, so a regenerated file (CHANGELOG) does
 # not re-flag its history. Each hit reports the line's number in the new file.
@@ -214,15 +230,7 @@ scan_added() {
     rm -f "$content" "$numbers"
     return
   fi
-  # Each whole-token occurrence of an allowlisted identifier becomes a space, so its
-  # neighbours keep their token boundaries and no line is dropped: `numbers` stays
-  # aligned with `content`. An occurrence that is not a whole token stays, so a term
-  # joined to an identifier still hits. A `-` then a digit is a version suffix and does
-  # not join the identifier to a word.
-  while IFS= read -r id; do
-    [[ -n "$id" ]] || continue
-    ALLOW_ID="$id" perl -pi -e 's/(?<![A-Za-z0-9_-])\Q$ENV{ALLOW_ID}\E(?![A-Za-z0-9_]|-[A-Za-z_])/ /gi' "$content"
-  done < "$ALLOW_IDS"
+  blank_allowlisted "$content"
   while IFS=: read -r n _; do
     [[ -n "$n" ]] || continue
     echo "${f}:$(sed -n "${n}p" "$numbers")"
@@ -298,15 +306,27 @@ if [[ -n "${PR_BODY:-}" ]]; then
   rm -f "$body_file"
 fi
 
-if [[ -n "${DISCLOSURE_COMMIT:-}" ]]; then
-  text_file="$(mktemp)"
-  # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
-  git log -1 --format=%B "$DISCLOSURE_COMMIT" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
-  scan_file "message of ${DISCLOSURE_COMMIT:0:12}" "$text_file"
-  git diff --name-only --diff-filter=ACR "$DIFF_RANGE" > "$text_file"
-  scan_file "new file names of ${DISCLOSURE_COMMIT:0:12}" "$text_file"
-  rm -f "$text_file"
+text_file="$(mktemp)"
+diff_hits="$hits"
+commits="${DISCLOSURE_COMMIT:-}"
+if [[ -z "$commits" && "${PR_AUTHOR:-}" != "jacobpevans-release-please[bot]" ]]; then
+  commits="$(git rev-list HEAD --not "$BASE_REF" --glob='refs/remotes/origin/mai[n]' --glob='refs/remotes/origin/develo[p]')"
 fi
+for commit in $commits; do
+  # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
+  git log -1 --format=%B "$commit" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
+  blank_allowlisted "$text_file"
+  scan_file "message of ${commit:0:12}" "$text_file"
+done
+if [[ -z "${DISCLOSURE_COMMIT:-}" && "$hits" -gt "$diff_hits" ]]; then
+  echo "::error::a later commit cannot repair a commit message: open the request again from a fresh branch with the same content" >&2
+fi
+while IFS= read -r -d '' f; do
+  under_prefix "$f" "${vendored[@]+"${vendored[@]}"}" || printf '%s\n' "$f"
+done < <(git diff -z --name-only --diff-filter=ACR "$DIFF_RANGE") > "$text_file"
+blank_allowlisted "$text_file"
+scan_file "new file names${DISCLOSURE_COMMIT:+ of ${DISCLOSURE_COMMIT:0:12}}" "$text_file"
+rm -f "$text_file"
 
 if [[ "$hits" -gt 0 ]]; then
   echo "::error::disclosure denylist: ${hits} hit(s) — see path:line above" >&2

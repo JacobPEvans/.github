@@ -84,6 +84,43 @@ class DisclosureDenylistScanTest(unittest.TestCase):
         self.assertNotIn("SECRET-TERM", result.stdout)
         self.assertNotIn("SECRET-TERM", result.stderr)
 
+    def test_denylisted_term_in_a_commit_message_fails_without_leaking_it(self):
+        (self.repo / "notes.txt").write_text("clean\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "change\n\nseen on SECRET-TERM\n\nCo-authored-by: ANOTHER-TERM <t@t>")
+        run_git(self.repo, "commit", "-q", "--allow-empty", "-m", "clean change")
+
+        result = self._run()
+        self.assertEqual(result.returncode, 1)
+        self.assertRegex(result.stdout, r"\Amessage of [0-9a-f]{12}:3\n\Z")
+        self.assertNotIn("TERM", result.stdout + result.stderr)
+
+    def test_message_that_develop_holds_or_the_release_app_wrote_is_not_scanned(self):
+        run_git(self.repo, "commit", "-q", "--allow-empty", "-m", "seen on SECRET-TERM")
+
+        self.assertIn("fresh branch", self._run().stderr)
+        self.assertEqual(self._run({"PR_AUTHOR": "jacobpevans-release-please[bot]"}).returncode, 0)
+        run_git(self.repo, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.assertEqual(self._run().returncode, 0)
+
+    def test_allowlist_counts_for_messages_and_names_of_new_files(self):
+        (self.repo / "ANOTHER-TERM-PACK.txt").write_text("clean\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "use ANOTHER-TERM-PACK")
+
+        self.assertEqual(self._run().stdout.count("\n"), 2, "both hit without the allowlist")
+        self.assertEqual(self._run(allowlist=self._allowlist("ANOTHER-TERM-PACK\n")).returncode, 0)
+
+    def test_denylisted_term_in_the_name_of_a_new_file_fails_without_leaking_it(self):
+        (self.repo / "SECRET-TERM.txt").write_text("clean\n")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "clean change")
+
+        result = self._run()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "new file names:1\n")
+        self.assertNotIn("TERM", result.stderr)
+
     def test_denylisted_term_in_diff_of_non_ascii_filename_fails_without_leaking_it(self):
         (self.repo / "über.txt").write_text("contains SECRET-TERM right here\n")
         run_git(self.repo, "add", "-A")

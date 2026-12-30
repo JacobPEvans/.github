@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.121.1](https://github.com/JacobPEvans/.github/compare/v1.121.0...v1.121.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **pr-automerge:** keep a waiting hold run ([#596](https://github.com/JacobPEvans/.github/issues/596)) ([378ec44](https://github.com/JacobPEvans/.github/commit/378ec445c1732a45711ea0a4b276540b1e26efa6))
+
+## [1.121.0](https://github.com/JacobPEvans/.github/compare/v1.120.2...v1.121.0) (2026-12-30)
+
+
+### Features
+
+* **automerge:** leave new major versions to the operator ([#595](https://github.com/JacobPEvans/.github/issues/595)) ([c135e81](https://github.com/JacobPEvans/.github/commit/c135e81a8b964cb5954ab97be42b8f53c5f500b8))
+
 ## [1.120.2](https://github.com/JacobPEvans/.github/compare/v1.120.1...v1.120.2) (2026-12-30)
 
 
