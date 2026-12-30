@@ -26,20 +26,20 @@ rules:
   secrets-inherit:
     disable: true
 
-  # dryvist/docs's ci-fix.yml uses `workflow_run` to react to a failed CI run
-  # with write access (opening a fix PR). dangerous-triggers fires on the
-  # mere presence of `workflow_run`, with no way to express "guarded" in the
-  # trigger itself — but the job carries two mitigations that close the
-  # actual risk: an `if:` guard requiring
-  # `github.event.workflow_run.head_repository.full_name == github.repository`
-  # (a fork-originated run cannot reach the privileged path), and a
-  # least-privilege permission set (`actions: read`, `contents: write`,
-  # `issues: write`, `pull-requests: write`, no `id-token: write`) matching
-  # the callee's own ceiling exactly. zizmor can only ignore by filename, not
-  # by repo/path, so this is scoped to the one filename rather than disabled
-  # org-wide. Revisit if the guard or permission set above ever changes.
-  # openhands-ci-fix.yml is the same caller under its current name; only its
-  # ci-fix job runs on workflow_run, with the permission set above.
+  # ci-fix.yml and openhands-ci-fix.yml are the callers of the CI repair
+  # workflow (JacobPEvans/.github-ai, cc-ci-fix.yml). They use `workflow_run`
+  # to react to a failed CI run. dangerous-triggers fires on the mere presence
+  # of `workflow_run`, with no way to express "guarded" in the trigger itself.
+  # Two conditions close the risk:
+  #   - The called workflow runs only when the failed run's
+  #     `head_repository.full_name` equals `github.repository`, so a run from a
+  #     fork cannot reach the privileged path. A caller states the same
+  #     condition in its own `if:`.
+  #   - `id-token: write` is granted because the repair job exchanges that
+  #     token for a short-lived token of the one repository it repairs.
+  # zizmor can only ignore by filename, not by repo/path, so this is scoped to
+  # the two filenames rather than disabled org-wide. Revisit if the condition or
+  # the use of the token changes.
   dangerous-triggers:
     ignore:
       - ci-fix.yml
