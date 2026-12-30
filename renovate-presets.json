@@ -109,11 +109,14 @@
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
     },
     {
-      "description": "Track Docker image tags, with an optional sha256 digest, in Ansible role defaults: quoted, unquoted or folded values.",
+      "description": "Track Docker image tags, with an optional sha256 digest, in Ansible role defaults and inventories: quoted, unquoted or folded values.",
       "customType": "regex",
       "managerFilePatterns": [
         "/roles/.+/defaults/main\\.ya?ml$/",
-        "/roles/.+/defaults/main/.+\\.ya?ml$/"
+        "/roles/.+/defaults/main/.+\\.ya?ml$/",
+        "/inventory/.+\\.ya?ml$/",
+        "/group_vars/.+\\.ya?ml$/",
+        "/host_vars/.+\\.ya?ml$/"
       ],
       "matchStrings": [
         "_image:\\s*(?:>-\\s*\\n\\s+)?[\"']?(?<depName>[^:{}\"'\\s]+):(?<currentValue>[^@:{}\"'\\s]+)(?:@(?<currentDigest>sha256:[A-Fa-f0-9]{64}))?[\"']?(?:[ \\t\\r\\n]|$)"
