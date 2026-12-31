@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.122.2](https://github.com/JacobPEvans/.github/compare/v1.122.1...v1.122.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ci-gate:** run the gate script through a symbolic link too ([#604](https://github.com/JacobPEvans/.github/issues/604)) ([4c6be08](https://github.com/JacobPEvans/.github/commit/4c6be082ca244dc54e48eede16100ed2ef7e89f4))
+
 ## [1.122.1](https://github.com/JacobPEvans/.github/compare/v1.122.0...v1.122.1) (2026-12-30)
 
 
