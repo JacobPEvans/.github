@@ -117,24 +117,27 @@ test('the promotion pull request title follows the repository title pattern', ()
   assert.match(title, /^(Merge .+|(Revert ")*(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9_\-]+\))?(!)?: .+)/);
 });
 
-test('an open promote pull request is left alone when armed and armed when unarmed', () => {
-  const unarmed = runPromotion({ openPr: '5 false' });
-  unarmed.run();
-  assert.equal(unarmed.calls().at(-1), 'pr merge 5 --repo o/r --auto --merge');
-  assert.ok(!unarmed.calls().some((call) => call.startsWith('pr create')));
-
-  const armed = runPromotion({ openPr: '5 true' });
-  armed.run();
-  assert.ok(!armed.calls().some((call) => call.startsWith('pr merge') || call.startsWith('pr create')));
+test('an open promotion is armed when free, disarmed when held, and left alone otherwise', () => {
+  for (const [openPr, merge] of [
+    ['5 false false', ['pr merge 5 --repo o/r --auto --merge']],
+    ['5 true true', ['pr merge 5 --repo o/r --disable-auto']],
+    ['5 true false', []],
+    ['5 false true', []],
+  ]) {
+    const p = runPromotion({ openPr });
+    p.run();
+    assert.deepEqual(p.calls().filter((call) => /^pr (merge|create)/.test(call)), merge, openPr);
+  }
 });
 
-test('an open promotion is armed only when it is unarmed and not held', () => {
+test('the open promotion is read with its auto-merge state and its hold', () => {
   const filter = promotionScript().match(/--json number,headRefName,autoMergeRequest,labels \\\n\s+--jq '([^']+)'/)[1];
   for (const [autoMergeRequest, labels, expected] of [
-    [null, [], '5 false'],
-    [{}, [], '5 true'],
-    [null, ['human:review'], '5 true'],
-    [null, ['size/m'], '5 false'],
+    [null, [], '5 false false'],
+    [{}, [], '5 true false'],
+    [null, ['human:review'], '5 false true'],
+    [{}, ['human:review'], '5 true true'],
+    [null, ['size/m'], '5 false false'],
   ]) {
     const input = JSON.stringify([{ number: 5, headRefName: 'promote/1.3.0', autoMergeRequest, labels: labels.map((name) => ({ name })) }]);
     assert.equal(execFileSync('jq', ['-r', filter], { input, encoding: 'utf8' }).trim(), expected);
@@ -158,7 +161,7 @@ test('no release commit ahead of main creates no promotion', () => {
 
 test('the step fails when auto-merge cannot be set', () => {
   assert.throws(() => runPromotion({ releaseLine: 'release-1.3.0-sha 1.3.0' }).run({ FAIL_MERGE: '1' }));
-  assert.throws(() => runPromotion({ openPr: '5 false' }).run({ FAIL_MERGE: '1' }));
+  assert.throws(() => runPromotion({ openPr: '5 false false' }).run({ FAIL_MERGE: '1' }));
 });
 
 test('it never squashes', () => {
