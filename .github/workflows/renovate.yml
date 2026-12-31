@@ -109,7 +109,10 @@ jobs:
           RENOVATE_AUTODISCOVER: "true"
           RENOVATE_AUTODISCOVER_FILTER: ${{ matrix.owner }}/*
           RENOVATE_REQUIRE_CONFIG: optional
-          RENOVATE_EXTENDS: '["github>JacobPEvans/.github"]'
+          # The default names the preset file. Ignoring the short name keeps a repository
+          # that extends the preset itself from loading every rule twice.
+          RENOVATE_EXTENDS: '["github>JacobPEvans/.github:default"]'
+          RENOVATE_IGNORE_PRESETS: '["github>JacobPEvans/.github", "local>JacobPEvans/.github"]'
           RENOVATE_ONBOARDING: "false"
           RENOVATE_PLATFORM_COMMIT: enabled
           # The release App cannot write commit statuses, and Renovate aborts the
