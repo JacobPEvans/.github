@@ -2,7 +2,10 @@
 #
 # Injected into every repository as an organization required workflow. It turns
 # on native auto-merge for pull requests opened by the release App
-# (jacobpevans-release-please[bot]) when they open, reopen or leave draft. A
+# (jacobpevans-release-please[bot]) when they open or reopen. A required workflow
+# ignores `types`: it starts on opened, synchronize and reopened only, so the
+# labeled and ready_for_review parts run in this repository alone. Elsewhere the
+# PR Reconcile Sweep turns auto-merge off after a late human:review label. A
 # human:review label disables it. A release-please PR with a new major version is
 # never armed, and a push that turns one into a new major disables it.
 # Pull requests from any other author, including agent Apps, are never armed.
