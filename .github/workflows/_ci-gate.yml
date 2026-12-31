@@ -1073,7 +1073,7 @@ jobs:
   # base branch ships as one release. release-please rebuilds its PR on every
   # releasable push, each rebuild starts a new run, and the caller's PR-scoped
   # concurrency cancels the older run while it still waits. The wait comes from
-  # the `release-settle` environment's wait timer, which tofu-github sets on
+  # the `release-settle` environment's wait timer, which tf-github sets on
   # every gate repo; where the environment has no timer, the job passes at
   # once. Waiting holds no runner. For an instant release, a repo admin presses
   # "Start all waiting jobs" on the PR's CI Gate run. Every other pull request

@@ -88,7 +88,7 @@ The list has [one source](https://github.com/jpe-ansible/homelab-contracts/blob/
   Pages (topics: ci-cd, cicd, devops, github-pages, homelab, organization-profile)
 - [repo-graph](https://github.com/JacobPEvans/repo-graph): Interactive dependency graph of the public repositories in the JacobPEvans organizations (topics:
   ci-cd, cicd, dependency-graph, devops, github-actions, github-pages, renovate, visualization)
-- [tofu-github](https://github.com/JacobPEvans/tofu-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo
+- [tf-github](https://github.com/JacobPEvans/tf-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo
   settings as code. (topics: ci-cd, cicd, devops, github, github-api, governance, infrastructure-as-code, opentofu, policy-as-code, repository-management,
   terraform)
 
@@ -135,7 +135,7 @@ No archived repositories.
 ## House rules
 
 - **Change things through pull requests.** Repository settings, descriptions, topics and rulesets live in
-  [tofu-github](https://github.com/JacobPEvans/tofu-github); clicking around in the UI gets overwritten.
+  [tf-github](https://github.com/JacobPEvans/tf-github); clicking around in the UI gets overwritten.
 - **Conventional Commits** keep the release robots happy: `fix:` is a patch, `feat:` a minor. Major releases are
   human-only.
 - **Pin the moving major tag.** Shared workflows use `v1` (`JacobPEvans/.github@v1`); collections and modules use `v0`

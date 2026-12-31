@@ -1,7 +1,7 @@
 # Standalone repo-conventions presence check for org-wide enforcement via
 # Required Workflows.
 #
-# Referenced by dryvist/tofu-github's github_organization_ruleset, which injects
+# Referenced by JacobPEvans/tf-github's github_organization_ruleset, which injects
 # this workflow into the default-branch PRs of EVERY repo in the org. It mirrors
 # markdownlint.yml (the proven required-workflow pattern) but checks PRESENCE,
 # not content, of the repo conventions below.
