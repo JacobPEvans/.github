@@ -152,6 +152,7 @@
         "/roles/.+/tasks/.+\\.ya?ml$/",
         "/roles/.+/templates/.+/",
         "/inventory/.+\\.ya?ml$/",
+        "/(^|/)llm-models\\.d/.+\\.ya?ml$/",
         "/group_vars/.+\\.ya?ml$/",
         "/host_vars/.+\\.ya?ml$/",
         "/playbooks/.+\\.ya?ml$/",
