@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.122.3](https://github.com/JacobPEvans/.github/compare/v1.122.2...v1.122.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **promotion:** leave an open promotion with human:review unarmed ([#606](https://github.com/JacobPEvans/.github/issues/606)) ([e2a135d](https://github.com/JacobPEvans/.github/commit/e2a135dcad6bc4c794b9931c9215e3eb6febb86b))
+* **release-please:** repeat the pull request part after a failure ([#607](https://github.com/JacobPEvans/.github/issues/607)) ([d95a6cd](https://github.com/JacobPEvans/.github/commit/d95a6cd627c0f1cbc71b4b5898571328ee700fd3))
+* **renovate:** let digest pins pass without a release date ([#611](https://github.com/JacobPEvans/.github/issues/611)) ([047871d](https://github.com/JacobPEvans/.github/commit/047871d73a45533e711cbc8f4f18a2346a9a842a))
+
 ## [1.122.2](https://github.com/JacobPEvans/.github/compare/v1.122.1...v1.122.2) (2026-12-31)
 
 
