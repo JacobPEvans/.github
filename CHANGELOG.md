@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.122.4](https://github.com/JacobPEvans/.github/compare/v1.122.3...v1.122.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **renovate:** name the governance repository tf-github ([#613](https://github.com/JacobPEvans/.github/issues/613)) ([2f176bb](https://github.com/JacobPEvans/.github/commit/2f176bb62e1b59571e89440468c29171af9293d3))
+
 ## [1.122.3](https://github.com/JacobPEvans/.github/compare/v1.122.2...v1.122.3) (2026-12-31)
 
 
