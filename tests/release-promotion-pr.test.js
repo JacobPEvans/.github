@@ -128,6 +128,19 @@ test('an open promote pull request is left alone when armed and armed when unarm
   assert.ok(!armed.calls().some((call) => call.startsWith('pr merge') || call.startsWith('pr create')));
 });
 
+test('an open promotion is armed only when it is unarmed and not held', () => {
+  const filter = promotionScript().match(/--json number,headRefName,autoMergeRequest,labels \\\n\s+--jq '([^']+)'/)[1];
+  for (const [autoMergeRequest, labels, expected] of [
+    [null, [], '5 false'],
+    [{}, [], '5 true'],
+    [null, ['human:review'], '5 true'],
+    [null, ['size/m'], '5 false'],
+  ]) {
+    const input = JSON.stringify([{ number: 5, headRefName: 'promote/1.3.0', autoMergeRequest, labels: labels.map((name) => ({ name })) }]);
+    assert.equal(execFileSync('jq', ['-r', filter], { input, encoding: 'utf8' }).trim(), expected);
+  }
+});
+
 test('an existing promotion branch is reused', () => {
   const p = runPromotion({ releaseLine: 'release-1.3.0-sha 1.3.0', branchExists: true });
   p.run();

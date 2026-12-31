@@ -3,7 +3,8 @@
 # Opens a pull request from promote/<version>, created at the newest release
 # commit on develop that is not yet in main. At most one promotion pull request is
 # open at a time. No label is applied. Auto-merge is set by merge commit, so the
-# pull request merges once its required checks pass.
+# pull request merges once its required checks pass. An open one that carries
+# human:review stays as it is.
 #
 # The pull request is opened with the release GitHub App token, not github.token,
 # so the pull_request workflows run on it.
@@ -58,12 +59,12 @@ jobs:
           set -euo pipefail
 
           existing=$(gh pr list --repo "$GH_REPO" --base main --state open \
-            --json number,headRefName,autoMergeRequest \
-            --jq '[.[] | select(.headRefName | startswith("promote/"))][0] | select(.) | "\(.number) \(.autoMergeRequest != null)"')
+            --json number,headRefName,autoMergeRequest,labels \
+            --jq '[.[] | select(.headRefName | startswith("promote/"))][0] | select(.) | "\(.number) \(.autoMergeRequest != null or any(.labels[]; .name == "human:review"))"')
           if [[ -n "$existing" ]]; then
-            read -r number armed <<<"$existing"
+            read -r number leave <<<"$existing"
             echo "::notice::Promotion pull request #$number is already open."
-            [[ "$armed" == true ]] || gh pr merge "$number" --repo "$GH_REPO" --auto --merge
+            [[ "$leave" == true ]] || gh pr merge "$number" --repo "$GH_REPO" --auto --merge
             exit 0
           fi
 
