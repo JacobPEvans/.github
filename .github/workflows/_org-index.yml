@@ -109,7 +109,11 @@ jobs:
             ($repos[0]
               | map(. as $repo | ($list | map("group-" + .const) | index($repo.group)) as $position | . + {
                   position: ($position // ($list | length)),
-                  heading: (if $position then $list[$position].title else "Other" end)
+                  # The tile and the title of a group are one link, as in the Groups table.
+                  heading: (if $position then $list[$position]
+                    | "[![\(.title | cell)](https://jacobpevans.github.io/tiles/platform/\(.const).svg) \(.title | cell)]" +
+                      "(https://github.com/topics/group-\(.const))"
+                    else "Other" end)
                 })
               | sort_by(.position, (.name | ascii_downcase))) as $all |
             ($all | map(select(.isArchived | not))) as $active |
