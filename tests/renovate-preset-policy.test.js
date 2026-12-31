@@ -499,6 +499,72 @@ test('PostgreSQL majors are never proposed as an image update', () => {
   assert.ok(!matches('quay.io/prometheuscommunity/postgres-exporter', 'major'));
 });
 
+const scopedNpm = preset.customManagers.find((m) => m.datasourceTemplate === 'npm' && !m.depNameTemplate);
+const gitUrl = preset.customManagers.find((m) => m.depTypeTemplate === 'ansible-git-url');
+const gitSha = '7de2bfaf66dcd202d27ee9a8fb9b2ac54577aaf7';
+
+const scalarPins = (manager, text) =>
+  [...text.matchAll(new RegExp(manager.matchStrings[0], 'g'))].map(({ groups }) => ({ ...groups }));
+
+test('Ansible package pins cover the same files as Docker image tags', () => {
+  const images = preset.customManagers.find((m) => m.description.startsWith('Track Docker image tags'));
+  for (const manager of [scopedNpm, gitUrl]) assert.deepEqual(manager.managerFilePatterns, images.managerFilePatterns);
+});
+
+test('scoped npm scalars and consecutive list items supply their own name and exact version', () => {
+  assert.equal(scopedNpm.versioningTemplate, 'npm');
+  const text = [
+    "next_ai_drawio_docker_mcp_package: '@next-ai-drawio/mcp-server@0.4.15'",
+    'llm_router_mcp_slack_args:',
+    '  - --yes',
+    '  - "@modelcontextprotocol/server-slack@2025.4.25"',
+    '  - "@tools/cli@1.2.3-rc.1+build.2" # preview',
+  ].join('\r\n');
+  assert.deepEqual(scalarPins(scopedNpm, text), [
+    { depName: '@next-ai-drawio/mcp-server', currentValue: '0.4.15' },
+    { depName: '@modelcontextprotocol/server-slack', currentValue: '2025.4.25' },
+    { depName: '@tools/cli', currentValue: '1.2.3-rc.1+build.2' },
+  ]);
+});
+
+test('only whole scoped npm pins match', () => {
+  for (const line of [
+    '# pkg: "@org/pkg@1.2.3"', 'x: y # - "@org/pkg@1.2.3"', '- "me@org/pkg@1.2.3"', '- "@org/pkg@latest"',
+    '- "@org/pkg@^1.2.3"', '- "@org/pkg@1.2.x"', '- "@org/pkg@1.2.3 - 2.0.0"', '- "@org/pkg@{{ version }}"',
+    '- "@org/pkg@1.2.3{{ suffix }}"', 'args: "npx @org/pkg@1.2.3"',
+  ]) assert.deepEqual(scalarPins(scopedNpm, line), [], line);
+});
+
+test('GitHub git+https pins identify the repository and only its digest', () => {
+  assert.equal(gitUrl.datasourceTemplate, 'git-refs');
+  assert.equal(gitUrl.currentValueTemplate, undefined);
+  const packageName = 'https://github.com/basher83/Zammad-MCP';
+  for (const line of [`  - git+${packageName}.git@${gitSha}`, `pkg: "git+${packageName}@${gitSha}" # source`]) {
+    assert.deepEqual(scalarPins(gitUrl, line), [{ depName: 'basher83/Zammad-MCP', packageName, currentDigest: gitSha }]);
+  }
+});
+
+test('only whole GitHub git+https commit pins match', () => {
+  const url = 'git+https://github.com/org/tool.git';
+  for (const line of [
+    `# - ${url}@${gitSha}`, `- ${url}@main`, `- ${url}@${gitSha.slice(1)}`, `- ${url}@${gitSha}0`,
+    `- git+https://example.com/org/tool@${gitSha}`, `- https://github.com/org/tool@${gitSha}`,
+  ]) assert.deepEqual(scalarPins(gitUrl, line), [], line);
+});
+
+test('only outside Ansible Git URLs require manual review and retain the seven-day hold when dated', () => {
+  for (const [owner, firstParty] of [['basher83', false], ['jpe-nix-extra', false], ['JPE-NIX', true]]) {
+    const policy = resolvePackagePolicy(`https://github.com/${owner}/tool`, 'digest', 'custom.regex', {
+      datasource: gitUrl.datasourceTemplate, depType: gitUrl.depTypeTemplate,
+    });
+    assert.equal(policy.automerge, firstParty);
+    assert.equal(policy.groupName, null);
+    assert.equal(policy.minimumReleaseAge, firstParty ? '0 days' : '7 days');
+    assert.equal(policy.minimumReleaseAgeBehaviour, 'timestamp-optional');
+    assert.deepEqual(policy.labels, firstParty ? [] : ['dep:review']);
+  }
+});
+
 test('Molecule scenario image annotations track the annotated tag and digest', () => {
   const manager = preset.customManagers.find((m) => m.managerFilePatterns?.some((p) => p.includes('molecule')));
   assert.ok(manager, 'missing Molecule image customManager');

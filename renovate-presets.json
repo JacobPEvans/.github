@@ -124,6 +124,38 @@
       "datasourceTemplate": "docker"
     },
     {
+      "description": "Track exact scoped npm versions in unannotated Ansible scalars and list items.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/roles/.+/defaults/main\\.ya?ml$/",
+        "/roles/.+/defaults/main/.+\\.ya?ml$/",
+        "/inventory/.+\\.ya?ml$/",
+        "/group_vars/.+\\.ya?ml$/",
+        "/host_vars/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)[ \\t]*(?:[\\w.-]+:|-)[ \\t]+[\"'](?<depName>@[\\w.-]+/[\\w.-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+(?:[-+][\\w.+-]+)?)[\"']"
+      ],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    },
+    {
+      "description": "Track GitHub commits in git+https URLs in Ansible scalars and list items.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/roles/.+/defaults/main\\.ya?ml$/",
+        "/roles/.+/defaults/main/.+\\.ya?ml$/",
+        "/inventory/.+\\.ya?ml$/",
+        "/group_vars/.+\\.ya?ml$/",
+        "/host_vars/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)[ \\t]*(?:[\\w.-]+:|-)[ \\t]+[\"']?git\\+(?<packageName>https://github\\.com/(?<depName>[\\w-]+/[\\w.-]+?))(?:\\.git)?@(?<currentDigest>[0-9a-f]{40})\\b"
+      ],
+      "datasourceTemplate": "git-refs",
+      "depTypeTemplate": "ansible-git-url"
+    },
+    {
       "description": "Track annotated Docker image pins (tag and sha256 digest) in Molecule scenario molecule.yml files, plain or folded image values.",
       "customType": "regex",
       "managerFilePatterns": [
@@ -905,6 +937,23 @@
       "automerge": false,
       "addLabels": [
         "human:review"
+      ]
+    },
+    {
+      "description": "Third-party GitHub commits in Ansible git+https URLs require review before merge.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDepTypes": [
+        "ansible-git-url"
+      ],
+      "matchPackageNames": [
+        "!/^https://github\\.com/(JacobPEvans|JacobPEvans-ai|dryvist|jpe-ai-agents|jpe-ansible|jpe-claude|jpe-cribl|jpe-nix|jpe-openbao-plugin-secrets|jpe-opentofu|jpe-private|jpe-siem-observability|jpe-splunk)/[a-z0-9_.-]+$/i"
+      ],
+      "groupName": null,
+      "automerge": false,
+      "addLabels": [
+        "dep:review"
       ]
     },
     {
