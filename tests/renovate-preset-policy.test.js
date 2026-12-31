@@ -108,7 +108,7 @@ test('timestamp-less lock and digest updates retain the configured release-age p
       rule.matchUpdateTypes?.includes('digest'),
     'allow timestamp-less lock maintenance and digest updates',
   );
-  assert.deepEqual(timestampRule.matchUpdateTypes, ['lockFileMaintenance', 'digest']);
+  assert.deepEqual(timestampRule.matchUpdateTypes, ['lockFileMaintenance', 'digest', 'pinDigest']);
   assert.equal(timestampRule.minimumReleaseAgeBehaviour, 'timestamp-optional');
   assert.equal(timestampRule.minimumReleaseAge, undefined);
   for (const updateType of ['minor', 'patch', 'digest', 'pin', 'pinDigest']) {
