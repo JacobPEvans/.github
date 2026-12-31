@@ -214,3 +214,18 @@ jobs:
           include-component-in-tag: ${{ inputs.include-component-in-tag }}
           skip-github-release: ${{ steps.flow.outputs.flow == 'gitflow' && (github.ref_name == 'develop' || (github.ref_name == 'main' && steps.tag-guard.outputs.safe != 'true')) }}
           skip-github-pull-request: ${{ steps.flow.outputs.flow == 'gitflow' && github.ref_name == 'main' }}
+
+      # A second run adds the label that a release pull request needs for its tag when the first run failed in between.
+      # The job stays red.
+      - name: Repeat the pull request part after a failure
+        if: ${{ failure() && steps.release.outcome == 'failure' && !(steps.flow.outputs.flow == 'gitflow' && github.ref_name == 'main') }}
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repo-url: ${{ env.RELEASE_TARGET_REPOSITORY }}
+          target-branch: ${{ inputs.target-owner != '' && 'main' || steps.flow.outputs.target_branch }}
+          release-type: ${{ inputs.release-type }}
+          config-file: ${{ inputs.config-file }}
+          manifest-file: ${{ inputs.manifest-file }}
+          include-component-in-tag: ${{ inputs.include-component-in-tag }}
+          skip-github-release: true

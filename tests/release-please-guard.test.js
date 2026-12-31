@@ -46,3 +46,11 @@ test('a pull request run is unaffected', () => {
 test('the cross-repository target gate still rejects an unlisted target', () => {
   assert.equal(runs({ event_name: 'workflow_dispatch', ref: 'refs/heads/main', inputs: { 'target-owner': 'x', 'target-name': 'y' } }), false);
 });
+
+test('the repeated run differs from the first only in what it skips', () => {
+  const [first, second] = workflow.split(/\n {8}uses: googleapis\/release-please-action@/).slice(1)
+    .map((step) => step.split('\n\n')[0].trimEnd().split('\n'));
+  const shared = (lines) => lines.filter((line) => !line.includes('skip-github-'));
+  assert.deepEqual(shared(second), shared(first));
+  assert.ok(second.includes('          skip-github-release: true'));
+});
