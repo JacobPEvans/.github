@@ -605,10 +605,11 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Allow lock-file maintenance and digest updates without release timestamps; dated releases retain their configured release-age hold.",
+      "description": "Allow lock-file maintenance, digest updates and digest pins without release timestamps; dated releases retain their configured release-age hold.",
       "matchUpdateTypes": [
         "lockFileMaintenance",
-        "digest"
+        "digest",
+        "pinDigest"
       ],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
