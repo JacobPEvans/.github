@@ -374,6 +374,12 @@ test('Renovate update, lock maintenance, and workflow retry windows use UTC', ()
   assert.deepEqual(crons, ['23 * * * *', '43 0-5 * * *']);
 });
 
+test('our Renovate run covers repositories without a config through the shared preset', () => {
+  const workflow = readFileSync('.github/workflows/renovate.yml', 'utf8');
+  assert.match(workflow, /^\s+RENOVATE_REQUIRE_CONFIG: optional$/m);
+  assert.match(workflow, /^\s+RENOVATE_EXTENDS: '\["github>JacobPEvans\/\.github"\]'$/m);
+});
+
 test('native Nix inputs require three days of verified age and allow first-party exemptions', () => {
   assert.deepEqual(nixPreset.extends, ['github>JacobPEvans/.github']);
   const options = { datasource: 'git-refs', nix: true };
