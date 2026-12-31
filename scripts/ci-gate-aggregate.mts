@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 type JobResult = {
@@ -65,4 +66,4 @@ function main(): void {
   console.log(`Merge Gate passed: ${Object.keys(parsed).length} jobs checked.`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
