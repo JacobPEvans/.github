@@ -777,7 +777,7 @@
       "matchRepositories": [
         "dryvist/**",
         "jpe-cribl/**",
-        "JacobPEvans/tofu-github",
+        "JacobPEvans/tf-github",
         "JacobPEvans-ai/ai-assistant-instructions"
       ],
       "matchPackageNames": [

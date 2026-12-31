@@ -10,7 +10,7 @@ Repository index for the JacobPEvans GitHub organization.
 - [docs](https://github.com/JacobPEvans/docs): Source for the documentation site: Mintlify, MDX and docs.json, portable to any MDX-aware generator
 - [JacobPEvans.github.io](https://github.com/JacobPEvans/JacobPEvans.github.io): Enterprise home page for the JacobPEvans organizations, served by GitHub Pages
 - [repo-graph](https://github.com/JacobPEvans/repo-graph): Interactive dependency graph of the public repositories in the JacobPEvans organizations
-- [tofu-github](https://github.com/JacobPEvans/tofu-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo settings as code.
+- [tf-github](https://github.com/JacobPEvans/tf-github): OpenTofu-managed GitHub org governance for dryvist: rulesets, required workflows, and org/repo settings as code.
 - [glance-homelab-pages](https://github.com/JacobPEvans/glance-homelab-pages): Page configuration for a Glance dashboard that groups homelab services and useful links.
 - [prometheus-sql-exporter-collectors](https://github.com/JacobPEvans/prometheus-sql-exporter-collectors): sql_exporter collector definitions for the homelab Prometheus stack
 - [splunk-homelab-alerts](https://github.com/JacobPEvans/splunk-homelab-alerts): Splunk app: provides a custom Zammad alert action and delivery defaults for homelab detectors.
