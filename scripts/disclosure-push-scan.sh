@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the new commits and tags of a push to a public repository on github.com, with their messages and file names:
+# Checks the new commits and tags of a push to a public repository on github.com, with their messages and the names of files and refs:
 # first for the names on the workstation's list, then with gitleaks and configs/gitleaks-push.toml.
 # A finding prints its file, line and rule, never the text; a listed name in a file's path is masked.
 # As Git's own pre-push hook it gets the remote and its URL as arguments and every pushed ref on standard input.
@@ -12,10 +12,13 @@ repository() {
 }
 if [ $# = 2 ]; then
   url=$2
-  pushed=$(awk '$2 !~ /^0+$/ { print $2 }')
+  lines=$(cat)
+  pushed=$(awk '$2 !~ /^0+$/ { print $2 }' <<<"$lines")
+  refs=$(awk '$2 !~ /^0+$/ && $4 ~ /^0+$/ { print $3 }' <<<"$lines")
 else
   url=$PRE_COMMIT_REMOTE_URL
   pushed=${PRE_COMMIT_TO_REF:-$PRE_COMMIT_LOCAL_BRANCH}
+  refs=
 fi
 repo=$(repository "$url")
 [ -n "$repo" ] && [ -n "$pushed" ] || exit 0
@@ -50,7 +53,7 @@ tags=$(for object in $pushed; do
     object=$(git cat-file tag "$object" | sed -n '1s/^object //p')
   done
 done)
-[ -n "$commits$tags" ] || exit 0
+[ -n "$commits$tags$refs" ] || exit 0
 
 messages=$(mktemp -d)
 names=$(mktemp)
@@ -61,6 +64,7 @@ trap 'rm -rf "$messages" "$names"' EXIT
 entries() { grep -vE '^[[:space:]]*(#|$)' "$list"; }
 plain() { entries | sed 's/^cs://'; }
 public=$(git rev-list --boundary "${new[@]}" | sed -n 's/^-//p')
+[ -n "$commits" ] || public=$pushed
 known=$(for commit in $public; do
   git grep -hoIiwFf <(plain) "$commit" || [ $? = 1 ]
   git ls-tree -r --name-only --full-tree "$commit" | grep -oiwFf <(plain) || [ $? = 1 ]
@@ -91,6 +95,11 @@ for commit in $commits; do
   git log -1 --format=%B "$commit" >"$messages/message-of-${commit:0:12}"
   names_in "$commit" "$(base "$commit" || true)"
 done
+empty=$(git hash-object -t tree /dev/null)
+if [ -n "$refs" ]; then
+  echo "$refs" >"$messages/names-of-new-branches-and-tags"
+  DISCLOSURE_REFS=$refs names_in "$empty" "$empty"
+fi
 for tag in $tags; do
   git cat-file tag "$tag" >"$messages/message-of-${tag:0:12}"
   names_in "$tag" "$tag"

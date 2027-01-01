@@ -37,8 +37,8 @@ git config --global hook.push-disclosure.command \
 ```
 
 A commit made through GitHub's API passes no hook; the disclosure gate in CI reads it in
-its pull request. Of a binary file the names check reads the plain text, not what it holds
-compressed.
+its pull request. Of a binary file the names check reads runs of eight or more printable
+characters, not what it holds compressed.
 
 `opentofu.yaml` holds the checks of every OpenTofu repository in the same way. A
 push runs the changed `*.tftest.hcl` files and the tests of a module with a changed

@@ -32,7 +32,9 @@ jobs:
       nix_validate: true
       workflow_lint: true
       test_command: |
-        GOBIN=$RUNNER_TEMP go install github.com/zricethezav/gitleaks/v8@v8.30.1
+        # renovate: datasource=github-releases depName=gitleaks/gitleaks
+        gitleaks="v8.30.1"
+        GOBIN=$RUNNER_TEMP go install "github.com/zricethezav/gitleaks/v8@$gitleaks"
         PATH=$RUNNER_TEMP:$PATH node --test 'tests/**/*.test.js' tests/ci-gate-aggregate.test.mts
       filters: |
         markdown:

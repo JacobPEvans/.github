@@ -47,7 +47,8 @@ test('ranges, documentation values, versions and longer numbers are no finding',
 // Pushes the given commits, each the content of notes.txt, with stand-ins for curl and gitleaks.
 // The repository already has the first `there` commits; `remote` is the only remote of the clone.
 // `refs` makes the refs to push; they then reach the check as Git's own hook gets them, not through pre-commit.
-function push(t, { commits, there = 0, message = 'test: change', file = 'notes.txt', shared = root, remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '', mktemp, refs }) {
+// A ref in `held` is on the remote already.
+function push(t, { commits, there = 0, message = 'test: change', file = 'notes.txt', shared = root, remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '', mktemp, refs, held = [], tagger = 't' }) {
   const dir = mkdtempSync(join(tmpdir(), 'push-scan-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['bin', 'repo', 'home/.config/gh-guard']) mkdirSync(join(dir, sub), { recursive: true });
@@ -60,7 +61,7 @@ function push(t, { commits, there = 0, message = 'test: change', file = 'notes.t
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
     PRE_COMMIT_REMOTE_URL: 'https://github.com/example/public.git', PRE_COMMIT_TO_REF: 'work',
   };
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args],
+  const git = (...args) => execFileSync('git', ['-c', `user.name=${tagger}`, '-c', 'user.email=t@example.invalid', ...args],
     { cwd: join(dir, 'repo'), env, stdio: 'pipe' });
   git('init', '-q', '-b', 'work');
   git('remote', 'add', 'upstream', remote);
@@ -70,7 +71,7 @@ function push(t, { commits, there = 0, message = 'test: change', file = 'notes.t
     git('commit', '-q', '-m', message);
     if (i + 1 === there) git('update-ref', 'refs/remotes/upstream/main', 'HEAD');
   }
-  const pushed = refs?.(git, dir).map((ref) => `${ref} ${String(git('rev-parse', ref)).trim()} ${ref} ${'0'.repeat(40)}\n`).join('');
+  const pushed = refs?.(git, dir).map((ref) => `${ref} ${String(git('rev-parse', ref)).trim()} refs/x/${ref} ${(held.includes(ref) ? '1' : '0').repeat(40)}\n`).join('');
   git('checkout', '-q', '--orphan', 'elsewhere');
   if (refs) for (const name of Object.keys(env)) if (name.startsWith('PRE_COMMIT_')) delete env[name];
   const { status: code, stdout, stderr } = spawnSync('bash',
@@ -136,6 +137,20 @@ test('the message of an annotated tag is checked, also behind another tag and on
   assert.equal(code, 1, output);
   assert.match(output, /message of [0-9a-f]{12}:\d+\n/);
   assert.equal(push(t, { commits: ['one\n'], there: 1, refs: tags('clean') }).code, 0);
+  assert.equal(push(t, { commits: ['one\n'], there: 1, refs: tags('clean'), tagger: NAME }).code, 0);
+  assert.equal(push(t, { commits: ['one\n'], there: 1, refs: tags(`\ntagger ${NAME}`), tagger: NAME }).code, 1);
+});
+
+test('the name of a new branch or lightweight tag is checked', (t) => {
+  const refs = (git) => {
+    git('branch', `fix/${NAME}`);
+    return [`fix/${NAME}`];
+  };
+  const { code, output } = push(t, { commits: ['one\n'], there: 1, refs });
+  assert.equal(code, 1, output);
+  assert.match(output, /names of new branches and tags:1\n/);
+  assert.equal(push(t, { commits: ['one\n'], there: 1, refs, held: [`fix/${NAME}`] }).code, 0);
+  assert.equal(push(t, { commits: [`${NAME}\n`], there: 1, refs }).code, 0);
 });
 
 test('a listed name in a binary file refuses the push', (t) => {
@@ -144,6 +159,9 @@ test('a listed name in a binary file refuses the push', (t) => {
     assert.equal(code, 1, output);
     assert.match(output, /notes\.txt:1\n/);
   }
+  const bytes = (text) => Buffer.from(`\0\x01\xff${text}\xfe\n`, 'latin1');
+  assert.equal(push(t, { commits: [bytes(' xq7 ')], list: 'xq7\n' }).code, 0);
+  assert.equal(push(t, { commits: [bytes('on xq7 now')], list: 'xq7\n' }).code, 1);
 });
 
 test('a list of names that cannot be written refuses the push', (t) => {
