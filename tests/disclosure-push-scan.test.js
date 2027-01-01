@@ -31,7 +31,7 @@ function findings(t, lines) {
 test('one private address or MAC address is a finding', (t) => {
   const addresses = [ip(10, 73, 41, 26), `"${ip(192, 168, 7, 9)}"`, `host: ${ip(172, 22, 8, 14)}`, `http://${ip(192, 168, 7, 9)}:3000/d`,
     `http://${ip(10, 73, 41, 26)}/d`, `at ${ip(10, 73, 41, 26)}.`, `${ip(10, 73, 41, 26)}/32`, `${ip(10, 73, 41, 26)}/24`,
-    `srv${ip(10, 73, 41, 26)}`, `version ${ip(10, 1, 2, 3)} on ${ip(10, 73, 41, 26)}`];
+    `srv${ip(10, 73, 41, 26)}`, `version ${ip(10, 1, 2, 3)} on ${ip(10, 73, 41, 26)}`, `version: ${ip(192, 168, 7, 9)}`];
   const macs = [mac('3c', '7c', '3f', '1b', 'aa', '42'), `hw ${['3C', '7C', '3F', '1B', 'AA', '42'].join('-')}`, ['3c7c', '3f1b', 'aa42'].join('.')];
   assert.deepEqual(findings(t, [...addresses, ...macs]), [...addresses.map(() => 'private-ipv4'), ...macs.map(() => 'mac-address')]);
 });
@@ -154,7 +154,7 @@ test('the name of a new branch or lightweight tag is checked', (t) => {
 });
 
 test('a listed name in a binary file refuses the push', (t) => {
-  for (const content of [Buffer.from(`\0\x01\xff ${NAME} \0`, 'latin1'), Buffer.from(`host ${NAME}\n`, 'utf16le')]) {
+  for (const content of [Buffer.from(`\0\x01\xff ${NAME} \0`, 'latin1'), Buffer.from(`host ${NAME}\n`, 'utf16le'), Buffer.from(`host ${NAME}`, 'utf16le').swap16()]) {
     const { code, output } = push(t, { commits: [content] });
     assert.equal(code, 1, output);
     assert.match(output, /notes\.txt:1\n/);

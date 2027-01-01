@@ -10,10 +10,10 @@ regex = '''(?:[Vv]ersion["'=:\s]{0,4}|[A-Za-z][Vv]|\b[Vv]|^|[^0-9.])((?:10\.[0-9
 secretGroup = 1
 keywords = ["10.", "172.", "192.168."]
 
-  # A whole range names no machine: its address ends in 0. A version number is no address.
+  # A whole range names no machine: its address ends in 0. A version number may start with 10.
   [[rules.allowlists]]
   regexTarget = "match"
-  regexes = ['''\.0/(?:[0-9]|[12][0-9]|3[01])(?:[^0-9]|$)''', '''^[Vv]''']
+  regexes = ['''\.0/(?:[0-9]|[12][0-9]|3[01])(?:[^0-9]|$)''', '''^[Vv](?:ersion["'=:\s]{0,4})?10\.''']
 
 [[rules]]
 id = "mac-address"
