@@ -154,7 +154,7 @@ test('the name of a new branch or lightweight tag is checked', (t) => {
 });
 
 test('a listed name in a binary file refuses the push', (t) => {
-  for (const content of [Buffer.from(`\0\x01\xff ${NAME} \0`, 'latin1'), Buffer.from(`host ${NAME}\n`, 'utf16le'), Buffer.from(`host ${NAME}\n`, 'utf16le').swap16()]) {
+  for (const content of [Buffer.from(`\0\x01\xff ${NAME} \0`, 'latin1'), Buffer.from(`host ${NAME}\n`, 'utf16le'), Buffer.from(`host ${NAME}`, 'utf16le').swap16()]) {
     const { code, output } = push(t, { commits: [content] });
     assert.equal(code, 1, output);
     assert.match(output, /notes\.txt:1\n/);
