@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.126.1](https://github.com/JacobPEvans/.github/compare/v1.126.0...v1.126.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **renovate:** merge the Nix lock refresh after the three-day gate ([#624](https://github.com/JacobPEvans/.github/issues/624)) ([ac45497](https://github.com/JacobPEvans/.github/commit/ac4549782ba93f679a32aabf2feca43371dfdd83))
+
 ## [1.126.0](https://github.com/JacobPEvans/.github/compare/v1.125.0...v1.126.0) (2027-01-01)
 
 
