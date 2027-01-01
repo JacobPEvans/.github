@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.124.0](https://github.com/JacobPEvans/.github/compare/v1.123.0...v1.124.0) (2027-01-01)
+
+
+### Features
+
+* **org-index:** head each group with its tile and a link ([#615](https://github.com/JacobPEvans/.github/issues/615)) ([4553874](https://github.com/JacobPEvans/.github/commit/45538741be24efaf402916e15ac1f0b3a45d8686))
+* **precommit:** check every ref and tag message of a push ([#617](https://github.com/JacobPEvans/.github/issues/617)) ([be98dc1](https://github.com/JacobPEvans/.github/commit/be98dc1d1b5cebc84decdef9356ef6ed59c40d2a))
+* **renovate:** propose new subscription model ids ([#609](https://github.com/JacobPEvans/.github/issues/609)) ([be04bd2](https://github.com/JacobPEvans/.github/commit/be04bd29f1139a3b4bd4081b20e6888e44dbf6e2))
+
 ## [1.123.0](https://github.com/JacobPEvans/.github/compare/v1.122.4...v1.123.0) (2027-01-01)
 
 
