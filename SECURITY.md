@@ -43,7 +43,7 @@ released-version comment.
 Nix repositories extend `github>JacobPEvans/.github:renovate-nix`. Renovate's
 Nix manager opens one lock-refresh PR per repository on Friday 00:00-05:59Z.
 The CI gate holds that PR until its commit has been public for three days; then it auto-merges.
-Repositories in `vct-cribl` do not run that gate, so a person merges theirs.
+Repositories that do not require that gate are listed in `renovate-nix.json`; a person merges theirs.
 Individual Nix updates under an age hold require three days of verified age.
 First-party flake inputs also update one at a time at any time.
 Digest updates without a release timestamp have no age gate, while dated releases
