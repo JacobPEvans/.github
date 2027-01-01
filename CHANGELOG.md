@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.123.0](https://github.com/JacobPEvans/.github/compare/v1.122.4...v1.123.0) (2027-01-01)
+
+
+### Features
+
+* **precommit:** check names and addresses before a push ([#597](https://github.com/JacobPEvans/.github/issues/597)) ([abfaa00](https://github.com/JacobPEvans/.github/commit/abfaa005c9235240a9e2d12783386a7a456a8235))
+
 ## [1.122.4](https://github.com/JacobPEvans/.github/compare/v1.122.3...v1.122.4) (2026-12-31)
 
 
