@@ -82,6 +82,14 @@
     ],
     "enabled": false
   },
+  "customDatasources": {
+    "chatgpt": {
+      "defaultRegistryUrlTemplate": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
+      "transformTemplates": [
+        "{\"releases\": [$keys()[$match($, /^chatgpt\\/gpt-[0-9]+(\\.[0-9]+)?-([a-z]+)$/).groups[1] = '{{packageName}}'].{\"version\": $substringAfter($, '/')}]}"
+      ]
+    }
+  },
   "customManagers": [
     {
       "description": "Track annotated version pins in Nix files; hashes are updated separately.",
@@ -144,6 +152,7 @@
         "/roles/.+/tasks/.+\\.ya?ml$/",
         "/roles/.+/templates/.+/",
         "/inventory/.+\\.ya?ml$/",
+        "/(^|/)llm-models\\.d/.+\\.ya?ml$/",
         "/group_vars/.+\\.ya?ml$/",
         "/host_vars/.+\\.ya?ml$/",
         "/playbooks/.+\\.ya?ml$/",
@@ -924,6 +933,15 @@
       "addLabels": [
         "human:review"
       ]
+    },
+    {
+      "description": "ChatGPT models require manual review and use the release age when available.",
+      "matchDatasources": [
+        "custom.chatgpt"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "groupName": null,
+      "automerge": false
     }
   ],
   "updateNotScheduled": false
