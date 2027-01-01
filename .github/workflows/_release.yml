@@ -94,15 +94,13 @@ jobs:
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
 
-  # A release commit on develop, or a push to main (the previous promotion
-  # merged), opens the next promotion. Git-flow repositories only.
+  # Every push to develop or main looks for a release commit that main does not
+  # have yet, so the next push makes up for a run that failed. Git-flow repositories only.
   promotion-pr:
     if: >-
       ${{ github.event_name == 'push'
           && github.event.repository.default_branch == 'develop'
-          && (github.ref == 'refs/heads/main'
-              || (github.ref == 'refs/heads/develop'
-                  && startsWith(github.event.head_commit.message, 'chore(develop): release'))) }}
+          && contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref) }}
     uses: JacobPEvans/.github/.github/workflows/_promotion-pr.yml@v1
     permissions: {}
     secrets:

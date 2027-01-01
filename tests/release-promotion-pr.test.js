@@ -1,6 +1,6 @@
 'use strict';
 
-// _release.yml calls the shared promotion workflow for release commits on develop.
+// _release.yml calls the shared promotion workflow on every push to develop or main.
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
@@ -26,13 +26,12 @@ test('the promotion job exists', () => {
   assert.notEqual(releaseJob('promotion-pr'), '');
 });
 
-test('it runs for release commits on develop and main pushes in git-flow repositories', () => {
+test('it runs on every push to develop or main in git-flow repositories, whatever the commit says', () => {
   const job = releaseJob('promotion-pr');
   assert.match(job, /github\.event_name == 'push'/);
   assert.match(job, /github\.event\.repository\.default_branch == 'develop'/);
-  assert.match(job, /github\.ref == 'refs\/heads\/main'/);
-  assert.match(job, /github\.ref == 'refs\/heads\/develop'/);
-  assert.match(job, /startsWith\(github\.event\.head_commit\.message, 'chore\(develop\): release'\)/);
+  assert.match(job, /contains\(fromJSON\('\["refs\/heads\/develop", "refs\/heads\/main"\]'\), github\.ref\)/);
+  assert.doesNotMatch(job, /head_commit/);
 });
 
 test('the promotion caller passes the release App key without token scopes', () => {

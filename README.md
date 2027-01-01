@@ -59,6 +59,7 @@ jobs:
 
 `_promotion-pr.yml` opens at most one pull request on a git-flow repository from a short-lived `promote/<version>` branch
 at the newest release commit on `develop` that is not yet in `main`. It is set to auto-merge by merge commit.
+Through `_release.yml` it runs on every push to `develop` or `main`, so the next push makes up for a run that failed.
 
 The caller needs the `GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY` secret and the `GH_ACTION_RELEASE_PLEASE_APP_ID`
 organization variable. The App needs contents write and pull request write on the caller repository. Callers
