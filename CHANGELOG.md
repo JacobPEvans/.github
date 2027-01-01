@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.125.0](https://github.com/JacobPEvans/.github/compare/v1.124.0...v1.125.0) (2027-01-01)
+
+
+### Features
+
+* **ci-gate:** hold a Nix lock refresh for three days ([#618](https://github.com/JacobPEvans/.github/issues/618)) ([9e2ef68](https://github.com/JacobPEvans/.github/commit/9e2ef6864c4d7649c0ee7f76f45b2f7cd9cca751))
+
 ## [1.124.0](https://github.com/JacobPEvans/.github/compare/v1.123.0...v1.124.0) (2027-01-01)
 
 
