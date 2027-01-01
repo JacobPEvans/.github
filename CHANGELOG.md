@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.126.0](https://github.com/JacobPEvans/.github/compare/v1.125.0...v1.126.0) (2027-01-01)
+
+
+### Features
+
+* **renovate:** cover every public repository and two more pin forms ([#608](https://github.com/JacobPEvans/.github/issues/608)) ([f8550c9](https://github.com/JacobPEvans/.github/commit/f8550c97f209e6bc77eff47a4735b154b867c1b4))
+
+
+### Bug Fixes
+
+* **disclosure:** read every address behind a version word and the last character of UTF-16 ([#622](https://github.com/JacobPEvans/.github/issues/622)) ([79a8e61](https://github.com/JacobPEvans/.github/commit/79a8e61d38366531d31660930a72fa495da01797))
+
 ## [1.125.0](https://github.com/JacobPEvans/.github/compare/v1.124.0...v1.125.0) (2027-01-01)
 
 
