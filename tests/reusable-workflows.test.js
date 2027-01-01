@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -24,7 +24,7 @@ test('_ci-gate preserves the fork PR runner guard without forcing merge groups h
   ], { input: gate }));
   const selectors = Object.values(jobs).map((job) => job['runs-on'] ?? job.with?.runner_label)
     .filter((line) => /inputs\.\w*(?:runner|label)/.test(line));
-  assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 17, 'all caller-selected runners are covered');
   for (const line of selectors) {
     assert.doesNotMatch(line, /github\.event_name != 'merge_group'/, line.trim());
     assert.ok(line.includes('!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository'),
@@ -203,4 +203,30 @@ test('release-please pull requests wait in release-settle before the merge gate 
   assert.match(body, /startsWith\(github\.event\.pull_request\.head\.ref, 'release-please--'\)/);
   assert.match(gate, /^    needs: &gate-needs \[.*\brelease-settle\b.*\]$/m);
   assert.match(gate, /^          CI_GATE_ALLOWED_SKIPS: >-\n(?:^            .*\n)*?^            .*release-settle/m);
+});
+
+test('a Nix lock refresh waits three days in lock-settle before the merge gate can pass', () => {
+  const gate = readWorkflow('_ci-gate.yml');
+  const settle = gate.match(/^  lock-settle:\n((?:    .*\n|      .*\n|        .*\n)+)/m);
+  assert.ok(settle, 'lock-settle job exists');
+  const body = settle[1];
+  assert.match(body, /^    environment: lock-settle$/m);
+  assert.match(gate, /^    needs: &gate-needs \[.*\block-settle\b.*\]$/m);
+
+  // Renovate names the branch after the group, and the job and its allowed skip ask for the same prefix.
+  const { groupName } = JSON.parse(readFileSync('renovate-nix.json', 'utf8')).lockFileMaintenance;
+  const branch = `renovate/lock-file-maintenance-${groupName.toLowerCase().replaceAll(' ', '-')}`;
+  const prefix = body.match(/startsWith\(github\.event\.pull_request\.head\.ref, '([^']+)'\)/)[1];
+  const skip = gate.match(/!startsWith\(github\.head_ref, '([^']+)'\)\) && 'lock-settle'/)[1];
+  assert.equal(skip, prefix);
+  assert.ok(branch.startsWith(prefix), branch);
+  assert.ok(!'renovate/lock-file-maintenance'.startsWith(prefix));
+
+  const script = body.split('run: |\n')[1];
+  const started = (days) => spawnSync('bash', ['-ec', script],
+    { env: { ...process.env, UPDATED_AT: new Date(Date.now() - days * 86400e3).toISOString() }, encoding: 'utf8' });
+  assert.equal(started(2.9).status, 1, 'an environment without a wait timer');
+  assert.match(started(2.9).stdout, /::error::/);
+  assert.equal(started(3.01).status, 0);
+  assert.notEqual(spawnSync('bash', ['-ec', script], { env: { ...process.env, UPDATED_AT: '-' } }).status, 0, 'an unreadable time');
 });
