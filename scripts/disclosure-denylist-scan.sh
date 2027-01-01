@@ -31,6 +31,8 @@
 #
 # DISCLOSURE_COMMIT names one commit to scan instead of HEAD, with its message and the
 # names of its new files; <base-ref> is then the tree or commit that it is compared with.
+# It can name an annotated tag too, whose own text is then read as the message, or a tree, which has none.
+# DISCLOSURE_REFS holds the names of branches and tags, one per line, that are scanned as well.
 #
 # Vendored paths: a repository may commit `.disclosure-vendored` at its root, one
 # directory prefix per line (same comment rules), naming trees copied verbatim from a
@@ -150,8 +152,8 @@ hits=0
 hit_lines() {
   local file="$1"
   {
-    if [[ -s "$CI_PATTERNS" ]]; then tr '_' ' ' < "$file" | grep -niwFf "$CI_PATTERNS" || true; fi
-    if [[ -s "$CS_PATTERNS" ]]; then tr '_' ' ' < "$file" | grep -nwFf "$CS_PATTERNS" || true; fi
+    if [[ -s "$CI_PATTERNS" ]]; then LC_ALL=C tr '_' ' ' < "$file" | grep -aniwFf "$CI_PATTERNS" || true; fi
+    if [[ -s "$CS_PATTERNS" ]]; then LC_ALL=C tr '_' ' ' < "$file" | grep -anwFf "$CS_PATTERNS" || true; fi
   } | cut -d: -f1 | sort -un
 }
 
@@ -214,10 +216,20 @@ blank_allowlisted() {
 # Lines the PR adds (base ref...HEAD). Unchanged lines in a touched file were
 # already scanned when they were added, so a regenerated file (CHANGELOG) does
 # not re-flag its history. Each hit reports the line's number in the new file.
+# Of a binary file only runs of at least eight printable characters are read, in ASCII or
+# UTF-16, because random bytes hit a short term. What a file holds compressed is not read.
+readable() {
+  if ! grep -qxF -- "$1" <<<"$binary_files"; then cat; return; fi
+  perl -pe 'if (s/^\+//) {
+    my @runs = /((?:[\x20-\x7e]\0){8,}|[\x20-\x7e]{8,})/g;
+    tr/\0//d for @runs;
+    $_ = "+@runs\n";
+  }'
+}
 scan_added() {
   local f="$1" content numbers n
   content="$(mktemp)"; numbers="$(mktemp)"
-  git diff -U0 --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | awk -v c="$content" -v l="$numbers" '
+  git diff -U0 --text --no-textconv --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | readable "$f" | awk -v c="$content" -v l="$numbers" '
     /^@@/ { inhunk = 1; split($3, a, ","); line = substr(a[1], 2) + 0; next }
     !inhunk { next }
     /^\+/ { print substr($0, 2) > c; print line > l; line++ }
@@ -250,6 +262,7 @@ ALLOWLIST_HOME_PATH="scripts/disclosure-denylist-allowlist.txt"
 DIFF_RANGE="$BASE_REF...HEAD"
 [[ -z "${DISCLOSURE_COMMIT:-}" ]] || DIFF_RANGE="$BASE_REF..$DISCLOSURE_COMMIT"
 if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
+  binary_files="$(git diff -z --no-renames --numstat "$DIFF_RANGE" -- . | tr '\0' '\n' | sed -n $'s/^-\t-\t//p')"
   vendored=()
   reviewed=()
   reviewed_paths=()
@@ -314,10 +327,19 @@ if [[ -z "$commits" && "${PR_AUTHOR:-}" != "jacobpevans-release-please[bot]" ]];
 fi
 for commit in $commits; do
   # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
-  git log -1 --format=%B "$commit" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
+  # The tagger stands in a tag as the author stands in a commit, so that line is blanked too.
+  case "$(git cat-file -t "$commit")" in
+    tag) git cat-file tag "$commit" | sed '1,/^$/s/^tagger .*//' ;;
+    commit) git log -1 --format=%B "$commit" ;;
+  esac | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
   blank_allowlisted "$text_file"
   scan_file "message of ${commit:0:12}" "$text_file"
 done
+if [[ -n "${DISCLOSURE_REFS:-}" ]]; then
+  printf '%s\n' "$DISCLOSURE_REFS" > "$text_file"
+  blank_allowlisted "$text_file"
+  scan_file "names of new branches and tags" "$text_file"
+fi
 if [[ -z "${DISCLOSURE_COMMIT:-}" && "$hits" -gt "$diff_hits" ]]; then
   echo "::error::a later commit cannot repair a commit message: open the request again from a fresh branch with the same content" >&2
 fi
