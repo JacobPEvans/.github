@@ -29,6 +29,9 @@
 # the self-hosted run in renovate.yml), the body's `### Release Notes` section (up
 # to `### Configuration`) is skipped: it is upstream changelog text copied verbatim.
 #
+# DISCLOSURE_COMMIT names one commit to scan instead of HEAD, with its message and the
+# names of its new files; <base-ref> is then the tree or commit that it is compared with.
+#
 # Vendored paths: a repository may commit `.disclosure-vendored` at its root, one
 # directory prefix per line (same comment rules), naming trees copied verbatim from a
 # third party. Added lines under a listed prefix are not scanned. The list is read from
@@ -214,7 +217,7 @@ blank_allowlisted() {
 scan_added() {
   local f="$1" content numbers n
   content="$(mktemp)"; numbers="$(mktemp)"
-  git diff -U0 --no-color --no-ext-diff "$BASE_REF"...HEAD -- "$f" | awk -v c="$content" -v l="$numbers" '
+  git diff -U0 --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | awk -v c="$content" -v l="$numbers" '
     /^@@/ { inhunk = 1; split($3, a, ","); line = substr(a[1], 2) + 0; next }
     !inhunk { next }
     /^\+/ { print substr($0, 2) > c; print line > l; line++ }
@@ -244,6 +247,8 @@ scan_added() {
 ALLOWLIST_HOME_REPO="JacobPEvans/.github"
 ALLOWLIST_HOME_PATH="scripts/disclosure-denylist-allowlist.txt"
 
+DIFF_RANGE="$BASE_REF...HEAD"
+[[ -z "${DISCLOSURE_COMMIT:-}" ]] || DIFF_RANGE="$BASE_REF..$DISCLOSURE_COMMIT"
 if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
   vendored=()
   reviewed=()
@@ -259,13 +264,13 @@ if git rev-parse -q --verify "$BASE_REF" >/dev/null; then
       continue
     fi
     scan_added "$f"
-  done < <(git diff -z --name-only --diff-filter=d "$BASE_REF"...HEAD -- . 2>/dev/null || true)
+  done < <(git diff -z --name-only --diff-filter=d "$DIFF_RANGE" -- . 2>/dev/null || true)
   if [[ -n "$REVIEW_OUT" ]]; then
     if [[ "${#reviewed_paths[@]}" -gt 0 ]]; then
       printf '%s\n' "${reviewed_paths[@]}" | LC_ALL=C sort > "$REVIEW_OUT"
     fi
     if [[ -n "$EXEMPTIONS_OUT" ]]; then
-      changed_lists="$(git diff --name-only "$BASE_REF"...HEAD -- .disclosure-reviewed .disclosure-vendored)" || {
+      changed_lists="$(git diff --name-only "$DIFF_RANGE" -- .disclosure-reviewed .disclosure-vendored)" || {
         echo "::error::could not diff the exemption lists" >&2
         exit 2
       }
@@ -303,8 +308,8 @@ fi
 
 text_file="$(mktemp)"
 diff_hits="$hits"
-commits=""
-if [[ "${PR_AUTHOR:-}" != "jacobpevans-release-please[bot]" ]]; then
+commits="${DISCLOSURE_COMMIT:-}"
+if [[ -z "$commits" && "${PR_AUTHOR:-}" != "jacobpevans-release-please[bot]" ]]; then
   commits="$(git rev-list HEAD --not "$BASE_REF" --glob='refs/remotes/origin/mai[n]' --glob='refs/remotes/origin/develo[p]')"
 fi
 for commit in $commits; do
@@ -313,14 +318,14 @@ for commit in $commits; do
   blank_allowlisted "$text_file"
   scan_file "message of ${commit:0:12}" "$text_file"
 done
-if [[ "$hits" -gt "$diff_hits" ]]; then
+if [[ -z "${DISCLOSURE_COMMIT:-}" && "$hits" -gt "$diff_hits" ]]; then
   echo "::error::a later commit cannot repair a commit message: open the request again from a fresh branch with the same content" >&2
 fi
 while IFS= read -r -d '' f; do
   under_prefix "$f" "${vendored[@]+"${vendored[@]}"}" || printf '%s\n' "$f"
-done < <(git diff -z --name-only --diff-filter=ACR "$BASE_REF"...HEAD) > "$text_file"
+done < <(git diff -z --name-only --diff-filter=ACR "$DIFF_RANGE") > "$text_file"
 blank_allowlisted "$text_file"
-scan_file "new file names" "$text_file"
+scan_file "new file names${DISCLOSURE_COMMIT:+ of ${DISCLOSURE_COMMIT:0:12}}" "$text_file"
 rm -f "$text_file"
 
 if [[ "$hits" -gt 0 ]]; then

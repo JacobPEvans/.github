@@ -56,3 +56,9 @@ test('the workflow checks out every file the hooks read', () => {
     assert.ok(workflow.includes(`            ${path}\n`), `${path} is in the sparse checkout`);
   }
 });
+
+test('pre-push disclosure hooks do not run in the shared CI workflow', () => {
+  assert.match(hooks, /id: push-disclosure\n(?: {8}.*\n)*? {8}stages: \[pre-push\]\n/);
+  assert.match(script, /checks --all-files/);
+  assert.doesNotMatch(script, /--hook-stage\s+(?:push|pre-push)/);
+});
