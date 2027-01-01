@@ -221,7 +221,7 @@ blank_allowlisted() {
 readable() {
   if ! grep -qxF -- "$1" <<<"$binary_files"; then cat; return; fi
   perl -pe 'if (s/^\+//) {
-    my @runs = /((?:[\x20-\x7e]\0){8,}|[\x20-\x7e]{8,})/g;
+    my @runs = /((?:[\x20-\x7e]\0){7,}[\x20-\x7e]|[\x20-\x7e]{8,})/g;
     tr/\0//d for @runs;
     $_ = "+@runs\n";
   }'
