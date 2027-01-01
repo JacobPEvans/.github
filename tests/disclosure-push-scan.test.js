@@ -14,41 +14,46 @@ const NAME = 'invented-name-7';
 const ip = (...parts) => parts.join('.');
 const mac = (...parts) => parts.join(':');
 
-function found(rule, line) {
-  const toml = readFileSync(join(root, 'configs/gitleaks-push.toml'), 'utf8');
-  const [regex, ...allowed] = [...toml.split(`id = "${rule}"`)[1].split('[[rules]]')[0].matchAll(/'''(.*?)'''/g)]
-    .map(([, source]) => new RegExp(source.replace('(?i)', ''), source.includes('(?i)') ? 'i' : ''));
-  const match = line.match(regex);
-  return Boolean(match) && !allowed.some((exception) => exception.test(match[0]));
+// The rules that the installed gitleaks reports for each line, one line per file.
+function findings(t, lines) {
+  const dir = mkdtempSync(join(tmpdir(), 'push-rules-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  lines.forEach((line, i) => writeFileSync(join(dir, `${i}.txt`), `${line}\n`));
+  const { status, stdout, stderr, error } = spawnSync('gitleaks', ['dir', '.', '--config', join(root, 'configs/gitleaks-push.toml'), '--no-banner',
+    '--log-level', 'error', '--report-format', 'template', '--report-template', join(root, 'configs/gitleaks-push.tmpl'), '--report-path', '-'],
+  { cwd: dir, encoding: 'utf8' });
+  assert.ifError(error);
+  assert.equal(stderr, '');
+  assert.equal(status, stdout ? 1 : 0);
+  return lines.map((_, i) => stdout.split('\n').find((row) => row.startsWith(`${i}.txt:`))?.split(' ')[1]);
 }
 
-test('one private address or MAC address is a finding', () => {
-  for (const line of [ip(10, 73, 41, 26), `"${ip(192, 168, 7, 9)}"`, `host: ${ip(172, 22, 8, 14)}`,
-    `http://${ip(192, 168, 7, 9)}:3000/d`, `http://${ip(10, 73, 41, 26)}/d`, `at ${ip(10, 73, 41, 26)}.`, `${ip(10, 73, 41, 26)}/32`]) {
-    assert.ok(found('private-ipv4', line), line);
-  }
-  for (const line of [mac('3c', '7c', '3f', '1b', 'aa', '42'), 'hw 3C-7C-3F-1B-AA-42']) assert.ok(found('mac-address', line), line);
+test('one private address or MAC address is a finding', (t) => {
+  const addresses = [ip(10, 73, 41, 26), `"${ip(192, 168, 7, 9)}"`, `host: ${ip(172, 22, 8, 14)}`, `http://${ip(192, 168, 7, 9)}:3000/d`,
+    `http://${ip(10, 73, 41, 26)}/d`, `at ${ip(10, 73, 41, 26)}.`, `${ip(10, 73, 41, 26)}/32`, `${ip(10, 73, 41, 26)}/24`,
+    `srv${ip(10, 73, 41, 26)}`, `version ${ip(10, 1, 2, 3)} on ${ip(10, 73, 41, 26)}`];
+  const macs = [mac('3c', '7c', '3f', '1b', 'aa', '42'), `hw ${['3C', '7C', '3F', '1B', 'AA', '42'].join('-')}`, ['3c7c', '3f1b', 'aa42'].join('.')];
+  assert.deepEqual(findings(t, [...addresses, ...macs]), [...addresses.map(() => 'private-ipv4'), ...macs.map(() => 'mac-address')]);
 });
 
-test('ranges, documentation values and longer numbers are no finding', () => {
-  for (const line of [`${ip(10, 0, 0, 0)}/8`, `${ip(192, 168, 0, 0)}/16`, ip(127, 0, 0, 1), ip(192, 0, 2, 44), ip(172, 32, 0, 1),
-    `1.3.6.1.2.1.${ip(10, 127, 1, 1)}.4`, `v${ip(1, 10, 2, 3)}`]) {
-    assert.ok(!found('private-ipv4', line), line);
-  }
-  for (const line of [mac('00', '00', '00', '00', '00', '00'), mac('FF', 'ff', 'ff', 'ff', 'ff', 'ff'),
-    mac('00', '00', '5E', '00', '53', '11'), mac('02', '00', '00', '00', '00', '01')]) {
-    assert.ok(!found('mac-address', line), line);
-  }
+test('ranges, documentation values, versions and longer numbers are no finding', (t) => {
+  const lines = [`${ip(10, 0, 0, 0)}/8`, `${ip(192, 168, 0, 0)}/16`, ip(127, 0, 0, 1), ip(192, 0, 2, 44), ip(172, 32, 0, 1),
+    `1.3.6.1.2.1.${ip(10, 127, 1, 1)}.4`, `v${ip(1, 10, 2, 3)}`, `v${ip(10, 1, 2, 3)}`, `driver_version: "${ip(10, 1, 2, 3)}"`,
+    mac('00', '00', '00', '00', '00', '00'), mac('FF', 'ff', 'ff', 'ff', 'ff', 'ff'), mac('00', '00', '5E', '00', '53', '11'),
+    mac('02', '00', '00', '00', '00', '01'), ['2027', '0101', '1234'].join('.')];
+  assert.deepEqual(findings(t, lines), lines.map(() => undefined));
 });
 
 // Pushes the given commits, each the content of notes.txt, with stand-ins for curl and gitleaks.
 // The repository already has the first `there` commits; `remote` is the only remote of the clone.
-function push(t, { commits, there = 0, message = 'test: change', file = 'notes.txt', shared = root, remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '' }) {
+// `refs` makes the refs to push; they then reach the check as Git's own hook gets them, not through pre-commit.
+function push(t, { commits, there = 0, message = 'test: change', file = 'notes.txt', shared = root, remote = 'git@github.com:Example/public.git', status = '200', list = `${NAME}\n`, gitleaks = '', mktemp, refs }) {
   const dir = mkdtempSync(join(tmpdir(), 'push-scan-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['bin', 'repo', 'home/.config/gh-guard']) mkdirSync(join(dir, sub), { recursive: true });
   writeFileSync(join(dir, 'bin/curl'), `#!/bin/sh\nprintf ${status}\n`, { mode: 0o755 });
   writeFileSync(join(dir, 'bin/gitleaks'), `#!/bin/sh\n${gitleaks}\n`, { mode: 0o755 });
+  if (mktemp) writeFileSync(join(dir, 'bin/mktemp'), `#!/bin/sh\n${mktemp}\n`, { mode: 0o755 });
   if (list !== null) writeFileSync(join(dir, 'home/.config/gh-guard/identifiers.txt'), list);
   const env = {
     ...process.env, HOME: join(dir, 'home'), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, SHARED_CHECKS: shared,
@@ -65,9 +70,12 @@ function push(t, { commits, there = 0, message = 'test: change', file = 'notes.t
     git('commit', '-q', '-m', message);
     if (i + 1 === there) git('update-ref', 'refs/remotes/upstream/main', 'HEAD');
   }
+  const pushed = refs?.(git, dir).map((ref) => `${ref} ${String(git('rev-parse', ref)).trim()} ${ref} ${'0'.repeat(40)}\n`).join('');
   git('checkout', '-q', '--orphan', 'elsewhere');
-  const { status: code, stdout, stderr } = spawnSync('bash', [join(root, 'scripts/disclosure-push-scan.sh')],
-    { cwd: join(dir, 'repo'), env, encoding: 'utf8' });
+  if (refs) for (const name of Object.keys(env)) if (name.startsWith('PRE_COMMIT_')) delete env[name];
+  const { status: code, stdout, stderr } = spawnSync('bash',
+    [join(root, 'scripts/disclosure-push-scan.sh'), ...(refs ? ['origin', 'https://github.com/example/public.git'] : [])],
+    { cwd: join(dir, 'repo'), env, encoding: 'utf8', input: pushed ?? '' });
   return { code, output: stdout + stderr };
 }
 
@@ -91,7 +99,56 @@ test('a listed name in a commit message refuses the push', (t) => {
 });
 
 test('a listed name in the name of a new file refuses the push', (t) => {
-  assert.match(push(t, { commits: ['one\n'], file: `${NAME} notes.txt` }).output, /new file names of [0-9a-f]{12}:1\n/);
+  const { code, output } = push(t, { commits: ['one\n'], file: `${NAME} notes.txt` });
+  assert.equal(code, 1, output);
+  assert.match(output, /new file names of [0-9a-f]{12}:1\n/);
+});
+
+test('a listed name in the path of a finding is masked', (t) => {
+  const { code, output } = push(t, { commits: [`one\n${NAME}\n`], file: `${NAME}.txt`, gitleaks: `echo ${NAME.toUpperCase()}.txt:1 rule; exit 1` });
+  assert.equal(code, 1, output);
+  assert.match(output, /<name>\.txt:2\n/);
+  assert.match(output, /<name>\.txt:1 rule\n/);
+  assert.ok(!output.toLowerCase().includes(NAME), output);
+});
+
+test('every ref of a push is checked, and a deleted one is not', (t) => {
+  const branches = (content) => (git, dir) => {
+    git('checkout', '-q', '-b', 'second');
+    writeFileSync(join(dir, 'repo/notes.txt'), content);
+    git('commit', '-qam', 'test: change');
+    return ['work', 'second'];
+  };
+  const { code, output } = push(t, { commits: ['one\n'], refs: branches(`${NAME}\n`) });
+  assert.equal(code, 1, output);
+  assert.match(output, /notes\.txt:1/);
+  assert.equal(push(t, { commits: ['one\n'], refs: branches('two\n') }).code, 0);
+  assert.equal(push(t, { commits: [`${NAME}\n`], refs: () => [] }).code, 0);
+});
+
+test('the message of an annotated tag is checked, also behind another tag and on a commit that is there', (t) => {
+  const tags = (message) => (git) => {
+    git('tag', '-a', 'inner', '-m', `release\n\n${message}`);
+    git('tag', '-a', 'outer', '-m', 'outer', 'inner');
+    return ['outer'];
+  };
+  const { code, output } = push(t, { commits: ['one\n'], there: 1, refs: tags(`seen on ${NAME}`) });
+  assert.equal(code, 1, output);
+  assert.match(output, /message of [0-9a-f]{12}:\d+\n/);
+  assert.equal(push(t, { commits: ['one\n'], there: 1, refs: tags('clean') }).code, 0);
+});
+
+test('a listed name in a binary file refuses the push', (t) => {
+  for (const content of [Buffer.from(`\0\x01\xff ${NAME} \0`, 'latin1'), Buffer.from(`host ${NAME}\n`, 'utf16le')]) {
+    const { code, output } = push(t, { commits: [content] });
+    assert.equal(code, 1, output);
+    assert.match(output, /notes\.txt:1\n/);
+  }
+});
+
+test('a list of names that cannot be written refuses the push', (t) => {
+  const mktemp = 'case "$*" in "") echo /nonexistent/names;; *) exec /usr/bin/mktemp "$@";; esac';
+  assert.equal(push(t, { commits: [`${NAME}\n`], mktemp }).code, 1);
 });
 
 test('a names check that breaks off and ends with 0 refuses the push', (t) => {
@@ -107,6 +164,13 @@ test('a name that the repository already holds passes, another one or one from a
   assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\n${NAME} again\n`], there: 1, list }).code, 0);
   assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\nother-name-8\n`], there: 1, list }).code, 1);
   assert.equal(push(t, { commits: [`${NAME}\n`, `${NAME}\n${NAME} again\n`], there: 1, list, remote: 'https://github.com/example/other' }).code, 1);
+});
+
+test('capitalisation counts for a `cs:` name only', (t) => {
+  const again = (there, now, list) => push(t, { commits: [`${there}\n`, `${there}\n${now}\n`], there: 1, list }).code;
+  assert.equal(again(NAME.toUpperCase(), NAME, `${NAME}\n`), 0);
+  assert.equal(again('Invented', 'Invented', 'cs:Invented\n'), 0);
+  assert.equal(again('invented', 'Invented', 'cs:Invented\n'), 1);
 });
 
 test('a clean push passes', (t) => {

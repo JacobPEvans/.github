@@ -31,6 +31,7 @@
 #
 # DISCLOSURE_COMMIT names one commit to scan instead of HEAD, with its message and the
 # names of its new files; <base-ref> is then the tree or commit that it is compared with.
+# It can name an annotated tag too, whose own text is then read as the message.
 #
 # Vendored paths: a repository may commit `.disclosure-vendored` at its root, one
 # directory prefix per line (same comment rules), naming trees copied verbatim from a
@@ -150,8 +151,8 @@ hits=0
 hit_lines() {
   local file="$1"
   {
-    if [[ -s "$CI_PATTERNS" ]]; then tr '_' ' ' < "$file" | grep -niwFf "$CI_PATTERNS" || true; fi
-    if [[ -s "$CS_PATTERNS" ]]; then tr '_' ' ' < "$file" | grep -nwFf "$CS_PATTERNS" || true; fi
+    if [[ -s "$CI_PATTERNS" ]]; then LC_ALL=C tr '_' ' ' < "$file" | grep -aniwFf "$CI_PATTERNS" || true; fi
+    if [[ -s "$CS_PATTERNS" ]]; then LC_ALL=C tr '_' ' ' < "$file" | grep -anwFf "$CS_PATTERNS" || true; fi
   } | cut -d: -f1 | sort -un
 }
 
@@ -214,10 +215,12 @@ blank_allowlisted() {
 # Lines the PR adds (base ref...HEAD). Unchanged lines in a touched file were
 # already scanned when they were added, so a regenerated file (CHANGELOG) does
 # not re-flag its history. Each hit reports the line's number in the new file.
+# A binary file is read as text without its zero bytes, so UTF-16 text is matched too;
+# what a file holds compressed is not read.
 scan_added() {
   local f="$1" content numbers n
   content="$(mktemp)"; numbers="$(mktemp)"
-  git diff -U0 --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | awk -v c="$content" -v l="$numbers" '
+  git diff -U0 --text --no-textconv --no-color --no-ext-diff "$DIFF_RANGE" -- "$f" | LC_ALL=C tr -d '\000' | LC_ALL=C awk -v c="$content" -v l="$numbers" '
     /^@@/ { inhunk = 1; split($3, a, ","); line = substr(a[1], 2) + 0; next }
     !inhunk { next }
     /^\+/ { print substr($0, 2) > c; print line > l; line++ }
@@ -314,7 +317,8 @@ if [[ -z "$commits" && "${PR_AUTHOR:-}" != "jacobpevans-release-please[bot]" ]];
 fi
 for commit in $commits; do
   # Co-authors stand in the message as the author stands in the commit, so their lines are blanked.
-  git log -1 --format=%B "$commit" | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
+  if [[ "$(git cat-file -t "$commit")" == tag ]]; then git cat-file tag "$commit"; else git log -1 --format=%B "$commit"; fi \
+    | sed 's/^[Cc]o-[Aa]uthored-[Bb]y:.*//' > "$text_file"
   blank_allowlisted "$text_file"
   scan_file "message of ${commit:0:12}" "$text_file"
 done

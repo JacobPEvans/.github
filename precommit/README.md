@@ -24,11 +24,21 @@ One of its checks runs only on a push to a public repository and needs `gitleaks
 reads every new commit with its message and file names. It refuses a name on the list of the
 workstation that the repository does not hold yet, a private IPv4 address, a MAC address, and
 what gitleaks finds by default.
-It prints the file, line and rule, never the text. The rules and their exceptions are
+It prints the file, line and rule, never the text, and masks a listed name in a path. The rules and their exceptions are
 in `configs/gitleaks-push.toml`; a public name goes into
-`scripts/disclosure-denylist-allowlist.txt`. In a push of several branches pre-commit
-hands over only the first one, and a commit made through GitHub's API passes no hook;
-there only the checks in CI read it. Nothing reads a binary file or the message of a tag.
+`scripts/disclosure-denylist-allowlist.txt`. pre-commit hands over only the first ref of a
+push, so a workstation also runs the check as Git's own pre-push hook, which gets every
+branch and tag:
+
+```bash
+git config --global hook.push-disclosure.event pre-push
+git config --global hook.push-disclosure.command \
+  'SHARED_CHECKS=<checkout> bash <checkout>/scripts/disclosure-push-scan.sh'
+```
+
+A commit made through GitHub's API passes no hook; the disclosure gate in CI reads it in
+its pull request. Of a binary file the names check reads the plain text, not what it holds
+compressed.
 
 `opentofu.yaml` holds the checks of every OpenTofu repository in the same way. A
 push runs the changed `*.tftest.hcl` files and the tests of a module with a changed
