@@ -57,7 +57,7 @@ for (const file of [
 
 test('_ci-gate.yml: merge groups use caller-selected runners and fork PRs stay hosted', () => {
   const selectors = Object.values(gate.jobs).map(selector).filter((line) => /inputs\.\w*(runner|label)/.test(line));
-  assert.equal(selectors.length, 16, 'all caller-selected runners are covered');
+  assert.equal(selectors.length, 17, 'all caller-selected runners are covered');
   const inputs = {
     runner_label: 'self-hosted-default',
     orchestration_runner: 'self-hosted-orchestration',
@@ -124,7 +124,7 @@ test('CI_ROUTES selects a runner class only for trusted private jobs', () => {
   const fork = context(true, 'contributor/fork');
   const defaults = gate.on.workflow_call.inputs;
   for (const [file, jobs, legacy, routed, selectable] of [
-    [gate, ['changes', 'release-settle', 'gate', 'shared-checks', 'agent-packages', 'agent-patch-guard',
+    [gate, ['changes', 'release-settle', 'lock-settle', 'gate', 'shared-checks', 'agent-packages', 'agent-patch-guard',
       'agent-pr-body', 'renovate-annotations'], 'review', 'quick', false],
     [gate, ['nix-validate', 'python-security', 'python-ci', 'dependency-review', 'ansible-ci', 'tofu-ci',
       'osv-scan', 'repo-tests'], 'self-hosted', 'normal', true],
