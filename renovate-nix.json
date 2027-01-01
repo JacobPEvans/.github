@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Opt-in Renovate preset for Nix repositories.",
-    "Renovate updates first-party flake inputs individually. The weekly Nix lock refresh requires a manual merge."
+    "Renovate updates first-party flake inputs individually. The weekly Nix lock refresh merges by itself once the shared CI gate has held it for three days."
   ],
   "extends": [
     "github>JacobPEvans/.github"
@@ -15,7 +15,9 @@
   },
   "lockFileMaintenance": {
     "enabled": true,
-    "updateNotScheduled": false,
+    "automergeSchedule": [
+      "at any time"
+    ],
     "groupName": "Nix lock file maintenance"
   },
   "packageRules": [
@@ -51,14 +53,17 @@
       "automerge": false
     },
     {
-      "description": "Require a manual merge for the Nix lock refresh because it cannot enforce per-input release age.",
+      "description": "Auto-merge the Nix lock refresh. Nix has no release-age setting, so the Lock Settle job of the shared CI gate holds each refresh for three days. vct-cribl repositories do not run that gate and keep the manual merge.",
+      "matchRepositories": [
+        "!vct-cribl/**"
+      ],
       "matchManagers": [
         "nix"
       ],
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
-      "automerge": false
+      "automerge": true
     },
     {
       "description": "First-party flake inputs ship inside the build, so their updates are fixes and release-please opens a release. Renovate updates an input on its own only when flake.nix names tag and commit: git+https://github.com/<owner>/<repo>?ref=v1&rev=<commit>&shallow=1.",

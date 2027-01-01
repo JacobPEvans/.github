@@ -403,15 +403,18 @@ test('a new commit of a first-party flake input is a fix, so a release follows',
   assert.equal(commitType('https://github.com/hercules-ci/flake-parts'), undefined);
 });
 
-test('untimestamped Nix lock refreshes still open and require a manual merge', () => {
-  const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true });
-  assert.equal(nixLock.enabled, true);
-  assert.equal(nixLock.minimumReleaseAgeBehaviour, 'timestamp-optional');
-  assert.equal(nixLock.automerge, false);
+test('untimestamped Nix lock refreshes merge at any time where the shared gate holds them', () => {
+  for (const [repository, automerge] of [['jpe-nix/nix-ai', true], ['vct-cribl/example', false]]) {
+    const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true, repository });
+    assert.equal(nixLock.enabled, true);
+    assert.equal(nixLock.minimumReleaseAgeBehaviour, 'timestamp-optional');
+    assert.equal(nixLock.automerge, automerge, repository);
+  }
+  assert.deepEqual(nixPreset.lockFileMaintenance.automergeSchedule, ['at any time']);
 });
 
-test('lock refreshes merge by themselves only where the lock tool holds young releases', () => {
-  for (const [manager, automerge] of [['pep621', true], ['bun', true], ['cargo', false], ['apm', false], ['nix', false]]) {
+test('lock refreshes merge by themselves only where the lock tool or the gate holds young releases', () => {
+  for (const [manager, automerge] of [['pep621', true], ['bun', true], ['cargo', false], ['apm', false], ['nix', true]]) {
     const lock = resolvePackagePolicy(undefined, 'lockFileMaintenance', manager, { nix: true });
     assert.equal(lock.enabled, true, manager);
     assert.equal(lock.automerge, automerge, manager);

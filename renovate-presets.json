@@ -65,7 +65,7 @@
     "vulnerabilityFixStrategy": "highest"
   },
   "lockFileMaintenance": {
-    "description": "Lock-file maintenance opens its PR on Friday in the same 00:00-05:59Z window as other updates. uv and bun refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass; the other managers wait for a manual merge. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:true lets Renovate reach the merge step outside the opening window; between the windows it rebuilds a branch only when it conflicts.",
+    "description": "Lock-file maintenance opens its PR on Friday in the same 00:00-05:59Z window as other updates. uv and bun refreshes auto-merge only in the Saturday 13:00-23:59Z window after required checks pass; Nix refreshes follow renovate-nix.json; the other managers wait for a manual merge. Timestamp-less lock updates use minimumReleaseAgeBehaviour:timestamp-optional; npm and Terraform lock maintenance remain disabled. updateNotScheduled:true lets Renovate reach the merge step outside the opening window; between the windows it rebuilds a branch only when it conflicts.",
     "enabled": true,
     "schedule": [
       "* 0-5 * * 5"
@@ -709,7 +709,7 @@
       "enabled": false
     },
     {
-      "description": "Auto-merge lock refreshes only where the lock tool itself holds young releases: uv by exclude-newer, bun by minimumReleaseAge. A branch rebuilt after a conflict keeps that hold.",
+      "description": "Auto-merge lock refreshes where the lock tool itself holds young releases: uv by exclude-newer, bun by minimumReleaseAge. A branch rebuilt after a conflict keeps that hold.",
       "matchManagers": [
         "pep621",
         "bun"
@@ -740,7 +740,7 @@
       "enabled": false
     },
     {
-      "description": "Require a release timestamp and three days of age for individual Nix flake input updates. The git-refs datasource does not return timestamps, so inputs under this hold move through the manual weekly lock refresh.",
+      "description": "Require a release timestamp and three days of age for individual Nix flake input updates. The git-refs datasource does not return timestamps, so inputs under this hold move through the weekly lock refresh.",
       "matchManagers": [
         "nix"
       ],
