@@ -22,9 +22,11 @@
 # comment is annotated enough to pass here while never matching a real
 # customManager and never producing a Renovate PR.
 #
-# Pin findings (role defaults and group_vars): a `*_image:` needs an exact
-# x.y.z tag and a sha256 digest; a `*_version:` must not be latest, release or
-# stable. PIN_CHECK_MODE=warn (default) reports them as ::warning and exits 0;
+# In role defaults and group_vars, `*_image:` needs an exact x.y.z tag and
+# a sha256 digest. A `*_version:` must not be latest, release or stable.
+# A full 40-hex commit on *_ref, *_commit, *_sha, *_revision or *_version
+# needs a Renovate annotation or `# renovate: ignore — <reason>` above it.
+# PIN_CHECK_MODE=warn (default) reports these findings as ::warning and exits 0.
 # PIN_CHECK_MODE=enforce reports ::error and fails. A line opts out with
 # `# pin-exempt: <reason>` on that same line.
 #
@@ -74,6 +76,7 @@ PATH_ARGS=(
 # annotated-pin customManagers extract. A generic `foo_image:` never matches
 # `_version:`, so it needs no special-case exemption here.
 version_re="^[[:space:]]*[A-Za-z0-9_]+_version:[[:space:]]*[\"']?[vV]?[0-9]"
+hash_key_re="^[[:space:]]*([A-Za-z0-9_.-]*_(ref|commit|sha|revision|version)):[[:space:]]*[\"']?([[:xdigit:]]{40}|[[:xdigit:]]{64})[\"']?([[:space:]]+#.*)?[[:space:]]*\$"
 # The version of an API, not of a dependency.
 api_version_re="^[[:space:]]*([A-Za-z0-9_]*_)?api_version:"
 list_pin_re="^[[:space:]]*-[[:space:]]*[\"']?[^\"'[:space:]]+==[0-9]"
@@ -109,6 +112,8 @@ while IFS= read -r -d '' f; do
     requirements*.yml | requirements*.yaml) req_file=1 ;;
     *) req_file=0 ;;
   esac
+  pin_scanned=0
+  [[ "$f" =~ /(roles/.+/defaults|group_vars)/.*\.ya?ml$ ]] && pin_scanned=1
 
   # Tracks whether an annotation was seen above, surviving blank lines and
   # any number of plain comment lines in between (mirrors the customManager
@@ -147,6 +152,9 @@ while IFS= read -r -d '' f; do
     if [[ "$line" =~ $api_version_re ]]; then
       :
     elif [[ "$req_file" -eq 1 && "$github_name" -eq 1 && "$line" =~ $released_sha_re ]]; then
+      :
+    elif [[ "$pin_scanned" -eq 1 && "$line" =~ $hash_key_re ]]; then
+      # A digit-leading hash also matches version_re. The pin scan handles commits and ignores checksums.
       :
     elif [[ "$line" =~ $version_re || "$line" =~ $list_pin_re || "$line" =~ $git_sha_re ]]; then
       is_pin=1
@@ -239,6 +247,7 @@ check_image() {
 while IFS= read -r -d '' f; do
   pin_files=$((pin_files + 1))
   current_file=$f
+  annotated=0
   lineno=0 block_line=0 block_key="" block_exempt=0
   while IFS= read -r line || [[ -n "$line" ]]; do
     lineno=$((lineno + 1))
@@ -261,6 +270,13 @@ while IFS= read -r -d '' f; do
       fi
     elif [[ "$line" =~ $version_key_re && "$exempt" -eq 0 ]]; then
       report_pin "$lineno" "${BASH_REMATCH[1]} is '${BASH_REMATCH[2]}', a floating version; pin it or add '# pin-exempt: <reason>'"
+    elif [[ "$annotated" -eq 0 && "$exempt" -eq 0 && "$line" =~ $hash_key_re && ${#BASH_REMATCH[3]} -eq 40 ]]; then
+      report_pin "$lineno" "${BASH_REMATCH[1]} pins an unannotated commit. Add a Renovate annotation or '# pin-exempt: <reason>'"
+    fi
+    if [[ "$line" =~ $annotation_re ]]; then
+      annotated=1
+    elif [[ -n "$trimmed" && "$trimmed" != \#* ]]; then
+      annotated=0
     fi
   done <"$f"
 done < <(find "$ROOT" -type f \( "${PIN_PATH_ARGS[@]}" \) -not -path '*/.git/*' -not -path '*/.worktrees/*' -print0)

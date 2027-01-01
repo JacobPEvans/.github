@@ -142,6 +142,40 @@ class CheckRenovateAnnotationsTest(unittest.TestCase):
         self.assertEqual(enforced.returncode, 1, enforced.stderr)
         self.assertIn("::error", enforced.stderr)
 
+    def test_unannotated_commit_follows_pin_mode(self):
+        for key, value in (
+            ("langgraph_docker_chat_ui_ref", '"1cbd509d387b1e9602a80f05e638058b7543d7cc"'),
+            ("nvidia_driver_gpu_burn_version", "0d19c94dcb2e9b6858b7586a4c327674cd67113b"),
+            ("app_commit", SHA), ("app_sha", SHA.upper()), ("app_revision", f"'{SHA}'"),
+        ):
+            self._write_defaults(f"{key}: {value}\n")
+            for mode, code, level in (("warn", 0, "warning"), ("enforce", 1, "error")):
+                with self.subTest(key=key, mode=mode):
+                    result = self._run(mode)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertIn(f"::{level} file=", result.stderr)
+                    self.assertIn(f"main.yml,line=2::{key}", result.stderr)
+                    self.assertIn("1 pin finding(s)", result.stderr)
+
+    def test_commit_annotation_and_exemptions(self):
+        for body in (
+            f"app_version: {SHA} # pin-exempt: local build",
+            f"# renovate: ignore — vendor snapshot\napp_commit: {SHA}",
+            f"# renovate: datasource=git-refs depName=org/repo currentValue=main\n# source\napp_ref: {SHA}",
+        ):
+            with self.subTest(body=body):
+                self._write_defaults(body)
+                result = self._run("enforce")
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_checksums_and_tracked_scalars_are_not_commit_findings(self):
+        self._write_defaults(
+            f"app_checksum: {SHA}\napp_sha256: {SHA}\napp_version: {'0' * 64}\n"
+            f"pkg: '@org/pkg@1.2.3'\nargs:\n  - git+https://github.com/org/tool.git@{SHA}\n"
+        )
+        result = self._run("enforce")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_image_without_digest_is_flagged(self):
         self._write_defaults("app_image: nginx:1.27.2\n")
         result = self._run("enforce")

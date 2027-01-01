@@ -1,9 +1,10 @@
 # Self-hosted Renovate for the organizations that do not have the Renovate GitHub
 # App installed. The release App (the same one release-please and the tag promotion
 # use) is installed on each of them, so one job per organization mints an
-# installation token and lets Renovate update the repositories that carry a Renovate
-# config. The preset every repo extends (default.json) supplies the schedule, limits
-# and automerge rules.
+# installation token and lets Renovate update every public repository. The shared preset
+# (default.json) supplies the schedule, limits and automerge rules. It applies to each
+# repository, with or without a Renovate config of its own; a repository opts out with
+# `"enabled": false` in its config.
 #
 # This repository is public, so its run logs are public. The token is therefore
 # limited to the organization's public repositories: Renovate cannot reach a private
@@ -107,7 +108,11 @@ jobs:
           RENOVATE_PLATFORM: github
           RENOVATE_AUTODISCOVER: "true"
           RENOVATE_AUTODISCOVER_FILTER: ${{ matrix.owner }}/*
-          RENOVATE_REQUIRE_CONFIG: required
+          RENOVATE_REQUIRE_CONFIG: optional
+          # The default names the preset file. Ignoring the short name keeps a repository
+          # that extends the preset itself from loading every rule twice.
+          RENOVATE_EXTENDS: '["github>JacobPEvans/.github:default"]'
+          RENOVATE_IGNORE_PRESETS: '["github>JacobPEvans/.github", "local>JacobPEvans/.github"]'
           RENOVATE_ONBOARDING: "false"
           RENOVATE_PLATFORM_COMMIT: enabled
           # The release App cannot write commit statuses, and Renovate aborts the
