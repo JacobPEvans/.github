@@ -100,6 +100,7 @@ jobs:
               | join("\n  ");
             def item:
               "- " + ("[\(.name)](\(.url)): \((.description // "—") | cell)" | wrap(156));
+            def topic: "https://github.com/topics/group-\(.const)";
             def table($items): $items | map(item) | join("\n");
             def sections($items; $suffix):
               $items | group_by(.position) | map(
@@ -109,7 +110,11 @@ jobs:
             ($repos[0]
               | map(. as $repo | ($list | map("group-" + .const) | index($repo.group)) as $position | . + {
                   position: ($position // ($list | length)),
-                  heading: (if $position then $list[$position].title else "Other" end)
+                  # The tile and the title of a group are one link, as in the Groups table.
+                  heading: (if $position then $list[$position]
+                    | "[![\(.title | cell)](https://jacobpevans.github.io/tiles/platform/\(.const).svg) \(.title | cell)]" +
+                      "(\(topic))"
+                    else "Other" end)
                 })
               | sort_by(.position, (.name | ascii_downcase))) as $all |
             ($all | map(select(.isArchived | not))) as $active |
@@ -121,7 +126,7 @@ jobs:
                 "The list has [one source](https://github.com/jpe-ansible/homelab-contracts/blob/v5/schemas/groups-v1.json).\n\n" +
                 "| Group | What belongs to it | Here |\n| --- | --- | --- |\n" +
                 ($list | map(. as $group |
-                  "| [\(.title)](https://github.com/topics/group-\(.const)) | \(.description | cell) | " +
+                  "| [\(.title)](\(topic)) | \(.description | cell) | " +
                   "\($active | map(select(.group == "group-" + $group.const)) | length) |\n") | join("")) +
                 "\n## Repositories\n\n" +
                 (if ($active | length) > 0 then sections($active; "") else "No repositories." end) +

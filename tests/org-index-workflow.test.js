@@ -43,7 +43,9 @@ test('repositories stand under the title of their group, in the order of the gro
     execFileSync('jq', ['-n', '--arg', 'org', 'example', '--slurpfile', 'repos', repos, '--slurpfile', 'groups', groups, program]),
   );
 
-  assert.deepEqual(markdown.match(/^### .*/gm), ['### Media', '### CI/CD', '### Other']);
+  const heading = (id, title) =>
+    `### [![${title}](https://jacobpevans.github.io/tiles/platform/${id}.svg) ${title}](https://github.com/topics/group-${id})`;
+  assert.deepEqual(markdown.match(/^### .*/gm), [heading('media', 'Media'), heading('cicd', 'CI/CD'), '### Other']);
   assert.match(markdown, /^\| \[CI\/CD\]\(https:\/\/github\.com\/topics\/group-cicd\) \| Checks \| 2 \|$/m);
   assert.match(markdown, /^- \[c\]\(https:\/\/example\.com\/c\): text$/m, 'an entry is its link and description only, to stay under the file size limit');
 });
