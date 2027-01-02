@@ -401,7 +401,7 @@ test('a new commit of a first-party flake input is a fix, so a release follows',
 });
 
 test('untimestamped Nix lock refreshes merge at any time where the shared gate holds them', () => {
-  for (const [repository, automerge] of [['jpe-nix/nix-ai', true], ['JacobPEvans-ai/llm-prompt-evals', false], ['vct-cribl/example', false]]) {
+  for (const [repository, automerge] of [['jpe-nix/nix-ai', true], ['JacobPEvans-ai/llm-prompt-evals', true], ['vct-cribl/example', false]]) {
     const nixLock = resolvePackagePolicy(undefined, 'lockFileMaintenance', 'nix', { nix: true, repository });
     assert.equal(nixLock.enabled, true);
     assert.equal(nixLock.minimumReleaseAgeBehaviour, 'timestamp-optional');

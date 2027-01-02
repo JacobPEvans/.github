@@ -55,7 +55,6 @@
     {
       "description": "Auto-merge the Nix lock refresh. Nix has no release-age setting, so the Lock Settle job of the shared CI gate holds each refresh for three days. The listed repositories do not require that gate and keep the manual merge.",
       "matchRepositories": [
-        "!JacobPEvans-ai/llm-prompt-evals",
         "!vct-cribl/**"
       ],
       "matchManagers": [
