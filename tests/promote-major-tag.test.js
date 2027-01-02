@@ -186,7 +186,7 @@ test('moves the floating tag for a stable tag with build metadata', () => {
   assert.equal(remoteTag(f.origin, 'v1'), sha);
 });
 
-for (const name of ['v1.2.0+rev.1', 'v1.2.0+cli.0.4.53']) {
+for (const name of ['1.2.0', 'v1.2.0+rev.1', 'v1.2.0+cli.0.4.53']) {
   test(`promote-major-release accepts ${name}`, () => {
     const f = fixture();
     const sha = tagged(f, name);
