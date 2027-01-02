@@ -61,6 +61,12 @@ WIDENED_ANNOTATION_MARKER = "/roles/.+/vars/"
 IMAGE_MANAGER_MARKER = "Track Docker image tags"
 IMAGE_MANAGER_PATH = "group_vars/example.yml"
 IMAGE_PIN_SAMPLE = 'example_docker_image: "vendor/app:1.2.3"'
+RELEASE_DOWNLOAD_SAMPLE = f"""
+# renovate: datasource=github-release-attachments packageName=acme/app
+app_version: "v1.2.3"
+# The Linux archive.
+app_zip_sha256: "{'a' * 64}"
+"""
 
 
 def patterns_of(manager: dict) -> list[re.Pattern[str]]:
@@ -137,6 +143,16 @@ def main() -> int:
             failures.append(
                 "Docker image customManager does NOT match the group_vars image pin"
             )
+
+    # Two managers on one pin would each write their own update.
+    downloads = [
+        found.groupdict()
+        for m in preset.get("customManagers", [])
+        for s in m.get("matchStrings", [])
+        if (found := _py_regex(s).search(RELEASE_DOWNLOAD_SAMPLE))
+    ]
+    if [(d["currentValue"], d.get("currentDigest")) for d in downloads] != [("v1.2.3", "a" * 64)]:
+        failures.append(f"a release download needs one manager for version and hash, got {downloads}")
 
     failures.extend(check_requirements_managers(preset))
 

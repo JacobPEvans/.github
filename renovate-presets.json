@@ -175,6 +175,17 @@
       "versioningTemplate": "docker"
     },
     {
+      "description": "Move the version and the SHA-256 of a GitHub release download together, in Ansible role defaults. The version is the release tag.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/roles/.+/defaults/main\\.ya?ml$/",
+        "/roles/.+/defaults/main/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>github-release-attachments) packageName=(?<packageName>\\S+)\\n\\s*\\w+:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?\\n(?:\\s*#[^\\n]*\\n)*\\s*\\w+_sha256:\\s*[\"']?(?<currentDigest>[a-f0-9]{64})"
+      ]
+    },
+    {
       "description": "Track annotated version pins in Ansible YAML files, .env.example files and shell (.sh) files.",
       "customType": "regex",
       "managerFilePatterns": [

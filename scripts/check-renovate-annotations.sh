@@ -90,7 +90,7 @@ released_sha_re="^[[:space:]]+version:[[:space:]]*[0-9a-f]{40}[[:space:]]+#[[:sp
 # renovate-presets.json matchString (those require the exact `datasource=`
 # token), so the pin stayed silently untracked despite a "passing" CI run.
 # bash's =~ uses POSIX ERE (no `(?:...)`), so groups here are plain `(...)`.
-annotation_re="^[[:space:]]*# renovate: (datasource=[^[:space:]]+ depName=[^[:space:]]+( versioning=[^[:space:]]+)?( .*)?|ignore([[:space:]].*)?)\$"
+annotation_re="^[[:space:]]*# renovate: (datasource=[^[:space:]]+ depName=[^[:space:]]+( versioning=[^[:space:]]+)?( .*)?|datasource=github-release-attachments packageName=[^[:space:]]+|ignore([[:space:]].*)?)\$"
 comment_re="^[[:space:]]*#"
 
 files_scanned=0
