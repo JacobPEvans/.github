@@ -29,7 +29,7 @@
 #       secrets:
 #         GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
 #
-# Only stable tags (vMAJOR.MINOR.PATCH, optionally with +build metadata) move the
+# Only stable tags (MAJOR.MINOR.PATCH, optionally with a v and +build metadata) move the
 # floating tag. Only one promotion runs at a time. The floating tag never moves
 # backwards.
 

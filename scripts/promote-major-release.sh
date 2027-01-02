@@ -2,7 +2,7 @@
 # promote-major-release.sh <tag> [--no-canary]
 #
 # Moves the floating major tag for a published release tag. <tag> must be a
-# stable vMAJOR.MINOR.PATCH tag, optionally followed by SemVer build metadata
+# stable vMAJOR.MINOR.PATCH tag (the v is optional), optionally followed by SemVer build metadata
 # (+rev.1), already present in the current checkout; the commit it points at
 # is handed to promote-major-tag.sh.
 #
@@ -13,7 +13,7 @@ set -euo pipefail
 
 tag="${1:-}"
 mode="${2:-}"
-tag_re='^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+tag_re='^v?[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
 
 if [[ ! "$tag" =~ $tag_re ]]; then
   if [[ "$mode" == "--no-canary" ]]; then
