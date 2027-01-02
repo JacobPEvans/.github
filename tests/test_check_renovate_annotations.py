@@ -121,6 +121,17 @@ class CheckRenovateAnnotationsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("unannotated version pin", result.stderr)
 
+    def test_release_download_annotation_passes(self):
+        role_dir = self.tmp / "roles" / "example" / "defaults"
+        role_dir.mkdir(parents=True)
+        (role_dir / "main.yml").write_text(
+            "---\n"
+            "# renovate: datasource=github-release-attachments packageName=example/example\n"
+            'example_version: "v3.1.0"\n'
+        )
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_unannotated_molecule_verify_pin_fails(self):
         scenario = self.tmp / "molecule" / "default"
         scenario.mkdir(parents=True)
