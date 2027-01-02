@@ -81,6 +81,10 @@ jobs:
           read -r sha version <<<"$release"
 
           branch="promote/$version"
+          if [[ -n "$(gh pr list --repo "$GH_REPO" --base main --head "$branch" --state closed --json number --jq '.[].number')" ]]; then
+            echo "::notice::The promotion of $version was closed; the next release carries it."
+            exit 0
+          fi
           gh api "repos/$GH_REPO/git/refs/heads/$branch" >/dev/null 2>&1 ||
             gh api "repos/$GH_REPO/git/refs" -f "ref=refs/heads/$branch" -f "sha=$sha" >/dev/null
           url=$(gh pr create --repo "$GH_REPO" --base main --head "$branch" \

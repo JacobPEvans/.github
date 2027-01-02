@@ -1,6 +1,6 @@
 'use strict';
 
-// _release.yml calls the shared promotion workflow for release commits on develop.
+// _release.yml calls the shared promotion workflow on every push to develop or main.
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
@@ -26,13 +26,13 @@ test('the promotion job exists', () => {
   assert.notEqual(releaseJob('promotion-pr'), '');
 });
 
-test('it runs for release commits on develop and main pushes in git-flow repositories', () => {
+test('it runs on every push to develop or main in git-flow repositories, whatever the commit says', () => {
   const job = releaseJob('promotion-pr');
   assert.match(job, /github\.event_name == 'push'/);
   assert.match(job, /github\.event\.repository\.default_branch == 'develop'/);
   assert.match(job, /github\.ref == 'refs\/heads\/main'/);
   assert.match(job, /github\.ref == 'refs\/heads\/develop'/);
-  assert.match(job, /startsWith\(github\.event\.head_commit\.message, 'chore\(develop\): release'\)/);
+  assert.doesNotMatch(job, /head_commit/);
 });
 
 test('the promotion caller passes the release App key without token scopes', () => {
@@ -43,13 +43,13 @@ test('the promotion caller passes the release App key without token scopes', () 
 });
 
 // Runs the promotion step with a stub gh. The compare API prints the already-filtered release line.
-function runPromotion({ openPr = '', releaseLine = '', branchExists = false } = {}) {
+function runPromotion({ openPr = '', closedPr = '', releaseLine = '', branchExists = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promotion-'));
   const log = path.join(dir, 'gh.log');
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 echo "$*" >> "${log}"
 case "$1 $2" in
-  "pr list") printf '%s\\n' "$OPEN_PR";;
+  "pr list") case "$*" in *"--state closed"*) printf '%s\\n' "$CLOSED_PR";; *) printf '%s\\n' "$OPEN_PR";; esac;;
   "pr create") echo https://github.com/o/r/pull/9;;
   "pr merge") [[ -z "$FAIL_MERGE" ]] || { echo 'auto-merge is not allowed' >&2; exit 1; };;
   "api repos/$GH_REPO/compare/main...develop") printf '%s\\n' "$RELEASE_LINE";;
@@ -63,6 +63,7 @@ esac
       PATH: `${dir}:${process.env.PATH}`,
       GH_REPO: 'o/r',
       OPEN_PR: openPr,
+      CLOSED_PR: closedPr,
       RELEASE_LINE: releaseLine,
       BRANCH_EXISTS: branchExists ? 'true' : '',
       ...env,
@@ -153,10 +154,12 @@ test('an existing promotion branch is reused', () => {
   assert.ok(calls.some((call) => call.startsWith('pr create')));
 });
 
-test('no release commit ahead of main creates no promotion', () => {
-  const p = runPromotion();
-  p.run();
-  assert.ok(!p.calls().some((call) => call.startsWith('pr create') || call.startsWith('api repos/o/r/git/refs -f')));
+test('no release commit ahead of main, or a closed promotion of it, creates no promotion', () => {
+  for (const state of [{}, { releaseLine: 'release-1.3.0-sha 1.3.0', closedPr: '7' }]) {
+    const p = runPromotion(state);
+    p.run();
+    assert.ok(!p.calls().some((call) => call.startsWith('pr create') || call.startsWith('api repos/o/r/git/refs -f')));
+  }
 });
 
 test('the step fails when auto-merge cannot be set', () => {
