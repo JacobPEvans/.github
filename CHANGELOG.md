@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.126.3](https://github.com/JacobPEvans/.github/compare/v1.126.2...v1.126.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **renovate:** keep terragrunt from refreshing provider locks ([#628](https://github.com/JacobPEvans/.github/issues/628)) ([cb4f849](https://github.com/JacobPEvans/.github/commit/cb4f849888858484af93a86b2f485fa830599972))
+
 ## [1.126.2](https://github.com/JacobPEvans/.github/compare/v1.126.1...v1.126.2) (2027-01-02)
 
 
