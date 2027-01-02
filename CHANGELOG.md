@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.128.0](https://github.com/JacobPEvans/.github/compare/v1.127.0...v1.128.0) (2027-01-02)
+
+
+### Features
+
+* **release:** run the major tag job on the caller's runner ([#633](https://github.com/JacobPEvans/.github/issues/633)) ([9f5bbe7](https://github.com/JacobPEvans/.github/commit/9f5bbe775dd313e846f259720b4d015f650fc60e))
+* **renovate:** update the version and hash of a release download together ([#632](https://github.com/JacobPEvans/.github/issues/632)) ([9ac999f](https://github.com/JacobPEvans/.github/commit/9ac999ffbd8d65e186f8c3af955fd7de08558923))
+
+
+### Bug Fixes
+
+* **release:** call the major-tag job with the inputs of v1 ([#635](https://github.com/JacobPEvans/.github/issues/635)) ([6c347a0](https://github.com/JacobPEvans/.github/commit/6c347a09801973d99a7df515e42971d6f8ce3dbb))
+* **release:** move the major tag for versions without a v ([#634](https://github.com/JacobPEvans/.github/issues/634)) ([84d1f75](https://github.com/JacobPEvans/.github/commit/84d1f75d4fb80b6e2f3c94ee0567abf61f00cc69))
+
 ## [1.127.0](https://github.com/JacobPEvans/.github/compare/v1.126.3...v1.127.0) (2027-01-02)
 
 
