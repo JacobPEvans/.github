@@ -88,7 +88,6 @@ jobs:
     uses: JacobPEvans/.github/.github/workflows/promote-major-tag.yml@v1
     with:
       tag: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
-      runner_label: ${{ inputs.runner_label }}
     permissions:
       contents: write
       checks: read
