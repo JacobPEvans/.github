@@ -64,8 +64,11 @@ IMAGE_PIN_SAMPLE = 'example_docker_image: "vendor/app:1.2.3"'
 RELEASE_DOWNLOAD_SAMPLE = f"""
 # renovate: datasource=github-release-attachments packageName=acme/app
 app_version: "v1.2.3"
-# The Linux archive.
 app_zip_sha256: "{'a' * 64}"
+# renovate: datasource=github-release-attachments packageName=acme/other
+other_version: "v4.5.6"
+# renovate: ignore - the hash of a third download
+third_zip_sha256: "{'b' * 64}"
 """
 
 
@@ -149,7 +152,7 @@ def main() -> int:
         found.groupdict()
         for m in preset.get("customManagers", [])
         for s in m.get("matchStrings", [])
-        if (found := _py_regex(s).search(RELEASE_DOWNLOAD_SAMPLE))
+        for found in _py_regex(s).finditer(RELEASE_DOWNLOAD_SAMPLE)
     ]
     if [(d["currentValue"], d.get("currentDigest")) for d in downloads] != [("v1.2.3", "a" * 64)]:
         failures.append(f"a release download needs one manager for version and hash, got {downloads}")
