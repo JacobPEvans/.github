@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.129.1](https://github.com/JacobPEvans/.github/compare/v1.129.0...v1.129.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **release:** read the version of a release that names a component ([#639](https://github.com/JacobPEvans/.github/issues/639)) ([5ae7c46](https://github.com/JacobPEvans/.github/commit/5ae7c46e8276ea7a1c8cca33e002f0c50e1caedd))
+
 ## [1.129.0](https://github.com/JacobPEvans/.github/compare/v1.128.0...v1.129.0) (2027-01-02)
 
 
