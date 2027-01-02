@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.126.2](https://github.com/JacobPEvans/.github/compare/v1.126.1...v1.126.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **release:** open a missing promotion on the next push ([#625](https://github.com/JacobPEvans/.github/issues/625)) ([c66aebc](https://github.com/JacobPEvans/.github/commit/c66aebcbc30e4e171e11c231b9d3048f85e7fb46))
+
 ## [1.126.1](https://github.com/JacobPEvans/.github/compare/v1.126.0...v1.126.1) (2027-01-01)
 
 
