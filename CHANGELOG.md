@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.127.0](https://github.com/JacobPEvans/.github/compare/v1.126.3...v1.127.0) (2027-01-02)
+
+
+### Features
+
+* **renovate:** merge the Nix lock refresh of the prompt evaluations ([#630](https://github.com/JacobPEvans/.github/issues/630)) ([43c159c](https://github.com/JacobPEvans/.github/commit/43c159c020986c87060459dbd26ff536af15e381))
+
 ## [1.126.3](https://github.com/JacobPEvans/.github/compare/v1.126.2...v1.126.3) (2027-01-02)
 
 
