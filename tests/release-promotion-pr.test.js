@@ -96,6 +96,8 @@ test('the compare filter selects the newest release commit and returns its SHA a
   ];
   assert.equal(jqCompare(commits), 'release-1.3.0-sha 1.3.0');
   assert.equal(jqCompare([{ sha: 'feature-sha', commit: { message: 'feat: no release' } }]), '');
+  const component = { sha: 'c-sha', commit: { message: 'chore(develop): release nix-hermes 0.45.2 (#391)' } };
+  assert.equal(jqCompare([component]), 'c-sha 0.45.2');
 });
 
 test('a new promotion is pinned to the newest release commit and set to auto-merge by merge commit', () => {

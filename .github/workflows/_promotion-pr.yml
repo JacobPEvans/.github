@@ -73,7 +73,7 @@ jobs:
 
           # shortcut: compare lists at most 250 commits, so a wider gap promotes an older release commit; the next main push catches up.
           release=$(gh api "repos/$GH_REPO/compare/main...develop" \
-            --jq '[.commits[] | select(.commit.message | startswith("chore(develop): release "))] | last | select(.) | .sha + " " + (.commit.message | split("\n")[0] | ltrimstr("chore(develop): release ") | split(" ")[0])')
+            --jq '[.commits[] | select(.commit.message | startswith("chore(develop): release "))] | last | select(.) | .sha + " " + (.commit.message | split("\n")[0] | sub(" \\(#[0-9]+\\)$"; "") | split(" ") | last)')
           if [[ -z "$release" ]]; then
             echo "::notice::develop has no release commit ahead of main."
             exit 0
