@@ -42,6 +42,11 @@ on:
         description: Release tag to promote, for example v1.8.5
         required: true
         type: string
+      runner_label:
+        description: GitHub Actions runner label
+        required: false
+        type: string
+        default: ubuntu-26.04
   workflow_call:
     inputs:
       tag:
@@ -50,6 +55,13 @@ on:
           triggering release event.
         required: false
         type: string
+      runner_label:
+        description: >-
+          GitHub Actions runner label. Pass a self-hosted label to opt the
+          calling repo into on-prem runners.
+        required: false
+        type: string
+        default: ubuntu-26.04
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
         required: false
@@ -63,7 +75,7 @@ concurrency:
 jobs:
   promote:
     name: Move floating major tag
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner_label }}
     timeout-minutes: 2
     permissions:
       contents: write
