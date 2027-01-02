@@ -329,12 +329,9 @@ test('repositories whose code is moving take vulnerability fixes only', () => {
 });
 
 test('Terraform lock maintenance cannot move provider locks past declared pins', () => {
-  const terraformLockRule = findRule(
-    preset,
-    (rule) => rule.matchManagers?.includes('terraform') && rule.matchUpdateTypes?.includes('lockFileMaintenance'),
-    'disable Terraform lock-file maintenance',
-  );
-  assert.equal(terraformLockRule.enabled, false);
+  for (const manager of ['terraform', 'terragrunt']) {
+    assert.equal(resolvePackagePolicy(undefined, 'lockFileMaintenance', manager).enabled, false, manager);
+  }
 });
 
 test('Nix repos raise Go directives in a dedicated review-required PR', () => {

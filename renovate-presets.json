@@ -730,9 +730,10 @@
       "enabled": false
     },
     {
-      "description": "Do not run Terraform lock-file maintenance: provider pins and their lock entries must be updated together by ordinary provider updates.",
+      "description": "Do not run Terraform lock-file maintenance: provider pins and their lock entries must be updated together by ordinary provider updates. The terragrunt manager refreshes the same lock file.",
       "matchManagers": [
-        "terraform"
+        "terraform",
+        "terragrunt"
       ],
       "matchUpdateTypes": [
         "lockFileMaintenance"
