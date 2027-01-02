@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.129.0](https://github.com/JacobPEvans/.github/compare/v1.128.0...v1.129.0) (2027-01-02)
+
+
+### Features
+
+* **release:** pass the caller's runner to the major-tag job ([#637](https://github.com/JacobPEvans/.github/issues/637)) ([919caf6](https://github.com/JacobPEvans/.github/commit/919caf697cb3ddaad578bf6393b4eda7ad792c72))
+
 ## [1.128.0](https://github.com/JacobPEvans/.github/compare/v1.127.0...v1.128.0) (2027-01-02)
 
 
